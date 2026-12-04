@@ -1,8 +1,9 @@
 import React,{useEffect,useState} from 'react';
 import axios from 'axios';
 import {useNavigate} from 'react-router-dom';
-import {Building2,CalendarDays,BriefcaseBusiness,UserCheck,Clock3,ChevronRight,RefreshCw,PhoneCall} from 'lucide-react';
+import {Building2,CalendarDays,BriefcaseBusiness,UserCheck,Clock3,ChevronRight,RefreshCw,PhoneCall,CheckCheck,ArrowUpRight} from 'lucide-react';
 import {Panel,Status} from '../../components/UI.jsx';
+import './dashboard.css';
 
 export default function Dashboard(){
  const nav=useNavigate(),[data,setData]=useState(null),[days,setDays]=useState(30),[error,setError]=useState(''),[refresh,setRefresh]=useState(0);
@@ -19,7 +20,21 @@ export default function Dashboard(){
  return <><div className="dashboard-intro"><div><span>ADMIN COMMAND CENTER</span><h1>Placement operations overview</h1><p>Live training, hiring and placement records.</p></div><div className="intro-actions"><select aria-label="Dashboard reporting period" value={days} onChange={e=>setDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select><button className="btn ghost" onClick={()=>setRefresh(x=>x+1)}><RefreshCw/>Refresh</button><button className="btn ghost" onClick={()=>nav('/admin/crm?status=open')}><PhoneCall/>Open follow-ups</button></div></div>
  {error&&<p role="alert">{error} <button className="btn ghost" onClick={()=>setRefresh(x=>x+1)}>Retry</button></p>}{!data&&!error&&<p role="status">Loading dashboard records…</p>}
  {data&&<><p><small>Updated {new Date(data.updated_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</small></p><div className="command-stats">{summary.map(([label,value,meta,Icon,tone,to])=><button key={label} className="command-stat" onClick={()=>nav(to)}><span className={'stat-icon '+tone}><Icon/></span><div><label>{label}</label><strong>{value.toLocaleString()}</strong><small>{meta}</small></div><ChevronRight/></button>)}</div>
- <Panel title="Pending requests & actions" sub="Open a queue to review the saved records and take action"><div className="command-stats">{[['Employer reviews',s.pending_employers,'/admin/employers?status=pending'],['Training center reviews',s.pending_centers,'/admin/centers?status=pending'],['Unconfirmed interviews',data.actions.interviews,'/admin/interviews?queue=unconfirmed'],['Overdue follow-ups',data.actions.followups,'/admin/crm?queue=overdue'],['Pending joining',data.actions.joining,'/admin/joining?queue=pending']].map(([label,count,url])=><button className="command-stat" key={label} onClick={()=>nav(url)}><div><label>{label}</label><strong>{count}</strong><small>View records & actions</small></div><ChevronRight/></button>)}</div></Panel>
+ <section className="dashboard-actions" aria-labelledby="dashboard-actions-title">
+  <header className="dashboard-actions__heading"><div><span className="dashboard-actions__eyebrow">YOUR WORK QUEUES</span><h2 id="dashboard-actions-title">Pending requests & actions</h2><p>Review approvals and keep placements moving.</p></div><span className="dashboard-actions__live"><span/>Live updates</span></header>
+  <div className="dashboard-actions__grid">{[
+   ['Employer reviews',s.pending_employers,'/admin/employers?status=pending',BriefcaseBusiness,'blue','Review employers'],
+   ['Training center reviews',s.pending_centers,'/admin/centers?status=pending',Building2,'purple','Review centers'],
+   ['Unconfirmed interviews',data.actions.interviews,'/admin/interviews?queue=unconfirmed',CalendarDays,'teal','Confirm interviews'],
+   ['Overdue follow-ups',data.actions.followups,'/admin/crm?queue=overdue',PhoneCall,'amber','Open follow-ups'],
+   ['Pending joining',data.actions.joining,'/admin/joining?queue=pending',UserCheck,'green','Review joining']
+  ].map(([label,count,url,Icon,tone,action])=><button type="button" className={'dashboard-action dashboard-action--'+tone+(count>0?' has-pending':'')} key={label} onClick={()=>nav(url)} aria-label={`${label}: ${count}. ${action}`}>
+   <span className="dashboard-action__top"><span className="dashboard-action__icon"><Icon size={19}/></span><span className={'dashboard-action__state'+(count>0?' is-pending':'')}>{count>0?'Needs review':<><CheckCheck size={13}/>All clear</>}</span></span>
+   <strong className="dashboard-action__count">{count.toLocaleString()}</strong>
+   <span className="dashboard-action__label">{label}</span>
+   <span className="dashboard-action__link">{count>0?action:'View queue'}<ArrowUpRight size={15}/></span>
+  </button>)}</div>
+ </section>
  <div className="dashboard-grid primary-grid"><Panel title="Upcoming batch completions" sub="Batches ending within the next 30 days" action={<button className="text-link" onClick={()=>nav('/admin/batches')}>All batches <ChevronRight/></button>}><div className="batch-list">{data.batches.map(b=><button key={b.id} onClick={()=>nav('/admin/batches/'+b.id)}><time>{new Date(b.ends_on+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</time><div className="batch-main"><b>{b.job_role} · {b.code}</b><small>{b.center} · {b.district}</small></div><div className="batch-count"><strong>{b.students}</strong><small>students</small></div><div className="batch-ready"><strong>{b.ready}</strong><small>job ready</small></div><Status>{b.status}</Status><ChevronRight/></button>)}{!data.batches.length&&<p>No batches ending in the next 30 days.</p>}</div></Panel><Panel title="Placement pipeline" sub={`Distinct students · activity in last ${days} days; ready pool and pending joining are current totals`}><div className="pipeline-bars">{data.pipeline.map(x=><button key={x.name} onClick={()=>nav(x.url)}><span><b>{x.name}</b><strong>{x.value.toLocaleString()}</strong></span><i><em style={{width:(x.value/max*100)+'%'}}/></i></button>)}</div></Panel></div><p className="wa-muted">Website traffic analytics are not connected. Operational figures above come from saved records.</p></>}
  </>;
 }

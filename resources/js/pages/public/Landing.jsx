@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import {Link} from "react-router-dom";
 import {
   ArrowUpRight,
   CalendarCheck,
@@ -18,6 +19,8 @@ import RoleGateway from "../../components/RoleGateway.jsx";
 import PublicHeader from "../../features/public-site/components/PublicHeader.jsx";
 import PublicFooter from "../../features/public-site/components/PublicFooter.jsx";
 import "./landing-reference.css";
+import HomepageDiscovery from "./HomepageDiscovery.jsx";
+import "./homepage-discovery.css";
 
 const journey = [
   [
@@ -88,14 +91,14 @@ const searches = [
   ],
   [
     "04",
-    "Jobs for women",
-    "Discover welcoming workplaces and jobs that suit your needs.",
+    "Part-time jobs",
+    "Explore part-time opportunities that fit around your day.",
     "/jobs/women-jobs.png",
   ],
   [
     "05",
-    "Immediate joining jobs",
-    "See jobs where employers are interviewing and hiring right now.",
+    "Internship opportunities",
+    "Build practical skills and experience with an internship.",
     "/jobs/immidiate-joiner.png",
   ],
 ];
@@ -126,6 +129,7 @@ function Head({ k, t, children }) {
   );
 }
 
+const discoveryLinks = ['/?browse=1#job-search','/?experience=fresher#job-search','/?workplace=remote#job-search','/?job_type=Part-Time#job-search','/?job_type=Internship#job-search'];
 function DiscoverySections() {
   const searchTrack = useRef(null);
   useEffect(() => {
@@ -183,8 +187,8 @@ function DiscoverySections() {
             </div>
           </div>
           <div className="ex-search-cards ex-reveal" ref={searchTrack}>
-            {searches.map(([n, t, d, image]) => (
-              <a href="#contact" key={t}>
+            {searches.map(([n, t, d, image], index) => (
+              <Link to={discoveryLinks[index]} key={t}>
                 <div className="ex-search-copy">
                   <small>TRENDING AT #{n}</small>
                   <h3>{t}</h3>
@@ -192,7 +196,7 @@ function DiscoverySections() {
                   <b>Explore <ArrowUpRight /></b>
                 </div>
                 <img src={image} alt="" aria-hidden="true" />
-              </a>
+              </Link>
             ))}
           </div>
         </div>
@@ -204,19 +208,19 @@ function DiscoverySections() {
               <span>Roles hiring now</span>
               <h2>Popular jobs available now</h2>
             </div>
-            <a href="#contact">
+            <Link to="/?browse=1#job-search">
               View all opportunities <ArrowUpRight />
-            </a>
+            </Link>
           </div>
           <div className="ex-role-grid ex-reveal">
             {roles.map(([t, n]) => (
-              <a href="#contact" key={t}>
+              <Link to={`/?q=${encodeURIComponent(t)}#job-search`} key={t}>
                 <div>
                   <h3>{t}</h3>
-                  <p>{n}</p>
+                  <p>Explore openings</p>
                 </div>
                 <ArrowUpRight />
-              </a>
+              </Link>
             ))}
           </div>
         </div>
@@ -349,7 +353,8 @@ export default function Landing() {
       <PublicHeader />
       <main>
         <HeroSlider />
-        <RoleGateway />
+        <HomepageDiscovery />
+        {window.exoworkHomepage?.showRoleGateway && <RoleGateway />}
         <DiscoverySections />
         <CareerProgression />
         <section id="pipeline">

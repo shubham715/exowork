@@ -1,3 +1,4 @@
+import {publicAuthError, publicAuthFields} from '../../features/auth/publicAuthError.js';
 import React, { useState } from "react";
 import axios from "axios";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -36,10 +37,9 @@ export default function EmployerPassword() {
             setMessage(response.data.message);
             setDone(true);
         } catch (e) {
-            setErrors(e.response?.data?.errors || {});
+            setErrors(publicAuthFields(e));
             setMessage(
-                e.response?.data?.message ||
-                    "Unable to complete password recovery. Try again.",
+                publicAuthError(e,"Unable to complete password recovery. Try again."),
             );
         } finally {
             setBusy(false);

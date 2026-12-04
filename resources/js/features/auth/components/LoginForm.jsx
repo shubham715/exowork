@@ -1,9 +1,11 @@
+import {publicAuthError} from '../publicAuthError.js';
+import AuthAccountPrompt from './AuthAccountPrompt.jsx';
 import AuthSettingsStatus from './AuthSettingsStatus.jsx';
 import {useValidationFocus} from '../useValidationFocus.js';
 import PhoneVerification from './PhoneVerification.jsx';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, UserRound, Building2, GraduationCap } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { validateLogin } from "../validation.js";
 import axios from "axios";
 
@@ -11,6 +13,8 @@ const INITIAL_VALUES = { identifier: "", password: "", remember: true };
 
 export default function LoginForm({ roles, admin = false, backend = false, onChangeRole }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const destination = data => roleId === 'candidate' && searchParams.get('next') === '/candidate/opportunities' ? '/candidate/opportunities' : data.destination;
   const [authSettings,setAuthSettings]=useState(null),[passwordMode,setPasswordMode]=useState(false),[settingsError,setSettingsError]=useState('');
   const loadSettings=()=>{setSettingsError('');axios.get('/auth/settings', {timeout: 8000}).then(({data})=>setAuthSettings(data)).catch(()=>setSettingsError('Could not load login options. Check your connection and retry.'))};
   useEffect(()=>{if(!admin)loadSettings()},[admin]);
@@ -52,16 +56,16 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
       });
       const csrfMeta = document.querySelector('meta[name="csrf-token"]');
       if (csrfMeta && response.data.csrf_token) csrfMeta.content = response.data.csrf_token;
-      navigate(response.data.destination);
+      navigate(destination(response.data));
     } catch (error) {
-      setErrors({ identifier: error.response?.data?.message || 'Sign in failed. Please try again.' });
+      setErrors({ identifier: publicAuthError(error,'Sign in failed. Please try again.') });
     } finally {
       setSubmitting(false);
     }
   };
 
   if (!admin && !authSettings) return <AuthSettingsStatus mode="sign-in" error={settingsError} onRetry={loadSettings} />;
-  if(!admin&&authSettings.login_enabled&&!passwordMode)return <div className="login-form"><div className="selected-login-role"><span>{role.label}</span><button type="button" onClick={onChangeRole}>Change account type</button></div><PhoneVerification role={role.id} purpose="login" onVerified={data=>{const meta=document.querySelector('meta[name="csrf-token"]');if(meta&&data.csrf_token)meta.content=data.csrf_token;navigate(data.destination)}}/><div className="login-divider"><span>OR</span></div><button type="button" className="btn ghost block" onClick={()=>setPasswordMode(true)}>Log in with password</button><div className="otp-alternative"><button type="button" className="btn ghost" onClick={onChangeRole}>Change account type</button><Link className="btn dark" to={role.id === "employer" ? "/register/employer" : role.id === "candidate" ? "/register/candidate" : "/register/training-center"}>Create an account</Link></div></div>;
+  if(!admin&&authSettings.login_enabled&&!passwordMode)return <div className="login-form"><PhoneVerification role={role.id} purpose="login" onVerified={data=>{const meta=document.querySelector('meta[name="csrf-token"]');if(meta&&data.csrf_token)meta.content=data.csrf_token;navigate(destination(data))}}/><div className="login-divider"><span>OR</span></div><button type="button" className="btn ghost block" onClick={()=>setPasswordMode(true)}>Log in with password</button><AuthAccountPrompt role={role.id}/><button type="button" className="auth-change-role" onClick={onChangeRole}>Change account type</button></div>;
   return (
     <form ref={validationRef} className="login-form" onSubmit={submit} noValidate>
       <Link className="login-back" to="/">
@@ -75,10 +79,7 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
           : "Enter your registered details to continue."}
       </p>
 
-      {!admin && <div className="selected-login-role">
-        <span>{role.id === "candidate" ? <UserRound /> : role.id === "employer" ? <Building2 /> : <GraduationCap />}{role.label}</span>
-        <button type="button" onClick={onChangeRole}>Change account type</button>
-      </div>}
+
 
       {admin && (
         <div className="admin-access-note">
@@ -147,13 +148,8 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
         {!submitting && <ArrowRight />}
       </button>
       {!admin && authSettings?.login_enabled && <button type="button" className="otp-resend" onClick={()=>setPasswordMode(false)}>Log in with WhatsApp instead</button>}
-      {!admin && <>
-        <div className="login-divider"><span>OR</span></div>
-        <div className="login-signup">
-          <p>New to EXOWORK?</p>
-          <Link className="btn dark block" to={role.id === "employer" ? "/register/employer" : role.id === "candidate" ? "/register/candidate" : "/register/training-center"}>Sign up as {role.id === "employer" ? "an employer" : role.id === "candidate" ? "a candidate" : "a training center"} <ArrowRight /></Link>
-        </div>
-      </>}
+
+      {!admin && <><AuthAccountPrompt role={role.id}/><button type="button" className="auth-change-role" onClick={onChangeRole}>Change account type</button></>}
     </form>
   );
 }

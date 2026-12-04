@@ -50,7 +50,10 @@ class WhatsAppOtpSender
                 'status'=>$posted?'unknown':'failed', 'error_code'=>$posted?'OTP_SUBMISSION_UNKNOWN':'OTP_UNAVAILABLE',
                 'error_message'=>$e instanceof HttpException?$e->getMessage():($posted?'No OTP acceptance confirmation. Check provider logs before requesting another code.':'Unable to verify the OTP template. Check provider configuration and approval.'), 'updated_at'=>now(),
             ]);
-            if ($e instanceof HttpException) throw $e;
+            // Provider and setup details belong in the admin log, never in a public auth response.
+            if ($e instanceof HttpException && $e->getStatusCode() === 503) {
+                abort(503, 'We can’t send a WhatsApp code right now. Please try again later.');
+            }
             abort(502, 'WhatsApp verification is temporarily unavailable. Please try again later.');
         }
     }

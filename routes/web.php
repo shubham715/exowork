@@ -44,6 +44,8 @@ Route::middleware('auth:web')->group(function () {
     Route::post('/backend-api/candidates/{code}/calls', [\App\Http\Controllers\BackendMemberController::class, 'call'])->middleware('throttle:60,1');
 });
 Route::middleware('auth:web')->group(function () {
+    Route::post('/admin-api/company-logos', [\App\Http\Controllers\HomepageDiscoveryController::class, 'saveLogo']);
+    Route::delete('/admin-api/company-logos/{id}', [\App\Http\Controllers\HomepageDiscoveryController::class, 'deleteLogo'])->whereNumber('id');
     Route::post('/admin-api/hero-slides', [\App\Http\Controllers\HeroSlideController::class, 'save']);
     Route::post('/admin-api/hero-slides/{id}', [\App\Http\Controllers\HeroSlideController::class, 'save'])->whereNumber('id');
     Route::delete('/admin-api/hero-slides/{id}', [\App\Http\Controllers\HeroSlideController::class, 'destroy'])->whereNumber('id');
@@ -200,6 +202,9 @@ Route::middleware('auth:candidate')->group(function () {
 Route::post('/public-api/enquiries', [\App\Http\Controllers\WebsiteEnquiryController::class, 'store'])->middleware('throttle:5,1');
 Route::get('/admin-api/enquiries', [\App\Http\Controllers\WebsiteEnquiryController::class, 'index'])->middleware('auth:web');
 
+Route::get('/public-api/company-logos', [\App\Http\Controllers\HomepageDiscoveryController::class, 'logos']);
+Route::get('/public-api/company-logos/{id}/image', [\App\Http\Controllers\HomepageDiscoveryController::class, 'image'])->whereNumber('id');
+Route::get('/public-api/jobs', [\App\Http\Controllers\HomepageDiscoveryController::class, 'jobs'])->middleware('throttle:120,1');
 Route::get('/public-api/hero-slides', [\App\Http\Controllers\HeroSlideController::class, 'index']);
 Route::get('/public-api/hero-slides/{id}/image', [\App\Http\Controllers\HeroSlideController::class, 'image'])->whereNumber('id')->name('hero-slide.image');
 

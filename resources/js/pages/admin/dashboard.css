@@ -1,0 +1,100 @@
+/* Action queues have their own layout: summary stat cards reserve an icon column. */
+.admin-shell .dashboard-actions {
+  margin: 8px 0 24px;
+  padding: 24px;
+  border: 1px solid #e3e8f0;
+  border-radius: 18px;
+  background: #fff;
+}
+.admin-shell .dashboard-actions__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+.admin-shell .dashboard-actions__eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  color: #7b879b;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+}
+.admin-shell .dashboard-actions__heading h2 {
+  margin: 0;
+  color: #17243d;
+  font-size: 19px;
+  line-height: 1.4;
+  letter-spacing: -.4px;
+}
+.admin-shell .dashboard-actions__heading p {
+  margin-top: 5px;
+  color: #778399;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.admin-shell .dashboard-actions__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  color: #66768c;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.dashboard-actions__live > span {width: 6px; height: 6px; border-radius: 50%; background: #22a97b; box-shadow: 0 0 0 3px #eaf8f1}
+.admin-shell .dashboard-actions__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+}
+.admin-shell .dashboard-action {
+  --queue-accent: #446be0;
+  --queue-tint: #eef2ff;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid #e5eaf2;
+  border-radius: 13px;
+  background: #fff;
+  text-align: left;
+  color: #19243b;
+  box-shadow: 0 2px 4px #182d4d03;
+  transition: border-color .18s, box-shadow .18s, background .18s;
+}
+.admin-shell .dashboard-action:hover {border-color: #bdccec; background: #fafcff; box-shadow: 0 5px 16px #16244309}
+.admin-shell .dashboard-action:focus-visible {outline: 3px solid #315be855; outline-offset: 3px}
+.admin-shell .dashboard-action--purple {--queue-accent: #8056c9; --queue-tint: #f3eefa}
+.admin-shell .dashboard-action--teal {--queue-accent: #168c9a; --queue-tint: #eaf8f8}
+.admin-shell .dashboard-action--amber {--queue-accent: #b97c22; --queue-tint: #fff6e7}
+.admin-shell .dashboard-action--green {--queue-accent: #29946d; --queue-tint: #ecf8f1}
+.admin-shell .dashboard-action__top {display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 18px}
+.admin-shell .dashboard-action__icon {display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 11px; background: var(--queue-tint); color: var(--queue-accent)}
+.admin-shell .dashboard-action__state {display: inline-flex; align-items: center; gap: 4px; color: #8a96a7; font-size: 10px; font-weight: 500; white-space: nowrap}
+.admin-shell .dashboard-action__state.is-pending {padding: 4px 7px; border-radius: 6px; background: #fff5e7; color: #a46b1b}
+.admin-shell .dashboard-action__count {display: block; font: 600 32px/1.1 Manrope, sans-serif; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: #1b2942}
+.admin-shell .dashboard-action__label {display: block; flex: 1; min-width: 0; margin: 8px 0 18px; color: #5c6b82; font-size: 13px; font-weight: 500; line-height: 1.5; white-space: normal; word-break: normal; overflow-wrap: normal}
+.admin-shell .dashboard-action__link {display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid #eef1f6; color: #70809a; font-size: 11px; font-weight: 500; white-space: normal; word-break: normal; overflow-wrap: normal}
+.admin-shell .dashboard-action__link svg {flex-shrink: 0}
+.admin-shell .dashboard-action.has-pending .dashboard-action__link {color: var(--queue-accent)}
+@media (max-width: 600px) {
+  .admin-shell .dashboard-actions {padding: 18px; border-radius: 14px}
+  .admin-shell .dashboard-actions__heading {align-items: flex-start; gap: 12px; margin-bottom: 18px}
+  .admin-shell .dashboard-actions__live {font-size: 0; margin-top: 8px}
+  .admin-shell .dashboard-actions__grid {grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px}
+  .admin-shell .dashboard-action {padding: 14px}
+  .admin-shell .dashboard-action__state {font-size: 9px}
+}
+@media (max-width: 420px) {
+  .admin-shell .dashboard-actions__grid {grid-template-columns: minmax(0, 1fr)}
+  .admin-shell .dashboard-action__top {margin-bottom: 12px}
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell .dashboard-action {transition: none}
+}

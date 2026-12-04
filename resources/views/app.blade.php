@@ -8,6 +8,12 @@
 
         <title>{{ config('app.name', 'EXOWORK') }}</title>
 
+        <?php
+            $homepageSections = [];
+            // Second section disabled. Uncomment to restore the audience gateway.
+            // $homepageSections['showRoleGateway'] = true;
+        ?>
+        <script>window.exoworkHomepage = {{ Illuminate\Support\Js::from($homepageSections) }};</script>
         @viteReactRefresh
         @vite('resources/js/main.jsx')
     </head>

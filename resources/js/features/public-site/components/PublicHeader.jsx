@@ -1,16 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { X } from "lucide-react";
+import { X, LayoutGrid } from "lucide-react";
 import BrandLogo from "../../../components/BrandLogo.jsx";
+import "./public-header.css";
 
-const NAVIGATION = [
-  ["pipeline", "Candidate journey"],
-  ["/how-it-works", "How it works"],
-  ["audiences", "Who it's for"],
-  ["automation", "Automation"],
-  ["trust", "Trust & data"],
-  ["contact", "Contact"],
-];
+const NAVIGATION = [["/jobs", "Find jobs"], ["journey", "How it works"], ["contact", "Contact"]];
+const PortalButtons = () => <><Link className="ex-portal employer" to="/login?role=employer">Employer<span className="ex-login-suffix"> Login</span></Link><Link className="ex-portal partner" to="/login?role=center">Training Partner</Link><Link className="ex-portal candidate" to="/login?role=candidate">Candidate<span className="ex-login-suffix"> Login</span></Link></>;
 
 export default function PublicHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -23,12 +18,14 @@ export default function PublicHeader() {
     return () => document.body.classList.remove("menu-open");
   }, [menuOpen]);
 
+  const goHome = () => {setMenuOpen(false);requestAnimationFrame(()=>window.scrollTo({top:0,behavior:"instant"}));};
+
   return (
     <header className="ex-nav">
       <div className="ex-wrap ex-nav-inner">
-        <a className="ex-brand" href="/#top" aria-label="EXOWORK home">
+        <Link className="ex-brand" to="/" onClick={goHome} aria-label="EXOWORK home">
           <BrandLogo />
-        </a>
+        </Link>
         <button
           type="button"
           className={`ex-menu-backdrop ${menuOpen ? "open" : ""}`}
@@ -38,7 +35,7 @@ export default function PublicHeader() {
         />
         <nav className={`ex-links ${menuOpen ? "open" : ""}`} aria-label="Main navigation">
           <div className="ex-drawer-head">
-            <BrandLogo />
+            <Link to="/" onClick={goHome} aria-label="EXOWORK home"><BrandLogo /></Link>
             <button type="button" onClick={() => setMenuOpen(false)} aria-label="Close menu">
               <X />
             </button>
@@ -50,13 +47,11 @@ export default function PublicHeader() {
             <a href={location.pathname === "/" ? `#${id}` : `/#${id}`} onClick={() => setMenuOpen(false)} key={id}>{label}</a>
           ))}
           <div className="ex-drawer-actions">
-            <Link className="ex-btn ghost" to="/login">Sign in</Link>
-            <Link className="ex-btn grad" to="/register">Get started</Link>
+            <PortalButtons />
           </div>
         </nav>
         <div className="ex-nav-actions">
-          <Link className="ex-btn ghost small" to="/login">Login</Link>
-          <Link className="ex-btn grad small" to="/register">Register</Link>
+          <PortalButtons />
         </div>
         <button
           type="button"
@@ -65,9 +60,7 @@ export default function PublicHeader() {
           aria-label={menuOpen ? "Close menu" : "Open menu"}
           aria-expanded={menuOpen}
         >
-          <i />
-          <i />
-          <i />
+          {menuOpen ? <X size={19} strokeWidth={1.8}/> : <LayoutGrid size={19} strokeWidth={1.8}/>}
         </button>
       </div>
     </header>

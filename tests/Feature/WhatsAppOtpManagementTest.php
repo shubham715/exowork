@@ -61,10 +61,18 @@ class WhatsAppOtpManagementTest extends TestCase
  }
  public function test_revoked_provider_approval_blocks_sending_and_logs_failure(): void {
   $this->approve(); $this->remote('FAILED');
-  $this->postJson('/auth/otp/send',['phone'=>'9876543211','role'=>'candidate','purpose'=>'registration'])->assertStatus(503);
+  $this->postJson('/auth/otp/send',['phone'=>'9876543211','role'=>'candidate','purpose'=>'registration'])->assertStatus(503)->assertJsonPath('message', 'We can’t send a WhatsApp code right now. Please try again later.');
   $this->assertDatabaseHas('whatsapp_messages',['source'=>'otp_registration','status'=>'failed','payload'=>null]);
   $this->assertDatabaseHas('whatsapp_templates',['system_key'=>'auth_otp','meta_status'=>'FAILED','review_status'=>'pending']);
   Http::assertNotSent(fn($r)=>str_ends_with($r->url(),'/template/msg'));
+ }
+ public function test_unapproved_template_hides_setup_instructions_from_public_response(): void {
+  DB::table('whatsapp_templates')->where('system_key','auth_otp')->update(['review_status'=>'pending']);
+  $this->postJson('/auth/otp/send',['phone'=>'9876543212','role'=>'candidate','purpose'=>'registration'])
+   ->assertStatus(503)->assertJsonPath('message', 'We can’t send a WhatsApp code right now. Please try again later.');
+  $log=DB::table('whatsapp_messages')->where('source','otp_registration')->first();
+  $this->assertStringContainsString('Ask an administrator', $log->error_message);
+  Http::assertNothingSent();
  }
  public function test_unsupported_authentication_button_cannot_be_approved(): void {
   $this->remote('APPROVED',['buttons'=>[['type'=>'OTP','otp_type'=>'ONE_TAP']]]);

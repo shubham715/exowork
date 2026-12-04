@@ -1,3 +1,4 @@
+import {publicAuthError, publicAuthFields} from '../../features/auth/publicAuthError.js';
 import {useValidationFocus, revealNativeError} from '../../features/auth/useValidationFocus.js';
 import SelectOther from '../../components/SelectOther.jsx';
 import {VerifiedNumber} from '../../features/auth/components/PhoneVerification.jsx';
@@ -527,10 +528,9 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                 response.data.csrf_token;
             navigate(response.data.destination);
         } catch (error) {
-            setErrors(error.response?.data?.errors || {});
+            setErrors(publicAuthFields(error));
             setMessage(
-                error.response?.data?.message ||
-                    "Unable to create your account. Please try again.",
+                publicAuthError(error,"Unable to create your account. Please try again."),
             );
         } finally {
             setBusy(false);
@@ -596,7 +596,7 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                     Back to home
                 </Link>
                 <BrandLogo />
-                <Link to="/login">Log in</Link>
+                <Link to="/login?role=employer">Log in</Link>
             </header>
             <main>
                 <aside className="reg-aside">
@@ -788,7 +788,7 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                         </button>
                         <p className="employer-signup-login">
                             Already have an account?{" "}
-                            <Link to="/login">Log in</Link>
+                            <Link to="/login?role=employer">Log in</Link>
                         </p>
                     </form>
                 </section>

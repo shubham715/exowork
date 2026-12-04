@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { ArrowLeft, ArrowRight, UserRound, Building2, GraduationCap, ShieldCheck } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AuthLayout from "../../features/auth/components/AuthLayout.jsx";
@@ -13,8 +13,9 @@ const choices = [
 
 export default function Login({ signup = false }) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const [roleId, setRoleId] = useState(() => searchParams.get("role"));
+  const [searchParams, setSearchParams] = useSearchParams();
+  const roleId = searchParams.get("role");
+  const setRoleId = id => setSearchParams(id ? {role:id} : {});
   const role = PUBLIC_LOGIN_ROLES.find(item => item.id === roleId);
   return <AuthLayout>
     {!signup && role ? <LoginForm key={role.id} roles={[role]} onChangeRole={() => setRoleId(null)} /> :
