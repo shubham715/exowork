@@ -56,7 +56,7 @@ class AuthSessionTest extends TestCase
         $this->postJson('/api/candidates', $this->candidatePayload())->assertCreated();
         $candidate = Candidate::firstOrFail();
         $this->postJson('/auth/login', ['role' => 'candidate', 'identifier' => '9876543211', 'password' => 'SecurePass123', 'remember' => true])
-            ->assertOk()->assertJsonPath('destination', '/candidate/dashboard');
+            ->assertOk()->assertJsonPath('destination', '/candidate/opportunities');
         $this->assertAuthenticatedAs($candidate, 'candidate');
     }
 

@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 
 class AccountImpersonation
@@ -42,7 +44,15 @@ class AccountImpersonation
         abort_unless($this->authorized($actor), 403);
         abort_unless($this->domainAllowed($actor, $type), 403);
         $authenticated = (int) $request->session()->get('admin.authenticated_at', 0);
-        abort_unless($authenticated > 0 && now()->timestamp - $authenticated <= 10800, 403, 'Please sign out and sign in to admin again before using Log in as.');
+        if ($authenticated <= 0 || now()->timestamp - $authenticated > 10800) {
+            if (!$request->filled('admin_password')) {
+                abort(response()->json(['message' => 'Confirm your admin password to continue.', 'code' => 'admin_reauthentication_required'], 403));
+            }
+            if (!Hash::check($request->input('admin_password'), $actor->password)) {
+                throw ValidationException::withMessages(['admin_password' => 'The admin password is incorrect.']);
+            }
+            $authenticated = now()->timestamp;
+        }
         [$target, $guard, $destination, $organization] = $this->resolve($type, $id);
         $state = ['id' => (string) Str::uuid(), 'actor_id' => $actor->id, 'actor_password' => hash('sha256', $actor->password),
             'authenticated_at' => $authenticated, 'target_id' => $target->id, 'subject_id' => $id, 'type' => $type,
@@ -63,7 +73,7 @@ class AccountImpersonation
         if ($type === 'candidate') {
             $target = Candidate::whereNull('deleted_at')->findOrFail($id);
             abort_unless($target->profile_status === 'active', 422, 'This candidate account is inactive.');
-            return [$target, 'candidate', '/candidate/dashboard', null];
+            return [$target, 'candidate', '/candidate/opportunities', null];
         }
         $table = $type === 'employer' ? 'employers' : 'training_centers';
         $foreign = $type === 'employer' ? 'employer_id' : 'training_center_id';

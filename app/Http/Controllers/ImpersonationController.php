@@ -17,7 +17,7 @@ class ImpersonationController extends Controller
 
     public function start(Request $request, AccountImpersonation $support)
     {
-        $data = $request->validate(['type' => ['required', 'in:candidate,center,employer'], 'id' => ['required', 'integer', 'min:1']]);
+        $data = $request->validate(['type' => ['required', 'in:candidate,center,employer'], 'id' => ['required', 'integer', 'min:1'], 'admin_password' => ['nullable', 'string', 'max:255']]);
         return response()->json($support->start($request, $data['type'], $data['id']))->header('Cache-Control', 'no-store, private');
     }
 

@@ -133,6 +133,7 @@ class CandidateProfileController extends Controller
             'preferred_industry' => $candidate->preferred_industry,
             'industry_option_id' => $candidate->industry_option_id,
             'languages' => $candidate->languages ?? [],
+            'training_course' => $candidate->training_course,
             'training_status' => $candidate->training_status,
             'training_partner' => $candidate->training_partner,
             'training_center' => $candidate->training_center,

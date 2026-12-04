@@ -44,7 +44,7 @@ function Opportunity({ job, onOpen, onSave }) {
 }
 export default function LiveJobOpportunities() {
     const location = useLocation(), navigate = useNavigate();
-    const [jobs, setJobs] = useState(null), [profileResume,setProfileResume] = useState(null), [error, setError] = useState(''), [query, setQuery] = useState(''), [selected, setSelected] = useState(null), [version, setVersion] = useState(0);
+    const [jobs, setJobs] = useState(null), [profileResume,setProfileResume] = useState(null), [error, setError] = useState(''), [query, setQuery] = useState(()=>new URLSearchParams(location.search).get('q')||''), [selected, setSelected] = useState(null), [version, setVersion] = useState(0);
     const [filters,setFilters] = useState({city:'',type:'',workplace:'',experience:'',salary:'',status:''}), [sort,setSort] = useState('newest');
     const [step,setStep] = useState('details'), [resumeSource,setResumeSource] = useState('none'), [resume,setResume] = useState(null);
     const [answers, setAnswers] = useState({}), [answerErrors, setAnswerErrors] = useState({}), [submitting, setSubmitting] = useState(false), [applyError, setApplyError] = useState('');
@@ -54,6 +54,14 @@ export default function LiveJobOpportunities() {
         return () => { live = false; };
     }, [version]);
     const openJob = job => { setSelected(job); setStep('details'); setAnswers({}); setAnswerErrors({}); setApplyError('');setResume(null);setResumeSource(profileResume?'profile':'none'); };
+    useEffect(() => {
+        const params = new URLSearchParams(location.search);
+        setQuery(params.get('q') || '');
+        const id = params.get('job');
+        const job = jobs?.find(row => String(row.id) === id);
+        if (job && !selected) openJob(job);
+        if (id && jobs && !job) setError('This opportunity is no longer open for applications. Your application and interview records remain available in My interests and Interviews.');
+    }, [jobs, location.search]);
     const apply = async e => {
         e.preventDefault(); setSubmitting(true); setAnswerErrors({}); setApplyError('');
         try {

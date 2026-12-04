@@ -33,7 +33,7 @@ class AuthSessionController extends Controller
             }
             Auth::guard('web')->logout();
             Auth::guard('candidate')->login($candidate, $data['remember'] ?? false);
-            $destination = '/candidate/dashboard';
+            $destination = '/candidate/opportunities';
         } else {
             $user = User::query()->where(str_contains($identifier,'@')?'email':'phone',str_contains($identifier,'@')?strtolower($identifier):$phone)->first();
             $roleKeys = $data['role'] === 'center' ? ['training_partner'] : ($data['role'] === 'admin' ? ['admin', 'superadmin', 'agent'] : ['employer']);

@@ -17,11 +17,24 @@ class EmploymentWorkflowController extends Controller
     {
         $c = $request->user('candidate')?->fresh();
         abort_unless($c && $c->profile_status === 'active' && ! $c->deleted_at, 403);
-        $applications = DB::table('applications as a')->join('job_posts as j', 'j.id', '=', 'a.job_post_id')->where('a.candidate_id', $c->id)->select('a.id', 'a.status', 'a.interview_availability', 'j.title', 'j.district', 'j.salary_min', 'j.salary_max')->get();
-        $interviews = DB::table('interviews as i')->join('applications as a', 'a.id', '=', 'i.application_id')->join('job_posts as j', 'j.id', '=', 'a.job_post_id')->join('employers as e', 'e.id', '=', 'j.employer_id')->where('a.candidate_id', $c->id)->select('i.*', 'j.title', 'e.name as employer_name', 'e.contact_name', 'e.contact_phone')->get();
-        $placements = DB::table('placement_outcomes as p')->join('applications as a', 'a.id', '=', 'p.application_id')->join('job_posts as j', 'j.id', '=', 'a.job_post_id')->join('employers as e', 'e.id', '=', 'j.employer_id')->where('a.candidate_id', $c->id)->select('p.*', 'j.title', 'e.name as employer_name')->get();
+        $applications = DB::table('applications as a')->join('job_posts as j', 'j.id', '=', 'a.job_post_id')->where('a.candidate_id', $c->id)->select('a.id', 'a.status', 'a.interview_availability', 'a.submitted_at', 'j.id as job_post_id', 'j.title', 'j.district', 'j.state', 'j.salary_min', 'j.salary_max', 'j.salary_type', 'j.job_type')->get();
+        $interviews = DB::table('interviews as i')->join('applications as a', 'a.id', '=', 'i.application_id')->join('job_posts as j', 'j.id', '=', 'a.job_post_id')->join('employers as e', 'e.id', '=', 'j.employer_id')->where('a.candidate_id', $c->id)->select('i.*', 'j.id as job_post_id', 'j.title', 'j.district', 'j.state', 'e.name as employer_name', 'e.contact_name', 'e.contact_phone')->get();
+        $placements = DB::table('placement_outcomes as p')->join('applications as a', 'a.id', '=', 'p.application_id')->join('job_posts as j', 'j.id', '=', 'a.job_post_id')->join('employers as e', 'e.id', '=', 'j.employer_id')->where('a.candidate_id', $c->id)->select('p.*', 'j.title', 'j.district', 'j.state', 'e.name as employer_name')->get();
+        // Employer shortlists exist before a candidate submits an application.
+        // Keep them distinct so viewing a shortlist never creates an application.
+        $shortlists = DB::table('job_candidate_profiles as r')
+            ->join('job_posts as j', 'j.id', '=', 'r.job_post_id')
+            ->join('employers as e', 'e.id', '=', 'j.employer_id')
+            ->where('r.candidate_id', $c->id)->whereNotNull('r.shortlisted_at')
+            ->whereNull('j.deleted_at')->whereNull('e.deleted_at')->where('e.status', 'verified')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('job_candidate_skips as s')->whereColumn('s.job_post_id', 'j.id')->where('s.candidate_id', $c->id))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('applications as a')->whereColumn('a.job_post_id', 'j.id')->where('a.candidate_id', $c->id))
+            ->select('j.id as job_post_id', 'j.title', 'j.district', 'j.state', 'j.salary_min', 'j.salary_max', 'j.salary_type', 'j.job_type', 'r.shortlisted_at')->orderByDesc('r.shortlisted_at')->get();
+        foreach ($interviews as $interview) {
+            $interview->scheduled_at = $interview->scheduled_at ? \Carbon\Carbon::parse($interview->scheduled_at, 'UTC')->toIso8601String() : null;
+        }
         $responses = DB::table('retention_responses')->whereIn('placement_outcome_id', $placements->pluck('id'))->get();
-        return response()->json(['candidate' => $c->only(['first_name', 'job_interest_status', 'whatsapp_consent', 'call_consent', 'sms_consent', 'email_consent']), 'applications' => $applications, 'interviews' => $interviews, 'placements' => $placements, 'responses' => $responses])->header('Cache-Control', 'no-store');
+        return response()->json(['candidate' => $c->only(['first_name', 'job_interest_status', 'whatsapp_consent', 'call_consent', 'sms_consent', 'email_consent']), 'shortlists' => $shortlists, 'applications' => $applications, 'interviews' => $interviews, 'placements' => $placements, 'responses' => $responses])->header('Cache-Control', 'no-store');
     }
 
     public function respond(Request $request)

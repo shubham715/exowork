@@ -1,5 +1,7 @@
 import React, {createContext, useContext, useEffect, useRef, useState} from 'react';
 import axios from 'axios';
+import {createPortal} from 'react-dom';
+import {Modal} from './UI';
 import {ArrowLeft, LogIn, ShieldCheck} from 'lucide-react';
 import './impersonation.css';
 
@@ -14,7 +16,7 @@ export function ImpersonationProvider({children}) {
             try {
                 const {data}=await axios.get('/auth/impersonation');if(!alive)return;
                 const prefix=data.session?.type==='candidate'?'/candidate':data.session?.type==='center'?'/center':'/employer';
-                if(data.active && !window.location.pathname.startsWith(prefix+'/')) {window.location.assign(prefix+'/dashboard');return;}
+                if(data.active && !window.location.pathname.startsWith(prefix+'/')) {window.location.assign(prefix+(data.session?.type==='candidate'?'/opportunities':'/dashboard'));return;}
                 if(previous.current && !data.active){window.location.assign(data.can_impersonate?'/admin/dashboard':'/admin225');return;}
                 previous.current=data.active;setStatus(current => JSON.stringify(current) === JSON.stringify(data) ? current : data);
             }catch(e){if(alive && previous.current && e.response?.status===401)window.location.assign('/admin225');}
@@ -31,7 +33,29 @@ export function ImpersonationProvider({children}) {
 
 export function ImpersonateButton({type,id,name,disabled=false}) {
     const status=useContext(SupportContext), [busy,setBusy]=useState(false), [error,setError]=useState('');
+    const [confirm,setConfirm]=useState(false), [password,setPassword]=useState('');
     if(!status?.can_impersonate || status.active)return null;
-    const start=async()=>{if(busy)return;setBusy(true);setError('');try{const {data}=await axios.post('/auth/impersonation/start',{type,id});window.location.assign(data.destination);}catch(e){setError(e.response?.data?.message||'Could not open this account.');setBusy(false);}};
-    return <span className="impersonate-action"><button type="button" className="impersonate-button" onClick={start} disabled={disabled||busy} aria-label={`Log in as ${name}`} title="Act as this user"><LogIn size={13}/>{busy?'Openingâ€¦':'Log in as'}</button>{error&&<span role="alert" className="impersonate-action-error">{error}<button onClick={()=>setError('')} aria-label="Dismiss login error">Ã—</button></span>}</span>;
+    const close=()=>{if(busy)return;setConfirm(false);setPassword('');setError('');};
+    const start=async(adminPassword='')=>{
+        if(busy)return;setBusy(true);setError('');
+        try {
+            const {data}=await axios.post('/auth/impersonation/start',{type,id,...(adminPassword?{admin_password:adminPassword}:{})});
+            setPassword('');window.location.assign(data.destination);
+        } catch(e) {
+            if(e.response?.data?.code==='admin_reauthentication_required'){setConfirm(true);setPassword('');}
+            else setError(e.response?.data?.errors?.admin_password?.[0]||e.response?.data?.message||'Could not open this account.');
+            setBusy(false);
+        }
+    };
+    return <span className="impersonate-action">
+        <button type="button" className="impersonate-button" onClick={()=>start()} disabled={disabled||busy} aria-label={`Log in as ${name}`} title="Act as this user"><LogIn size={13}/>{busy?'Opening…':'Log in as'}</button>
+        {error&&!confirm&&createPortal(<div role="alert" className="impersonate-action-error">{error}<button onClick={()=>setError('')} aria-label="Dismiss login error">×</button></div>,document.body)}
+        {confirm&&createPortal(<Modal open onClose={close} title="Confirm your admin password" sub={`Verify your admin login to continue as ${name}.`} className="impersonation-confirm">
+            <form onSubmit={event=>{event.preventDefault();start(password);}}>
+                <label className="field-label">Admin password<input type="password" autoComplete="current-password" required value={password} onChange={event=>setPassword(event.target.value)} disabled={busy}/></label>
+                {error&&<p className="impersonation-password-error" role="alert">{error}</p>}
+                <div className="modal-actions"><button type="button" className="btn ghost" onClick={close} disabled={busy}>Cancel</button><button type="submit" className="btn primary" disabled={busy||!password}>{busy?'Opening…':'Confirm & log in as'}</button></div>
+            </form>
+        </Modal>,document.body)}
+    </span>;
 }

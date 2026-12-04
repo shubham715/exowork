@@ -43,7 +43,7 @@ class PhoneAuthController extends Controller
         $messageId = app(\App\Services\WhatsAppOtpSender::class)->send($data['phone'], $data['purpose'], $code);
         $id = Str::random(64);
         Cache::put('otp:'.$id, [...$data, 'hash'=>Hash::make($code), 'session'=>hash('sha256',$request->session()->getId()), 'message_id'=>$messageId, 'issued_at'=>now()->timestamp], now()->addMinutes(5));
-        return response()->json(['message'=>'Verification request accepted. Waiting for WhatsApp delivery.','delivery_status'=>'accepted','challenge_id'=>$id,'expires_in'=>300,'retry_after'=>60]);
+        return response()->json(['message'=>'We’re sending your verification code to WhatsApp. It may take a moment.','delivery_status'=>'accepted','challenge_id'=>$id,'expires_in'=>300,'retry_after'=>60]);
     }
     public function status(Request $request) {
         $data = $request->validate(['challenge_id'=>'required|string|size:64']);
@@ -52,11 +52,11 @@ class PhoneAuthController extends Controller
         $message = isset($challenge['message_id']) ? DB::table('whatsapp_messages')->find($challenge['message_id']) : null;
         $status = $message?->status ?? 'unknown';
         $text = match ($status) {
-            'delivered','read' => 'Code delivered to WhatsApp. Enter it below to continue.',
+            'delivered','read' => 'Your code has been delivered. Check WhatsApp to continue.',
             'failed' => 'WhatsApp could not deliver your code. Check your number and request a new code. If this continues, contact EXOWORK support.',
             default => now()->timestamp - ($challenge['issued_at'] ?? 0) >= 30
                 ? 'Delivery has not been confirmed yet. If no code arrived, you can resend it when the timer ends or change your number.'
-                : 'Verification request accepted. Waiting for WhatsApp delivery.',
+                : 'We’re sending your verification code to WhatsApp. It may take a moment.',
         };
         return response()->json(['delivery_status'=>$status,'message'=>$text])->header('Cache-Control','no-store, private');
     }

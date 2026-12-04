@@ -34,7 +34,7 @@ class ImpersonationTest extends TestCase
         $admin=$this->user('admin');$candidate=$this->candidate();$this->login($admin);
         $this->getJson('/auth/impersonation')->assertJsonPath('can_impersonate',true);
         $oldSession=session()->getId();
-        $this->postJson('/auth/impersonation/start',['type'=>'candidate','id'=>$candidate->id])->assertOk()->assertJsonPath('destination','/candidate/dashboard');
+        $this->postJson('/auth/impersonation/start',['type'=>'candidate','id'=>$candidate->id])->assertOk()->assertJsonPath('destination','/candidate/opportunities');
         $this->assertNotSame($oldSession,session()->getId());$this->assertAuthenticatedAs($candidate,'candidate');$this->assertGuest('web');
         $this->getJson('/candidate-api/profile')->assertOk()->assertJsonPath('candidate.first_name','Asha');
         $this->getJson('/auth/impersonation')->assertJsonPath('active',true)->assertJsonPath('session.read_only',false)->assertJsonMissingPath('session.actor_id')->assertJsonMissingPath('session.actor_password');
@@ -64,6 +64,24 @@ class ImpersonationTest extends TestCase
         $this->postJson('/auth/impersonation/start',['type'=>'candidate','id'=>$candidate->id])->assertOk();
         $this->postJson('/auth/impersonation/stop')->assertOk();$this->assertAuthenticatedAs($super,'web');
     }
+    public function test_expired_admin_login_can_be_confirmed_without_signing_out(): void {
+        $admin=$this->user('admin');$admin->forceFill(['password'=>'AdminConfirm123'])->save();
+        $candidate=$this->candidate();$this->login($admin);
+        $this->withSession(['admin.authenticated_at'=>now()->subHours(4)->timestamp]);
+        $this->postJson('/auth/impersonation/start',['type'=>'candidate','id'=>$candidate->id])
+            ->assertForbidden()->assertJsonPath('code','admin_reauthentication_required');
+        $this->postJson('/auth/impersonation/start',['type'=>'candidate','id'=>$candidate->id,'admin_password'=>'wrong'])
+            ->assertUnprocessable()->assertJsonValidationErrors('admin_password');
+        $this->assertAuthenticatedAs($admin,'web');$this->assertGuest('candidate');
+        $this->assertFalse(session()->has(AccountImpersonation::KEY));
+        $this->postJson('/auth/impersonation/start',['type'=>'candidate','id'=>$candidate->id,'admin_password'=>'AdminConfirm123'])
+            ->assertOk()->assertJsonPath('destination','/candidate/opportunities');
+        $this->assertAuthenticatedAs($candidate,'candidate');
+        $this->postJson('/auth/impersonation/stop')->assertOk();
+        $this->assertAuthenticatedAs($admin,'web');
+        $this->assertGreaterThan(now()->subMinute()->timestamp,session('admin.authenticated_at'));
+    }
+
     public function test_employer_and_training_partner_enter_correct_workspace_without_admin_access(): void {
         foreach(['employer','center'] as $type){
             $admin=$this->user('admin');$user=$this->user($type==='center'?'training_partner':'employer');$id=$this->organization($user,$type);$this->login($admin);

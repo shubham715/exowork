@@ -1,7 +1,7 @@
 import SelectOther from '../../components/SelectOther.jsx';
 import React,{useEffect,useMemo,useState}from'react';
 import axios from'axios';
-import{Camera,MapPin,LocateFixed,ShieldCheck,Pencil,CheckCircle2,EyeOff,Save,BriefcaseBusiness,GraduationCap,Phone,LoaderCircle}from'lucide-react';
+import{Camera,MapPin,LocateFixed,ShieldCheck,Pencil,CheckCircle2,EyeOff,Save,BriefcaseBusiness,GraduationCap,Phone,LoaderCircle,ArrowRight,Languages}from'lucide-react';
 import{PageHead,Status}from'../../components/UI';
 import{useToast}from'../../App';
 import{useNavigate}from'react-router-dom';
@@ -10,7 +10,7 @@ const optionsFor=(masters,key)=>masters?.[key]||[];
 const displayValue=(key,value)=>{
   if(Array.isArray(value))return value.join(', ')||'Not provided';
   if(key==='expected_monthly_salary'&&value)return `\u20B9${Number(value).toLocaleString('en-IN')}`;
-  return value||'Not provided';
+  return value===0?0:value||'Not provided';
 };
 const preferredLocations=value=>Array.isArray(value)?value.join('; '):'';
 
@@ -19,10 +19,10 @@ export default function CandidateProfile(){
   const[profile,setProfile]=useState(null),[form,setForm]=useState({}),[masters,setMasters]=useState(null),[districts,setDistricts]=useState([]);
   const[edit,setEdit]=useState(false),[saving,setSaving]=useState(false),[loading,setLoading]=useState(true),[message,setMessage]=useState('');
   useEffect(()=>{let active=true;Promise.all([axios.get('/candidate-api/profile/details'),axios.get('/api/master-data')]).then(([profileResponse,masterResponse])=>{if(!active)return;const candidate=profileResponse.data.candidate;setProfile(candidate);setForm({...candidate});setMasters(masterResponse.data)}).catch(error=>{if(!active)return;if(error.response?.status===401)nav('/login',{replace:true});else setMessage('Your profile could not be loaded. Please try again.')}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[nav]);
-  const stateOption=masters?.states.find(x=>x.id===Number(form.state_id));
+  const stateOption=masters?.states?.find(x=>x.id===Number(form.state_id));
   useEffect(()=>{let active=true;if(!stateOption){setDistricts([]);return()=>{active=false}}axios.get(`/api/master-data/states/${encodeURIComponent(stateOption.slug)}/districts`).then(({data})=>{if(active)setDistricts(data.districts||[])}).catch(()=>{if(active)setDistricts([])});return()=>{active=false}},[stateOption?.slug]);
   const set=(key,value)=>setForm(current=>({...current,[key]:value}));
-  const strength=useMemo(()=>{if(!profile)return 0;const values=[profile.first_name,profile.last_name,profile.whatsapp,profile.gender,profile.qualification,profile.current_location,profile.skills,profile.experience_type,profile.expected_monthly_salary,profile.preferred_industry,profile.languages?.length];return Math.round(values.filter(Boolean).length/values.length*100)},[profile]);
+  const strength=useMemo(()=>{if(!profile)return 0;const values=[profile.first_name,profile.last_name,profile.whatsapp,profile.gender,profile.qualification,profile.current_location,profile.skills,profile.experience_type,profile.expected_monthly_salary,profile.preferred_industry,profile.languages?.length||null];return Math.round(values.filter(value=>Array.isArray(value)?value.length:Boolean(String(value??'').trim())).length/values.length*100)},[profile]);
   const stateChoices=optionsFor(masters,'states'),qualificationChoices=optionsFor(masters,'qualifications'),experienceChoices=optionsFor(masters,'experience_levels'),industryChoices=optionsFor(masters,'industries');
   const submit=async()=>{
     setSaving(true);setMessage('');
@@ -40,6 +40,7 @@ export default function CandidateProfile(){
   if(loading)return <div className="profile-loading"><LoaderCircle className="spin"/>Loading your profile…</div>;
   if(!profile)return <div className="profile-error">{message||'Your profile is unavailable.'}</div>;
   const status=profile.availability==='Yes'?'Available for work':profile.availability==='Available after training'?'Available after training':'Not currently available';
+  const sectionHead=(id,title,description)=><header><div><h3 id={id}>{title}</h3><p>{description}</p></div><button type="button" className="profile-section-edit" disabled={saving} onClick={()=>{setEdit(true);requestAnimationFrame(()=>document.getElementById(id)?.closest('section')?.querySelector('input:not([readonly]),select,textarea')?.focus())}}><Pencil size={14}/>Edit<span className="profile-sr-only"> {title}</span></button></header>;
   const languageText=Array.isArray(form.languages)?form.languages.join(', '):'';
   return <div className="candidate-profile-page">
     <PageHead kicker="CANDIDATE PROFILE" title="My profile" sub="Keep your information accurate to improve job matches.">
@@ -52,31 +53,54 @@ export default function CandidateProfile(){
       <div><Status tone={profile.availability==='No'?'pending':'active'}>{status}</Status><h1>{profile.full_name}</h1><p>{profile.candidate_code} · {profile.preferred_industry||'Candidate profile'}</p><span><MapPin/>{[profile.current_location,profile.district,profile.state].filter(Boolean).join(', ')||'Location not provided'}</span></div>
       <div className="cover-score"><b>{strength}%</b><span>Profile strength</span></div>
     </section>
-    <div className="profile-control-strip">
+    <div className="profile-workspace">
+    <div className="profile-sections">
+      <section className="panel" aria-labelledby="job-preferences">{sectionHead('job-preferences','Job preferences','Where and how you want to work',BriefcaseBusiness)}<div className="panel-body profile-field-grid">
+        {edit?<label className="wide">Preferred job locations<textarea rows="2" value={preferredLocations(form.preferred_locations)} onChange={e=>set('preferred_locations',e.target.value.split(';').map(x=>x.trim()).filter(Boolean))}/><small>Separate locations with semicolons.</small></label>:field('Preferred job locations','preferred_locations','text',null,true)}
+        {edit?<label>Willing to relocate<select value={form.relocation_preference??''} onChange={e=>set('relocation_preference',e.target.value)}>{['No','Yes - within district','Yes - within state','Yes - anywhere in India'].map(x=><option key={x}>{x}</option>)}</select></label>:field('Willing to relocate','relocation_preference')}
+        {field('Expected monthly salary','expected_monthly_salary','number')}{edit?<label>Available for job<select value={form.availability??''} onChange={e=>set('availability',e.target.value)}>{['Yes','No','Available after training'].map(x=><option key={x}>{x}</option>)}</select></label>:field('Available for job','availability')}
+        {edit?<label>Preferred industry<select value={form.industry_option_id??''} onChange={e=>set('industry_option_id',Number(e.target.value))}><option value="">Select industry</option>{industryChoices.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>:field('Preferred industry','preferred_industry')}
+
+      </div></section>
+      <section className="panel" aria-labelledby="skills-languages">{sectionHead('skills-languages','Skills & languages','Your strengths and the languages you know',Languages)}<div className="panel-body profile-field-grid">
+        {field('Specific skills','skills','text',null,true)}
+        {edit?<label className="wide">Languages<input value={languageText} onChange={e=>set('languages',e.target.value.split(',').map(x=>x.trim()).filter(Boolean))}/><small>Enter languages separated by commas.</small></label>:field('Languages','languages','text',null,true)}
+
+      </div></section>
+      <section className="panel" aria-labelledby="work-experience">{sectionHead('work-experience','Work experience','Your experience level and work background',BriefcaseBusiness)}<div className="panel-body profile-field-grid">
+{edit?<label>Experience level<select value={form.experience_level_option_id??''} onChange={e=>set('experience_level_option_id',Number(e.target.value))}><option value="">Select experience</option>{experienceChoices.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>:field('Experience level','experience_type')}{field('Experience details','experience_details')}
+
+      </div></section>
+      <section className="panel" aria-labelledby="education-training">{sectionHead('education-training','Education & training','Your qualification and registered training information',GraduationCap)}<div className="panel-body profile-field-grid">
+        {edit?<label>Highest qualification<select value={form.qualification_option_id??''} onChange={e=>set('qualification_option_id',Number(e.target.value))}><option value="">Select qualification</option>{qualificationChoices.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>:field('Highest qualification','qualification')}
+{field('Training partner','training_partner','text',null,false,true)}{field('Training center','training_center','text',null,false,true)}{field('Actual batch code','batch_code','text',null,false,true)}{field('Training status','training_status','text',null,false,true)}{field('Batch end date','batch_end_date','text',null,false,true)}
+      </div></section>
+      <section className="panel" aria-labelledby="personal-contact">{sectionHead('personal-contact','Personal & contact details','Your basic details and registered contact information',Phone)}<div className="panel-body profile-field-grid">
+        {field('First name','first_name')}{field('Last name','last_name')}{field('WhatsApp mobile','whatsapp','text',null,false,true)}{field('Email address','email','email',null,false,true)}{field('Alternate mobile','alternate_mobile')}{field('Gender','gender','text',['Female','Male','Other','Prefer not to say'])}{field('Age','age','number')}
+
+      </div></section>
+      <section className="panel" aria-labelledby="my-locations">{sectionHead('my-locations','My locations','Your current address and permanent location',MapPin)}<div className="panel-body profile-field-grid">
+        {edit?<><label>State<SelectOther name="state" required value={form.state||''} onChange={e=>{const next=stateChoices.find(x=>x.name===e.target.value);setForm(current=>({...current,state_id:next?.id||null,state:e.target.value,district_id:null,district:'',district_is_custom:true}))}}><option value="">Select state</option>{stateChoices.map(x=><option key={x.id} value={x.name}>{x.name}</option>)}</SelectOther></label><label>District{form.district_is_custom?<><input value={form.district||''} onChange={e=>set('district',e.target.value)}/><button type="button" className="text-link" onClick={()=>setForm(current=>({...current,district_is_custom:false,district_id:'',district:''}))}>Choose a listed district</button></>:<select value={form.district_id??''} onChange={e=>{if(e.target.value==='other')setForm(current=>({...current,district_id:null,district_is_custom:true,district:''}));else{const next=districts.find(x=>x.id===Number(e.target.value));setForm(current=>({...current,district_id:next?.id||'',district:next?.name||'',district_is_custom:false}))}}}><option value="">Select district</option>{districts.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}<option value="other">Other</option></select>}</label></>:<>{field('State','state')}{field('District','district')}</>}
+        {field('Current location','current_location')}{field('Permanent location','permanent_location')}
+
+      </div></section>
+      <section className="panel" aria-labelledby="privacy-communication">{sectionHead('privacy-communication','Privacy & communication','Choose how we contact you and use your profile',ShieldCheck)}<div className="panel-body profile-field-grid">
+{[['call_consent','Phone calls'],['sms_consent','SMS alerts'],['whatsapp_consent','WhatsApp messages'],['email_consent','Email updates']].map(([key,label])=><label key={key}>{label}<span>{edit?<input type="checkbox" checked={Boolean(form[key])} onChange={e=>set(key,e.target.checked)}/>:<b>{form[key]?'Allowed':'Disabled'}</b>}</span></label>)}        {edit&&<div className="wide"><label className="switch"><input type="checkbox" checked={Boolean(form.photo_consent)} onChange={e=>set('photo_consent',e.target.checked)}/><i/></label><span>Allow authorized hiring teams to view an uploaded photo</span></div>}
+
+      </div></section>
+    </div>
+    <aside className="profile-sidebar">
+      <section className="panel profile-navigation"><header><div><h3>Your profile at a glance</h3><p>Jump to the details you want to update.</p></div></header><nav aria-label="Profile sections">{[['job-preferences','Job preferences'],['skills-languages','Skills & languages'],['work-experience','Work experience'],['education-training','Education & training'],['personal-contact','Personal & contact'],['my-locations','My locations'],['privacy-communication','Privacy & communication']].map(([id,label],index)=><a key={id} href={`#${id}`}><span>{String(index+1).padStart(2,'0')}</span>{label}<ArrowRight size={14}/></a>)}</nav></section>
+      <section className="panel profile-activity"><header><div><h3>My career activity</h3><p>Take the next step in your job search.</p></div></header>{[['/candidate/opportunities','Job opportunities','Explore jobs that suit you',BriefcaseBusiness],['/candidate/interests','My job interests','Follow the jobs you are interested in',CheckCircle2],['/candidate/interviews','My interviews','View interview updates',Phone],['/candidate/consent','Job interest & consent','Review your placement preferences',ShieldCheck]].map(([path,title,description,Icon])=><button key={path} onClick={()=>nav(path)}><Icon/><span><b>{title}</b><small>{description}</small></span><ArrowRight/></button>)}</section>
+    </aside>
+    </div>
+    <section className="profile-privacy-summary"><h3>Profile & document privacy</h3>    <div className="profile-control-strip">
       <div><span className="control-icon"><Camera/></span><div><b>Profile photograph</b><small>{profile.photo_added?'A photograph is securely stored':profile.photo_consent?'Photo sharing allowed · no image uploaded':'No photograph uploaded'}</small></div><Status tone={profile.photo_consent?'active':'pending'}>{profile.photo_consent?'Sharing enabled':'Sharing disabled'}</Status></div>
       <div><span className="control-icon"><LocateFixed/></span><div><b>Location-assisted matching</b><small>{form.location_consent?'Enabled for nearby job suggestions':'Disabled · manual locations used'}</small></div>{edit&&<label className="switch"><input type="checkbox" checked={Boolean(form.location_consent)} onChange={e=>set('location_consent',e.target.checked)}/><i/></label>}</div>
       <div><span className="control-icon"><ShieldCheck/></span><div><b>Aadhaar capture</b><small>{profile.aadhaar_added?'Encrypted Aadhaar is on file · value hidden':'Not added · optional'}</small></div><Status tone="pending"><EyeOff/> Restricted</Status></div>
     </div>
-    <section className="panel"><header><div><h3>Placement preferences</h3><p>Confirm your current job interest in your account so EXOWORK can plan your placement support.</p></div><BriefcaseBusiness/></header><div className="panel-body"><button className="btn ghost" onClick={()=>nav('/candidate/consent')}>Review job interest & communication</button></div></section>
-    <div className="profile-sections">
-      <section className="panel"><header><div><h3>Personal & contact</h3><p>Your identity and communication information</p></div><CheckCircle2/></header><div className="panel-body profile-field-grid">
-        {field('First name','first_name')}{field('Last name','last_name')}{field('WhatsApp mobile','whatsapp','text',null,false,true)}{field('Email address','email','email',null,false,true)}{field('Alternate mobile','alternate_mobile')}{field('Gender','gender','text',['Female','Male','Other','Prefer not to say'])}{field('Age','age','number')}
-        {edit?<label>Highest qualification<select value={form.qualification_option_id??''} onChange={e=>set('qualification_option_id',Number(e.target.value))}><option value="">Select qualification</option>{qualificationChoices.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>:field('Highest qualification','qualification')}
-        {edit?<><label>State<SelectOther name="state" required value={form.state||''} onChange={e=>{const next=stateChoices.find(x=>x.name===e.target.value);setForm(current=>({...current,state_id:next?.id||null,state:e.target.value,district_id:null,district:'',district_is_custom:true}))}}><option value="">Select state</option>{stateChoices.map(x=><option key={x.id} value={x.name}>{x.name}</option>)}</SelectOther></label><label>District{form.district_is_custom?<><input value={form.district||''} onChange={e=>set('district',e.target.value)}/><button type="button" className="text-link" onClick={()=>setForm(current=>({...current,district_is_custom:false,district_id:'',district:''}))}>Choose a listed district</button></>:<select value={form.district_id??''} onChange={e=>{if(e.target.value==='other')setForm(current=>({...current,district_id:null,district_is_custom:true,district:''}));else{const next=districts.find(x=>x.id===Number(e.target.value));setForm(current=>({...current,district_id:next?.id||'',district:next?.name||'',district_is_custom:false}))}}}><option value="">Select district</option>{districts.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}<option value="other">Other</option></select>}</label></>:<>{field('State','state')}{field('District','district')}</>}
-        {field('Current location','current_location')}{field('Permanent location','permanent_location')}
-      </div></section>
-      <section className="panel"><header><div><h3>Employability preferences</h3><p>Used for transparent job matching</p></div><BriefcaseBusiness/></header><div className="panel-body profile-field-grid">
-        {field('Specific skills','skills')}{edit?<label>Experience level<select value={form.experience_level_option_id??''} onChange={e=>set('experience_level_option_id',Number(e.target.value))}><option value="">Select experience</option>{experienceChoices.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>:field('Experience level','experience_type')}{field('Experience details','experience_details')}
-        {edit?<label className="wide">Preferred job locations<textarea rows="2" value={preferredLocations(form.preferred_locations)} onChange={e=>set('preferred_locations',e.target.value.split(';').map(x=>x.trim()).filter(Boolean))}/><small>Separate locations with semicolons.</small></label>:field('Preferred job locations','preferred_locations','text',null,true)}
-        {edit?<label>Willing to relocate<select value={form.relocation_preference??''} onChange={e=>set('relocation_preference',e.target.value)}>{['No','Yes - within district','Yes - within state','Yes - anywhere in India'].map(x=><option key={x}>{x}</option>)}</select></label>:field('Willing to relocate','relocation_preference')}
-        {field('Expected monthly salary','expected_monthly_salary')}{edit?<label>Available for job<select value={form.availability??''} onChange={e=>set('availability',e.target.value)}>{['Yes','No','Available after training'].map(x=><option key={x}>{x}</option>)}</select></label>:field('Available for job','availability')}
-        {edit?<label>Preferred industry<select value={form.industry_option_id??''} onChange={e=>set('industry_option_id',Number(e.target.value))}><option value="">Select industry</option>{industryChoices.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>:field('Preferred industry','preferred_industry')}
-        {edit?<label className="wide">Languages<input value={languageText} onChange={e=>set('languages',e.target.value.split(',').map(x=>x.trim()).filter(Boolean))}/><small>Enter languages separated by commas.</small></label>:field('Languages','languages','text',null,true)}
-        {edit&&<div className="wide"><label className="switch"><input type="checkbox" checked={Boolean(form.photo_consent)} onChange={e=>set('photo_consent',e.target.checked)}/><i/></label><span>Allow authorized hiring teams to view an uploaded photo</span></div>}
-      </div></section>
-      <section className="panel"><header><div><h3>Training information</h3><p>Training details saved to your candidate profile</p></div><GraduationCap/></header><div className="panel-body profile-field-grid">{field('Training partner','training_partner','text',null,false,true)}{field('Training center','training_center','text',null,false,true)}{field('Actual batch code','batch_code','text',null,false,true)}{field('Training status','training_status','text',null,false,true)}{field('Batch end date','batch_end_date','text',null,false,true)}</div></section>
-      <section className="panel"><header><div><h3>Communication preferences</h3><p>Manage the channels used for candidate updates</p></div><Phone/></header><div className="panel-body profile-field-grid consent-profile-grid">{[['call_consent','Phone calls'],['sms_consent','SMS alerts'],['whatsapp_consent','WhatsApp messages'],['email_consent','Email updates']].map(([key,label])=><label key={key}>{label}<span>{edit?<input type="checkbox" checked={Boolean(form[key])} onChange={e=>set(key,e.target.checked)}/>:<b>{form[key]?'Allowed':'Disabled'}</b>}</span></label>)}</div></section>
-    </div>
+</section>
+    {edit&&<div className="profile-save-bar"><span>Your changes are ready to save.</span><button className="btn ghost" disabled={saving} onClick={()=>{setForm({...profile});setEdit(false);setMessage('')}}>Cancel</button><button className="btn primary" disabled={saving} onClick={submit}><Save/>{saving?'Saving…':'Save changes'}</button></div>}
   </div>;
 }
 

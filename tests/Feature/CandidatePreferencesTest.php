@@ -36,4 +36,23 @@ class CandidatePreferencesTest extends TestCase
         $this->actingAs($candidate,'candidate')->postJson('/candidate-api/employment/respond',['kind'=>'interest','status'=>'not_interested'])->assertOk();
         $this->assertDatabaseHas('candidates',['id'=>$candidate->id,'job_interest_status'=>'not_interested','whatsapp_consent'=>true]);
     }
+
+    public function test_candidate_sees_only_their_employer_shortlists_and_scheduled_interview_details(): void
+    {
+        $candidate = $this->candidate();
+        $other = $this->candidate('9876543223');
+        $employer = DB::table('employers')->insertGetId(['name'=>'Verified company','code'=>'SHORTLIST','status'=>'verified']);
+        $job = DB::table('job_posts')->insertGetId(['employer_id'=>$employer,'title'=>'Machine operator','status'=>'active','district'=>'Pune','state'=>'Maharashtra','salary_min'=>15000]);
+        DB::table('job_candidate_profiles')->insert(['job_post_id'=>$job,'candidate_id'=>$candidate->id,'shortlisted_at'=>now()]);
+        $this->actingAs($other,'candidate')->getJson('/candidate-api/employment')->assertOk()->assertJsonCount(0,'shortlists');
+        $this->actingAs($candidate,'candidate')->getJson('/candidate-api/employment')->assertOk()->assertJsonCount(1,'shortlists')->assertJsonCount(0,'applications')->assertJsonPath('shortlists.0.title','Machine operator');
+        $this->assertDatabaseCount('applications',0);
+        DB::table('job_candidate_skips')->insert(['job_post_id'=>$job,'candidate_id'=>$candidate->id,'created_at'=>now()]);
+        $this->getJson('/candidate-api/employment')->assertJsonCount(0,'shortlists');
+        DB::table('job_candidate_skips')->delete();
+        $application = DB::table('applications')->insertGetId(['candidate_id'=>$candidate->id,'job_post_id'=>$job,'status'=>'shortlisted']);
+        DB::table('interviews')->insert(['application_id'=>$application,'scheduled_at'=>'2026-12-15 06:00:00','status'=>'scheduled','location'=>'Pune office','mode'=>'On-site']);
+        $this->getJson('/candidate-api/employment')->assertOk()->assertJsonCount(0,'shortlists')->assertJsonCount(1,'applications')->assertJsonPath('applications.0.job_post_id',$job)->assertJsonPath('interviews.0.location','Pune office')->assertJsonPath('interviews.0.employer_name','Verified company')->assertJsonPath('interviews.0.scheduled_at','2026-12-15T06:00:00+00:00');
+        $this->actingAs($other,'candidate')->getJson('/candidate-api/employment')->assertJsonCount(0,'interviews')->assertJsonCount(0,'applications');
+    }
 }

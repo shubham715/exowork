@@ -18,7 +18,7 @@ export const PUBLIC_LOGIN_ROLES = [
     label: "Candidate",
     identifierLabel: "Mobile number or email",
     identifierPlaceholder: "Registered mobile or email",
-    destination: "/candidate/dashboard",
+    destination: "/candidate/opportunities",
   },
 ];
 

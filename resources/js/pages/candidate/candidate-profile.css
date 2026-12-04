@@ -85,3 +85,36 @@
   .candidate-profile-page .profile-field-grid select,
   .candidate-profile-page .profile-field-grid textarea { font-size: 16px; }
 }
+/* Profile content leads; section navigation and career activity sit alongside it. */
+.candidate-profile-page .profile-workspace { display:grid; grid-template-columns:minmax(0,1fr) 290px; gap:22px; align-items:start; }
+.candidate-profile-page .profile-sections { margin-top:0; min-width:0; }
+.candidate-profile-page .profile-sidebar { display:grid; gap:18px; position:sticky; top:90px; }
+.candidate-profile-page .profile-field-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.candidate-profile-page .profile-field-grid > .wide { grid-column:1/-1; }
+.candidate-profile-page .panel { overflow:hidden; }
+.candidate-profile-page .panel > header { align-items:center; gap:12px; }
+.candidate-profile-page .panel > header > div { min-width:0; }
+.candidate-profile-page h3[id] { scroll-margin-top:100px; }
+.candidate-profile-page .profile-section-edit { display:inline-flex; align-items:center; gap:5px; flex-shrink:0; border:1px solid var(--line); border-radius:8px; background:white; padding:7px 10px; color:var(--blue); font:600 11px var(--font-body); cursor:pointer; }
+.candidate-profile-page .profile-section-edit:hover { background:var(--bluep); }
+.candidate-profile-page .profile-navigation nav { display:grid; padding:8px 14px 14px; }
+.candidate-profile-page .profile-navigation a { display:flex; align-items:center; gap:10px; padding:12px 4px; color:var(--ink); text-decoration:none; border-bottom:1px solid var(--line); font-size:12px; }
+.candidate-profile-page .profile-navigation a:last-child { border-bottom:0; }
+.candidate-profile-page .profile-navigation a > span { color:var(--blue); font-size:10px; }
+.candidate-profile-page .profile-navigation a > svg { margin-left:auto; color:var(--muted); }
+.candidate-profile-page .profile-navigation a:hover { color:var(--blue); }
+.candidate-profile-page .profile-activity > button { display:flex; align-items:center; gap:12px; width:100%; border:0; border-top:1px solid var(--line); padding:16px; background:white; text-align:left; cursor:pointer; color:var(--ink); }
+.candidate-profile-page .profile-activity > button:hover { background:var(--bluep); }
+.candidate-profile-page .profile-activity > button > svg:first-child { width:32px; height:32px; padding:7px; border-radius:9px; background:var(--bluep); color:var(--blue); flex-shrink:0; }
+.candidate-profile-page .profile-activity > button > svg:last-child { width:14px; height:14px; margin-left:auto; flex-shrink:0; }
+.candidate-profile-page .profile-activity b,.candidate-profile-page .profile-activity small { display:block; }
+.candidate-profile-page .profile-activity b { font-size:12px; font-weight:600; }
+.candidate-profile-page .profile-activity small { font-size:11px; line-height:1.5; color:var(--muted); margin-top:3px; }
+.candidate-profile-page .profile-privacy-summary { margin-top:24px; }
+.candidate-profile-page .profile-privacy-summary > h3 { font:700 14px var(--font-heading); }
+.candidate-profile-page .profile-save-bar { position:sticky; bottom:12px; z-index:5; display:flex; align-items:center; gap:10px; padding:14px 18px; margin-top:16px; border:1px solid var(--line); border-radius:12px; background:white; box-shadow:0 4px 24px #14244114; }
+.candidate-profile-page .profile-save-bar > span { margin-right:auto; color:var(--muted); }
+.profile-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+@media(max-width:1100px) { .candidate-profile-page .profile-workspace { grid-template-columns:minmax(0,1fr) 250px; gap:16px; } }
+@media(max-width:900px) { .candidate-profile-page .profile-workspace { grid-template-columns:minmax(0,1fr); } .candidate-profile-page .profile-sidebar { position:static; grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .candidate-profile-page .profile-field-grid,.candidate-profile-page .profile-sidebar { grid-template-columns:minmax(0,1fr); } .candidate-profile-page .profile-save-bar { flex-wrap:wrap; bottom:6px; } .candidate-profile-page .profile-save-bar > span { flex-basis:100%; } }
