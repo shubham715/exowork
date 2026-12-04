@@ -142,7 +142,7 @@ export default function EmployerOrganizations() {
     };
     useEffect(()=>setChecked([]),[applied,search,page,size,sort,direction]);
 
-    useEffect(()=>{setApplied(f=>({...f,status:new URLSearchParams(route.search).get('status')?[new URLSearchParams(route.search).get('status')]:[]}));setPage(1);},[route.search]);
+    useEffect(()=>{const next=new URLSearchParams(route.search).get('status');setApplied({...emptyFilters(),status:next?[next]:[]});setStatus(next?[next]:[]);setQuery('');setSearch('');setIndustry([]);setState([]);setAccess([]);setFrom('');setTo('');setPage(1);},[route.key]);
 
     useEffect(()=>{
 

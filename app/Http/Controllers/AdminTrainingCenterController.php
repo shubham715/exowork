@@ -56,6 +56,16 @@ class AdminTrainingCenterController extends Controller
         ]);
     }
 
+    public function batches(Request $request): JsonResponse
+    {
+        abort_unless($request->user()?->hasPermission('batches.manage') || $request->user()?->hasPermission('partners.view'),403);
+        $request->validate(['ending'=>'nullable|in:soon']);
+        $query=DB::table('training_batches as b')->join('training_centers as c','c.id','=','b.training_center_id')->whereNull('c.deleted_at');
+        if($request->input('ending')==='soon') $query->whereNotIn('b.status',['cancelled','completed'])->whereBetween('b.ends_on',[now('Asia/Kolkata')->toDateString(),now('Asia/Kolkata')->addDays(29)->toDateString()]);
+        $rows=$query->select('b.*','c.name as center','c.district')->selectSub(DB::table('candidates')->selectRaw('count(*)')->whereColumn('training_batch_id','b.id')->whereNull('deleted_at')->where(fn($q)=>$q->whereNull('call_status')->orWhere('call_status','!=','not_looking')),'students')->orderBy('b.ends_on')->get();
+        return response()->json(['batches'=>$rows])->header('Cache-Control','no-store, private');
+    }
+
     public function storePartner(Request $request): JsonResponse
     {
         $this->authorizeManage($request);

@@ -2,7 +2,7 @@ import CandidateImport from './CandidateImport.jsx';
 import {ImpersonateButton} from '../../components/Impersonation.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { UsersRound, UserCheck, GraduationCap, MessageCircle, Ban, Search, SlidersHorizontal, RotateCcw, RefreshCw, Download, Eye, Pencil, Power, ArrowDownUp, ChevronLeft, ChevronRight, X, CheckCircle2, MapPin, Mail, Phone, Save } from 'lucide-react';
 import { PageHead, Modal } from '../../components/UI.jsx';
 import WhatsAppMessage from '../../components/WhatsAppMessage.jsx';
@@ -40,12 +40,14 @@ function FilterGroup({ label, values, selected, onChange }) {
 }
 
 export default function Candidates() {
+    const route=useLocation(),unread=new URLSearchParams(route.search).get('registrations')==='unread';
     const [query, setQuery] = useState(''), [search, setSearch] = useState(''), [filters, setFilters] = useState(emptyCandidateFilters), [draftFilters, setDraftFilters] = useState(emptyCandidateFilters), [filtersOpen, setFiltersOpen] = useState(false);
     const [page, setPage] = useState(1), [size, setSize] = useState(25), [sort, setSort] = useState('created_at'), [direction, setDirection] = useState('desc'), [refresh, setRefresh] = useState(0), [checked, setChecked] = useState([]);
     const [editing, setEditing] = useState(null), [draft, setDraft] = useState({}), [action, setAction] = useState(null), [busy, setBusy] = useState(false), [dialogError, setDialogError] = useState(''), [notice, setNotice] = useState('');
     const [importOpen, setImportOpen] = useState(false);
     const submitting = useRef(false);
-    const params = candidateListParams(filters, search, sort, direction, page, size);
+    const params = {...candidateListParams(filters, search, sort, direction, page, size),...(unread?{registrations:'unread'}:{})};
+    useEffect(()=>{setPage(1);setQuery('');setSearch('');setFilters(emptyCandidateFilters());},[route.key]);
     const { data, loading, error } = useCandidateDirectory(params, refresh);
     const rows = data?.data || [], counts = data?.counts || {}, options = data?.filters || {}, canManage = data?.can_manage;
     const filterCount = Object.values(filters).reduce((n, value) => n + (Array.isArray(value) ? value.length : Number(!!value)), 0);

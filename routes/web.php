@@ -34,6 +34,16 @@ Route::post('/auth/login', [AuthSessionController::class, 'store'])->middleware(
 Route::post('/auth/register/training-center', [TrainingCenterRegistrationController::class, 'store'])->middleware('throttle:5,1');
 Route::post('/auth/logout', [AuthSessionController::class, 'destroy']);
 Route::middleware('auth:web')->group(function () {
+    Route::get('/admin-api/backend-members', [\App\Http\Controllers\BackendMemberController::class, 'index']);
+    Route::post('/admin-api/backend-members', [\App\Http\Controllers\BackendMemberController::class, 'save']);
+    Route::put('/admin-api/backend-members/{id}', [\App\Http\Controllers\BackendMemberController::class, 'save'])->whereNumber('id');
+    Route::get('/admin-api/backend-members/stats', [\App\Http\Controllers\BackendMemberController::class, 'stats']);
+    Route::get('/backend-api/identity', [\App\Http\Controllers\BackendMemberController::class, 'identity']);
+    Route::get('/backend-api/candidates/{code}', [\App\Http\Controllers\BackendMemberController::class, 'detail']);
+    Route::get('/backend-api/{type}', [\App\Http\Controllers\BackendMemberController::class, 'listing'])->whereIn('type', ['candidates', 'employers', 'jobs']);
+    Route::post('/backend-api/candidates/{code}/calls', [\App\Http\Controllers\BackendMemberController::class, 'call'])->middleware('throttle:60,1');
+});
+Route::middleware('auth:web')->group(function () {
     Route::post('/admin-api/hero-slides', [\App\Http\Controllers\HeroSlideController::class, 'save']);
     Route::post('/admin-api/hero-slides/{id}', [\App\Http\Controllers\HeroSlideController::class, 'save'])->whereNumber('id');
     Route::delete('/admin-api/hero-slides/{id}', [\App\Http\Controllers\HeroSlideController::class, 'destroy'])->whereNumber('id');
@@ -57,6 +67,10 @@ Route::middleware('auth:web')->group(function () {
     Route::get('/admin-api/hiring-settings', [\App\Http\Controllers\AdminJobController::class, 'hiringSettings']);
     Route::put('/admin-api/hiring-settings', [\App\Http\Controllers\AdminJobController::class, 'saveHiringSettings']);
     Route::patch('/admin-api/jobs/{id}/credits', [\App\Http\Controllers\AdminJobController::class, 'credits'])->whereNumber('id');
+    Route::get('/admin-api/jobs/editor', [\App\Http\Controllers\AdminJobController::class, 'editor']);
+    Route::get('/admin-api/jobs/{id}/editor', [\App\Http\Controllers\AdminJobController::class, 'editor'])->whereNumber('id');
+    Route::post('/admin-api/jobs', [\App\Http\Controllers\AdminJobController::class, 'save']);
+    Route::put('/admin-api/jobs/{id}', [\App\Http\Controllers\AdminJobController::class, 'save'])->whereNumber('id');
     Route::get('/admin-api/jobs', [\App\Http\Controllers\AdminJobController::class, 'index']);
     Route::patch('/admin-api/jobs/{id}/status', [\App\Http\Controllers\AdminJobController::class, 'status'])->whereNumber('id');
     Route::delete('/admin-api/jobs/{id}', [\App\Http\Controllers\AdminJobController::class, 'destroy'])->whereNumber('id');
@@ -100,6 +114,8 @@ Route::middleware('auth:web')->group(function () {
         Route::get("/$prefix/candidates/{code}/whatsapp", [\App\Http\Controllers\WhatsAppController::class, 'context'])->middleware('throttle:30,1');
         Route::post("/$prefix/candidates/{code}/whatsapp", [\App\Http\Controllers\WhatsAppController::class, 'send'])->middleware('throttle:10,1');
     }
+    Route::get('/admin-api/reports', [\App\Http\Controllers\AdminReportController::class, 'index']);
+    Route::get('/admin-api/dashboard', [\App\Http\Controllers\AdminDashboardController::class, 'show']);
     Route::get('/admin-api/review-notifications', [\App\Http\Controllers\AdminReviewQueueController::class, 'index']);
     Route::post('/admin-api/review-notifications/read', [\App\Http\Controllers\AdminReviewQueueController::class, 'read']);
     Route::get('/employer-api/identity', [\App\Http\Controllers\EmployerWorkspaceController::class, 'identity']);
@@ -113,6 +129,7 @@ Route::middleware('auth:web')->group(function () {
     Route::post('/employer-api/jobs/{id}/candidates/unlock', [\App\Http\Controllers\JobCandidateController::class, 'unlock'])->whereNumber('id');
     Route::post('/employer-api/jobs/{id}/candidates/export', [\App\Http\Controllers\JobCandidateController::class, 'export'])->whereNumber('id');
     Route::post('/employer-api/jobs/{id}/candidates/{candidate}/skip', [\App\Http\Controllers\JobCandidateController::class, 'reject'])->whereNumber(['id', 'candidate']);
+    Route::post('/employer-api/jobs/{id}/candidates/{candidate}/restore', [\App\Http\Controllers\JobCandidateController::class, 'restore'])->whereNumber(['id', 'candidate']);
     Route::post('/employer-api/jobs/{id}/candidates/{candidate}/shortlist', [\App\Http\Controllers\JobCandidateController::class, 'shortlist'])->whereNumber(['id', 'candidate']);
     Route::get('/employer-api/jobs/{id}/candidates/{candidate}/resume', [\App\Http\Controllers\JobCandidateController::class, 'resume'])->whereNumber(['id', 'candidate']);
     Route::post('/employer-api/jobs/{id}/candidates/{candidate}/invite', [\App\Http\Controllers\JobCandidateController::class, 'invite'])->whereNumber(['id', 'candidate'])->middleware('throttle:10,1');
@@ -149,6 +166,7 @@ Route::middleware('auth:web')->group(function () {
     Route::get('/admin-api/master-data', [AdminMasterDataController::class, 'index']);
     Route::post('/admin-api/master-data/{type}', [AdminMasterDataController::class, 'store']);
     Route::patch('/admin-api/master-data/{type}/{id}', [AdminMasterDataController::class, 'update']);
+    Route::get('/admin-api/batches', [AdminTrainingCenterController::class, 'batches']);
     Route::get('/admin-api/training-centers', [AdminTrainingCenterController::class, 'index']);
     Route::post('/admin-api/training-partners', [AdminTrainingCenterController::class, 'storePartner']);
     Route::post('/admin-api/training-centers', [AdminTrainingCenterController::class, 'store']);

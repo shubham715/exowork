@@ -21,14 +21,14 @@ class CenterWorkspaceController extends Controller
         $center = $this->center($request);
         $start = now('Asia/Kolkata')->startOfDay();
         $end = $start->copy()->addDays(29)->endOfDay();
-        $candidates = DB::table('candidates')->where('training_center_id', $center->id)->whereNull('deleted_at');
+        $candidates = DB::table('candidates')->where(fn ($q) => $q->whereNull('call_status')->orWhere('call_status', '!=', 'not_looking'))->where('training_center_id', $center->id)->whereNull('deleted_at');
         $base = fn ($table, $alias) => DB::table("$table as $alias")->join('applications as a', 'a.id', '=', "$alias.application_id")
             ->join('candidates as c', 'c.id', '=', 'a.candidate_id')->join('job_posts as j', 'j.id', '=', 'a.job_post_id')
-            ->leftJoin('employers as e', 'e.id', '=', 'j.employer_id')->where('c.training_center_id', $center->id)->whereNull('c.deleted_at');
+            ->leftJoin('employers as e', 'e.id', '=', 'j.employer_id')->where('c.training_center_id', $center->id)->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'));
         $interviews = $base('interviews', 'i')->orderBy('i.scheduled_at')->get(['i.*', 'c.id as candidate_id', 'c.first_name', 'c.last_name', 'c.candidate_code', 'j.title as job_title', 'e.name as employer_name'])->map(function ($record) { $record->full_name = trim($record->first_name.' '.$record->last_name); return $record; });
         $placements = $base('placement_outcomes', 'p')->orderByDesc('p.updated_at')->get(['p.*', 'c.id as candidate_id', 'c.first_name', 'c.last_name', 'c.candidate_code', 'j.title as job_title', 'e.name as employer_name'])->map(function ($record) { $record->full_name = trim($record->first_name.' '.$record->last_name); return $record; });
         $batches = DB::table('training_batches as b')->leftJoin('candidates as c', function ($join) use ($center) {
-            $join->on('c.training_batch_id', '=', 'b.id')->where('c.training_center_id', $center->id)->whereNull('c.deleted_at');
+            $join->on('c.training_batch_id', '=', 'b.id')->where('c.training_center_id', $center->id)->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'));
         })->where('b.training_center_id', $center->id)->whereNotIn('b.status', ['cancelled', 'completed'])->whereDate('b.ends_on', '>=', $start->toDateString())
             ->groupBy('b.id', 'b.code', 'b.job_role', 'b.ends_on', 'b.starts_on', 'b.status')->orderBy('b.ends_on')
             ->get(['b.id', 'b.code', 'b.job_role', 'b.ends_on', 'b.starts_on', 'b.status', DB::raw('count(c.id) as candidate_count'), DB::raw("sum(case when c.availability = 'Yes' then 1 else 0 end) as available_count")]);
@@ -64,7 +64,7 @@ class CenterWorkspaceController extends Controller
         $center = $this->center($request);
         $data = $request->validate(['expected_joining_on' => ['present', 'nullable', 'date_format:Y-m-d']]);
         $record = DB::table('placement_outcomes as p')->join('applications as a', 'a.id', '=', 'p.application_id')->join('candidates as c', 'c.id', '=', 'a.candidate_id')
-            ->where('p.id', $id)->where('c.training_center_id', $center->id)->whereNull('c.deleted_at')->select('p.*')->first();
+            ->where('p.id', $id)->where('c.training_center_id', $center->id)->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'))->select('p.*')->first();
         abort_unless($record, 404);
         abort_unless(!$record->joined_on && in_array($record->status, ['selected', 'offered', 'joining_pending']), 422, 'Only pending joining records can be updated.');
         DB::transaction(function () use ($request, $record, $id, $data) {

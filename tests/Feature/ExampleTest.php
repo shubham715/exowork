@@ -9,11 +9,16 @@ class ExampleTest extends TestCase
 {
     public function test_react_application_routes_return_the_spa_shell(): void
     {
-        foreach (['/', '/candidate/dashboard', '/employer/jobs', '/center/batches', '/admin/reports'] as $path) {
+        foreach (['/', '/candidate/dashboard', '/employer/jobs', '/center/batches'] as $path) {
             $this->get($path)
                 ->assertOk()
                 ->assertSee('<div id="root"></div>', false);
         }
+    }
+
+    public function test_admin_routes_require_sign_in(): void
+    {
+        $this->get('/admin/reports')->assertRedirect('/admin225');
     }
 
     public function test_api_routes_are_not_handled_by_the_spa_fallback(): void

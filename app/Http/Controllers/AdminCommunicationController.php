@@ -162,7 +162,7 @@ class AdminCommunicationController extends Controller
     private function recipientsQuery(string $type)
     {
         if ($type === 'candidate') {
-            return DB::table('candidates')->whereNull('deleted_at')->where('profile_status', 'active')->where('email_consent', true)->whereNotNull('email')->select('id', 'first_name', 'last_name', 'email');
+            return DB::table('candidates')->where(fn ($q) => $q->whereNull('call_status')->orWhere('call_status', '!=', 'not_looking'))->whereNull('deleted_at')->where('profile_status', 'active')->where('email_consent', true)->whereNotNull('email')->select('id', 'first_name', 'last_name', 'email');
         }
 
         return DB::table('users')->where('users.status', 'active')->whereExists(function ($q) use ($type) {

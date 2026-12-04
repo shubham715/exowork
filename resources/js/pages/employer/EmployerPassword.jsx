@@ -48,7 +48,7 @@ export default function EmployerPassword() {
     return (
         <AuthLayout>
             <form className="login-form" onSubmit={submit}>
-                <Link className="login-back" to="/login">
+                <Link className="login-back" to="/login?role=employer">
                     Back to login
                 </Link>
                 <span className="section-kicker">EMPLOYER ACCOUNT</span>
@@ -66,7 +66,7 @@ export default function EmployerPassword() {
                         {message}
                     </p>
                 )}
-                {done && <Link className="btn dark block" to="/login">Back to login</Link>}
+                {done && <Link className="btn dark block" to="/login?role=employer">Back to login</Link>}
                 {!done && (
                     <>
                         <label>

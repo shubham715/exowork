@@ -1,7 +1,7 @@
 import SelectOther from '../../components/SelectOther.jsx';
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation, useParams } from "react-router-dom";
 import {
     BriefcaseBusiness, Eye, Send, CalendarDays, Copy, Pencil, CircleCheck, X,
     Plus,
@@ -138,7 +138,7 @@ export function useEmployerWorkspace() {
             .catch((e) => {
                 if (version !== requestVersion.current) return;
                 if ([401, 403].includes(e.response?.status))
-                    navigate("/login", { replace: true });
+                    navigate("/login?role=employer", { replace: true });
                 else setError(fail(e));
             })
             .finally(() => {
@@ -165,6 +165,7 @@ export function useEmployerWorkspace() {
 }
 export default function EmployerWorkspace({ page = "dashboard" }) {
     const state = useEmployerWorkspace();
+    const route=useLocation(),params=useParams();
     if (state.loading) return <p role="status">Loading employer workspace…</p>;
     if (!state.data)
         return (
@@ -178,7 +179,12 @@ export default function EmployerWorkspace({ page = "dashboard" }) {
     const { data } = state;
     if (["company", "onboarding", "settings"].includes(page))
         return <CompanyProfile key={page} {...state} page={page} />;
-    if (page === "jobs/new") return <JobEditor {...state} />;
+    if (["jobs/new","jobs/edit"].includes(page)) {
+        const jobId=params.id||route.state?.job?.id;
+        const job=jobId?data.jobs.find(j=>String(j.id)===String(jobId)):null;
+        if(jobId&&!job)return <div role="alert"><h2>Job not found</h2><p>This job is no longer available in your workspace.</p><Link to="/employer/jobs">Back to jobs</Link></div>;
+        return <JobEditor key={String(jobId||'new')+'-'+route.key} {...state} job={job}/>;
+    }
     return (
         <div className="employer-live">
             <PageHead
@@ -204,7 +210,7 @@ export default function EmployerWorkspace({ page = "dashboard" }) {
                 </p>
             )}
             <Verification employer={data.employer} />
-            {page === "dashboard" && <div className="employer-hiring-strip"><Link to="/employer/jobs">{data.summary.active_jobs} active jobs</Link><Link to="/employer/jobs?status=draft">{data.summary.draft_jobs} drafts</Link><Link to="/employer/talent">{data.summary.candidates} released candidates</Link><Link to="/employer/interviews">{data.summary.interviews} scheduled interviews</Link><Link to="/employer/joining">{data.summary.joined} joined</Link></div>}
+            {page === "dashboard" && <div className="employer-hiring-strip"><Link to="/employer/jobs">{data.summary.active_jobs} active jobs</Link><Link to="/employer/jobs?status=draft">{data.summary.draft_jobs} drafts</Link><Link to="/employer/talent">{data.summary.candidates} candidates in your pool</Link><Link to="/employer/interviews">{data.summary.interviews} scheduled interviews</Link><Link to="/employer/joining">{data.summary.joined} joined</Link></div>}
             {["dashboard", "jobs"].includes(page) ? (
                 <PostedJobs {...state} />
             ) : (
@@ -348,7 +354,7 @@ function CompanyProfile({ data, setData, error, setError, page }) {
 }
 function JobEditor({ data, setData, setError, job, onClose }) {
     const route = useLocation();
-    job = job || route.state?.job;
+
     const template = !job ? route.state?.template : null;
     const nav = useNavigate(),
         [form, setForm] = useState({
@@ -381,7 +387,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
         setMessage("");
         setErrors({});
         const payload = Object.fromEntries(
-            Object.entries({ ...form, status }).map(([k, v]) => [
+            Object.entries({ ...form, status, ...(job?{expected_updated_at:job.updated_at}:{}) }).map(([k, v]) => [
                 k,
                 v === "" ? null : v,
             ]),
@@ -616,7 +622,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                     </p>
                 )}
                 {preview ? (
-                    <div className="employer-job-preview"><h2>{form.title || "Untitled job"}</h2><p>{data.employer.legal_name || data.employer.name} · Review your requirement before publishing.</p>{data.employer.status!=="verified"&&<p className="employer-error">Company approval is required to publish. Save a draft while verification is pending.</p>}{jobSteps.map(([title,keys],i)=><section className="employer-preview-section" key={title}><header><h3>{title}</h3><button className="btn ghost" onClick={()=>{setStep(i);setPreview(false);}}>Edit section</button></header><dl>{keys.map(key=><div key={key}><dt>{jobLabels[key]}</dt><dd>{key === 'screening_questions' ? (form[key].length ? <ol>{form[key].map((q,i)=><li key={i}>{q.question} � {q.type === 'yes_no' ? 'Yes / No' : q.type === 'number' ? 'Number' : 'Short answer'} � {q.required ? 'Required' : 'Optional'}</li>)}</ol> : 'No screening questions') : form[key] || 'Not provided'}</dd></div>)}</dl></section>)}</div>
+                    <div className="employer-job-preview"><h2>{form.title || "Untitled job"}</h2><p>{data.employer.legal_name || data.employer.name} · Review your requirement before publishing.</p>{data.employer.status!=="verified"&&<p className="employer-error">Company approval is required to publish. Save a draft while verification is pending.</p>}{jobSteps.map(([title,keys],i)=><section className="employer-preview-section" key={title}><header><h3>{title}</h3><button className="btn ghost" onClick={()=>{setStep(i);setPreview(false);}}>Edit section</button></header><dl>{keys.map(key=><div key={key}><dt>{jobLabels[key]}</dt><dd>{key === 'screening_questions' ? (form[key].length ? <ol>{form[key].map((q,i)=><li key={i}>{q.question} · {q.type === 'yes_no' ? 'Yes / No' : q.type === 'number' ? 'Number' : 'Short answer'} · {q.required ? 'Required' : 'Optional'}</li>)}</ol> : 'No screening questions') : form[key] || 'Not provided'}</dd></div>)}</dl></section>)}</div>
                 ) : (
                     <>
                         <div className="employer-step-intro"><p>{["Define the role, workplace and number of people you need.", "Set clear eligibility and responsibilities for relevant candidates.", "Add salary and benefits so candidates understand the offer.", "Add screening questions and a deadline, then review your job."][step]}</p><span>{step+1} of 4 steps</span></div>

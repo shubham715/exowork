@@ -25,7 +25,7 @@ class AdminReviewQueueController extends Controller
             ->where(function ($query) use ($kind) {
                 if ($kind === 'candidates') {
                     // Bulk imports are confirmed by their uploader, not individual registration alerts.
-                    return $query->whereNotNull('p.candidate_code')->where(fn ($q) => $q
+                    return $query->where(fn($q)=>$q->whereNull('p.call_status')->orWhere('p.call_status','!=','not_looking'))->whereNotNull('p.candidate_code')->where(fn ($q) => $q
                         ->whereNull('p.registration_source')
                         ->orWhereNotIn('p.registration_source', ['admin_import', 'center_csv']));
                 }
@@ -51,8 +51,8 @@ class AdminReviewQueueController extends Controller
         foreach ($permissions as $kind => $allowed) {
             if (!$allowed) continue;
             $query = $this->query($request, $kind);
-            $counts[$kind] = (clone $query)->count();
             if ($kind === 'candidates') $query->whereNull('r.id');
+            $counts[$kind] = (clone $query)->count();
             $unread += (clone $query)->whereNull('r.id')->count();
             $fields = $kind === 'candidates' ? ['p.id', 'p.first_name', 'p.last_name', 'p.candidate_code', 'p.created_at', 'p.updated_at'] : ['p.id', 'p.name', 'p.created_at', 'p.updated_at'];
             $items = $items->concat((clone $query)->select($fields)

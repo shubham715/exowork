@@ -48,7 +48,7 @@ class CenterBatchStatsController extends CenterCandidateController
         if (isset($data['batch_id'])) abort_unless($batch, 404);
         $students = collect();
         if ($batch) {
-            $candidates = Candidate::where('training_center_id', $batch->training_center_id)->where('training_batch_id', $batch->id)->whereNull('deleted_at')->orderBy('first_name')->orderBy('id')->get();
+            $candidates = Candidate::visibleInListings()->where('training_center_id', $batch->training_center_id)->where('training_batch_id', $batch->id)->whereNull('deleted_at')->orderBy('first_name')->orderBy('id')->get();
             $applications = DB::table('applications')->whereIn('candidate_id', $candidates->pluck('id'))->get(['id', 'candidate_id', 'status'])->groupBy('candidate_id');
             $placements = DB::table('placement_outcomes as p')->join('applications as a', 'a.id', '=', 'p.application_id')->whereIn('a.candidate_id', $candidates->pluck('id'))->select('p.id', 'p.status', 'p.joined_on', 'a.candidate_id')->get()->groupBy('candidate_id');
             $retention = DB::table('retention_responses')->whereIn('placement_outcome_id', $placements->flatten(1)->pluck('id'))->orderByDesc('day')->orderByDesc('id')->get()->groupBy('placement_outcome_id');

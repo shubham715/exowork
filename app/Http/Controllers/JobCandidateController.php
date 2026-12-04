@@ -29,7 +29,7 @@ class JobCandidateController extends Controller
 
     private function profiles(object $job)
     {
-        return Candidate::query()->whereNull('deleted_at')->where('profile_status', 'active')
+        return Candidate::visibleInListings()->whereNull('deleted_at')->where('profile_status', 'active')
             ->where(fn ($q) => $q->where(fn ($consent) => $consent->whereNotNull('terms_accepted_at')->whereNotNull('privacy_accepted_at'))
                 ->orWhere(fn ($import) => $import->where('registration_source', 'admin_import')->whereNotNull('created_by_user_id')->whereNotNull('import_data')))
             ->whereNotIn('id', DB::table('job_candidate_skips')->where('job_post_id', $job->id)->select('candidate_id'))
@@ -167,6 +167,17 @@ class JobCandidateController extends Controller
         }, 3);
     }
 
+    public function restore(Request $request, int $id, int $candidate)
+    {
+        return DB::transaction(function () use ($request, $id, $candidate) {
+            $job = $this->job($request, $id, true);
+            DB::table('job_candidate_skips')->where('job_post_id', $id)->where('candidate_id', $candidate)->delete();
+            // Validate after removing the exclusion; a failure rolls the deletion back.
+            $this->profile($job, $candidate);
+            return response()->json(['restored' => true]);
+        }, 3);
+    }
+
     private function profile(object $job, int $id, bool $unlocked = false): Candidate
     {
         $profile = $this->profiles($job)->find($id);
@@ -177,8 +188,11 @@ class JobCandidateController extends Controller
     public function resume(Request $request, int $id, int $candidate)
     {
         $job = $this->job($request, $id);
-        $file = $this->resumeFile($job, $this->profile($job, $candidate, true));
-        abort_unless($file, 404, 'This candidate has no resume available for this job.');
+        $profile = $this->profile($job, $candidate, true);
+        $file = $this->resumeFile($job, $profile);
+        if (!$file) {
+            return app(\App\Services\CandidateResume::class)->download($profile);
+        }
         return Storage::download($file[0], $file[1], [
             'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff',
         ]);

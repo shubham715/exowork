@@ -29,13 +29,13 @@ class MasterDataTest extends TestCase
         $this->seed(PlatformRolesSeeder::class);
         $this->seed(CandidateMasterDataSeeder::class);
         $stateId = DB::table('states')->where('slug', 'rajasthan')->value('id');
-        $this->postJson('/admin-api/master-data/district', ['name' => 'Bikaner', 'state_id' => $stateId])->assertUnauthorized();
+        $this->postJson('/admin-api/master-data/district', ['name' => 'Audit District', 'state_id' => $stateId])->assertUnauthorized();
         $admin = User::factory()->create();
         DB::table('user_roles')->insert(['user_id' => $admin->id, 'role_id' => DB::table('roles')->where('key', 'admin')->value('id')]);
-        $response = $this->actingAs($admin)->postJson('/admin-api/master-data/district', ['name' => 'Bikaner', 'state_id' => $stateId]);
-        $response->assertCreated()->assertJsonPath('item.slug', 'bikaner');
+        $response = $this->actingAs($admin)->postJson('/admin-api/master-data/district', ['name' => 'Audit District', 'state_id' => $stateId]);
+        $response->assertCreated()->assertJsonPath('item.slug', 'audit-district');
         $id = $response->json('item.id');
         $this->patchJson("/admin-api/master-data/district/{$id}", ['is_active' => false])->assertOk();
-        $this->getJson('/api/master-data/states/rajasthan/districts')->assertDontSee('bikaner');
+        $this->getJson('/api/master-data/states/rajasthan/districts')->assertDontSee('audit-district');
     }
 }

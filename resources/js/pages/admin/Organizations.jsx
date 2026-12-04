@@ -23,7 +23,7 @@ function CenterOrganizations(){
   const load=async()=>{setLoading(true);setError('');try{setData((await axios.get('/admin-api/training-centers')).data)}catch(e){setError(e.response?.status===403?'Your account cannot view training centers.':'Training center data could not be loaded.')}finally{setLoading(false)}};
   useEffect(()=>{load()},[]);
   useAdminDirectoryRefresh(load);
-  useEffect(()=>{setTab(new URLSearchParams(route.search).get('status')==='pending'?'Pending':'All')},[route.search]);
+  useEffect(()=>{setTab(new URLSearchParams(route.search).get('status')==='pending'?'Pending':'All');setQ('');setLocation('All');setSector('All');},[route.key]);
   useEffect(()=>{const id=new URLSearchParams(route.search).get('review');const center=data.centers.find(x=>String(x.id)===id);if(center){if(data.can_manage&&center.status==='pending')setReview({center,remarks:center.review_remarks||''});else setDetail(center);}},[route.search,data.centers]);
   const partnerId=new URLSearchParams(route.search).get('partner');
   const partner=data.partners.find(item=>String(item.id)===partnerId);

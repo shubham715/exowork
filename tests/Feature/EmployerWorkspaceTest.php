@@ -136,6 +136,71 @@ class EmployerWorkspaceTest extends TestCase {
  }
 
 
+ public function test_candidate_pool_shows_shortlists_per_job_without_releasing_contacts(): void {
+  $this->register(); DB::table('employers')->update(['status'=>'verified']);
+  $this->postJson('/employer-api/jobs',$this->job())->assertOk();
+  $this->postJson('/employer-api/jobs',$this->job())->assertOk();
+  $ids=DB::table('job_posts')->pluck('id'); $candidate=$this->eligibleCandidate();
+  foreach($ids as $id) $this->postJson("/employer-api/jobs/$id/candidates/{$candidate->id}/shortlist",['shortlisted'=>true])->assertOk();
+  $this->getJson('/employer-api/workspace')->assertOk()->assertJsonCount(2,'shortlisted')
+   ->assertJsonPath('shortlisted.0.candidate_id',$candidate->id)->assertJsonPath('shortlisted.0.title','Machine Operator')
+   ->assertJsonMissingPath('shortlisted.0.whatsapp')->assertJsonMissingPath('shortlisted.0.email');
+  $this->postJson("/employer-api/jobs/{$ids[0]}/candidates/{$candidate->id}/shortlist",['shortlisted'=>false])->assertOk();
+  $this->getJson('/employer-api/workspace')->assertJsonCount(1,'shortlisted')->assertJsonPath('shortlisted.0.job_post_id',$ids[1]);
+  DB::table('job_posts')->where('id',$ids[1])->update(['deleted_at'=>now()]);
+  $this->getJson('/employer-api/workspace')->assertJsonCount(0,'shortlisted');
+ }
+ public function test_pool_tracks_rejection_interview_and_joining_statuses(): void {
+  $this->register(); DB::table('employers')->update(['status'=>'verified']);
+  $this->postJson('/employer-api/jobs',$this->job())->assertOk();
+  $job=DB::table('job_posts')->value('id'); $c=$this->eligibleCandidate();
+  $base="/employer-api/jobs/$job/candidates";
+  $this->postJson("$base/{$c->id}/shortlist",['shortlisted'=>true])->assertOk();
+  $this->getJson('/employer-api/workspace')->assertJsonPath('candidate_pool.0.status','shortlisted');
+  $application=DB::table('applications')->insertGetId(['candidate_id'=>$c->id,'job_post_id'=>$job,'status'=>'interested','created_at'=>now(),'updated_at'=>now()]);
+  $interview=DB::table('interviews')->insertGetId(['application_id'=>$application,'scheduled_at'=>'2026-11-30 20:00:00','status'=>'scheduled','created_at'=>now(),'updated_at'=>now()]);
+  $this->getJson('/employer-api/workspace')->assertJsonCount(1,'candidate_pool')->assertJsonPath('candidate_pool.0.status','interview_scheduled')->assertJsonPath('candidate_pool.0.status_month','2026-12')->assertJsonPath('candidate_pool.0.status_date','2026-12-01');
+  DB::table('interviews')->where('id',$interview)->update(['status'=>'completed','updated_at'=>'2026-12-01 10:00:00']);
+  $this->getJson('/employer-api/workspace')->assertJsonPath('candidate_pool.0.status','interviewed');
+  DB::table('placement_outcomes')->insert(['application_id'=>$application,'status'=>'joined','joined_on'=>'2027-01-05','created_at'=>now(),'updated_at'=>now()]);
+  $this->getJson('/employer-api/workspace')->assertJsonPath('candidate_pool.0.status','joined')->assertJsonPath('candidate_pool.0.status_month','2027-01')->assertJsonMissingPath('candidate_pool.0.whatsapp');
+  DB::table('placement_outcomes')->where('application_id',$application)->update(['status'=>'rejected','joined_on'=>null]);
+  $this->getJson('/employer-api/workspace')->assertJsonPath('candidate_pool.0.status','rejected');
+  DB::table('placement_outcomes')->delete(); DB::table('interviews')->delete();
+  $this->postJson("$base/{$c->id}/skip")->assertOk();
+  $this->getJson('/employer-api/workspace')->assertJsonPath('candidate_pool.0.status','rejected');
+  $other=User::factory()->create(); DB::table('user_roles')->insert(['user_id'=>$other->id,'role_id'=>DB::table('roles')->where('key','employer')->value('id')]);
+  $employer=DB::table('employers')->insertGetId(['name'=>'Other','code'=>'POOL-OTHER','status'=>'verified','created_at'=>now(),'updated_at'=>now()]);
+  DB::table('organization_memberships')->insert(['user_id'=>$other->id,'employer_id'=>$employer,'status'=>'active','membership_role'=>'owner','created_at'=>now(),'updated_at'=>now()]);
+  $this->actingAs($other)->getJson('/employer-api/workspace')->assertJsonCount(0,'candidate_pool');
+ }
+ public function test_review_again_restores_only_the_owned_job_and_preserves_unlocks(): void {
+  $this->register(); $owner=User::firstOrFail(); DB::table('employers')->update(['status'=>'verified']);
+  $this->postJson('/employer-api/jobs',$this->job())->assertOk();
+  $this->postJson('/employer-api/jobs',$this->job())->assertOk();
+  $ids=DB::table('job_posts')->pluck('id'); $c=$this->eligibleCandidate();
+  DB::table('job_posts')->where('id',$ids[0])->update(['profile_credits'=>1]);
+  $base="/employer-api/jobs/{$ids[0]}/candidates";
+  $this->postJson("$base/unlock",['candidate_ids'=>[$c->id]])->assertOk();
+  foreach($ids as $id) {
+   $this->postJson("/employer-api/jobs/$id/candidates/{$c->id}/shortlist",['shortlisted'=>true])->assertOk();
+   $this->postJson("/employer-api/jobs/$id/candidates/{$c->id}/skip")->assertOk();
+  }
+  $this->getJson('/employer-api/workspace')->assertJsonPath('candidate_pool.0.can_review_again',true);
+  $this->getJson("$base?scope=all")->assertJsonCount(0,'candidates');
+  $other=User::factory()->create(); DB::table('user_roles')->insert(['user_id'=>$other->id,'role_id'=>DB::table('roles')->where('key','employer')->value('id')]);
+  $e=DB::table('employers')->insertGetId(['name'=>'Other','code'=>'RESTORE-OTHER','status'=>'verified','created_at'=>now(),'updated_at'=>now()]);
+  DB::table('organization_memberships')->insert(['user_id'=>$other->id,'employer_id'=>$e,'status'=>'active','membership_role'=>'owner','created_at'=>now(),'updated_at'=>now()]);
+  $this->actingAs($other)->postJson("$base/{$c->id}/restore")->assertNotFound();
+  $this->assertDatabaseCount('job_candidate_skips',2);
+  $this->actingAs($owner)->postJson("$base/{$c->id}/restore")->assertOk()->assertJsonPath('restored',true);
+  $this->postJson("$base/{$c->id}/restore")->assertOk();
+  $this->getJson("$base?scope=all")->assertJsonCount(1,'candidates')->assertJsonPath('candidates.0.unlocked',true)->assertJsonPath('candidates.0.shortlisted',true)->assertJsonPath('balance',0);
+  $this->assertDatabaseHas('job_candidate_skips',['job_post_id'=>$ids[1],'candidate_id'=>$c->id]);
+  $this->postJson("$base/{$c->id}/skip")->assertOk(); $c->update(['profile_status'=>'inactive']);
+  $this->postJson("$base/{$c->id}/restore")->assertNotFound();
+  $this->assertDatabaseHas('job_candidate_skips',['job_post_id'=>$ids[0],'candidate_id'=>$c->id]);
+ }
  private function eligibleCandidate(): \App\Models\Candidate {
   return \App\Models\Candidate::forceCreate(['candidate_code'=>'EXO-CAN-TEST','first_name'=>'Asha','last_name'=>'Rao','whatsapp'=>'9876543222','gender'=>'Female','age'=>24,'qualification'=>'ITI','state'=>'Maharashtra','district'=>'Pune','current_location'=>'Pune','permanent_location'=>'Pune','preferred_locations'=>['Pune'],'relocation_preference'=>'No','skills'=>'Machine operation','experience_type'=>'Fresher','expected_monthly_salary'=>15000,'availability'=>'Yes','preferred_industry'=>'Manufacturing','languages'=>['Hindi'],'training_status'=>'Not enrolled','whatsapp_consent'=>true,'terms_accepted_at'=>now(),'privacy_accepted_at'=>now()]);
  }
@@ -170,6 +235,11 @@ class EmployerWorkspaceTest extends TestCase {
       ->assertJsonPath('candidates.0.unlocked',true)->assertJsonPath('candidates.0.has_resume',true)
       ->assertJsonMissingPath('candidates.0.resume_path');
   $this->get("$base/{$candidate->id}/resume")->assertDownload('Candidate CV.pdf');
+  Storage::delete('application-resumes/candidate.pdf');
+  $this->get("$base/{$candidate->id}/resume")->assertOk()
+      ->assertDownload('candidate-'.$candidate->id.'-resume.html')
+      ->assertSee('Autogenerated resume')->assertSee($candidate->first_name)
+      ->assertDontSee('aadhaar_number');
   $this->get("/employer-api/jobs/{$ids[1]}/candidates/{$candidate->id}/resume")->assertNotFound();
   $this->postJson("$base/unlock",$selection)->assertOk()->assertJsonPath('unlocked',0);
   $this->postJson("$base/{$candidate->id}/shortlist",['shortlisted'=>true])->assertOk();
@@ -209,5 +279,42 @@ class EmployerWorkspaceTest extends TestCase {
   $this->getJson($base.'?scope=all')->assertOk()->assertJsonPath('candidates.0.unlocked',true);
   $this->postJson($base.'/'.$candidate->id.'/shortlist',['shortlisted'=>true])->assertOk();
 
+ }
+
+ public function test_employer_login_accepts_work_email_or_normalized_mobile_and_rejects_disabled_accounts(): void {
+  $this->register();$owner=User::firstOrFail();
+  foreach(['OWNER@EXAMPLE.COM','9876543210','+91 98765 43210'] as $identifier) {
+   $this->postJson('/auth/logout')->assertOk();
+   $this->postJson('/auth/login',['role'=>'employer','identifier'=>$identifier,'password'=>'SecurePass123'])->assertOk()->assertJsonPath('destination','/employer/dashboard');
+   $this->getJson('/employer-api/workspace')->assertOk()->assertJsonPath('employer.email','owner@example.com');
+  }
+  DB::table('users')->where('id',$owner->id)->update(['status'=>'inactive']);
+  $this->getJson('/employer-api/workspace')->assertForbidden();
+  $this->getJson('/employer-api/identity')->assertForbidden();
+  $this->postJson('/auth/logout');
+  $this->postJson('/auth/login',['role'=>'employer','identifier'=>'owner@example.com','password'=>'SecurePass123'])->assertUnprocessable();
+ }
+ public function test_summary_uses_saved_pool_records_and_only_upcoming_interviews(): void {
+  $this->register();DB::table('employers')->update(['status'=>'verified']);$this->postJson('/employer-api/jobs',$this->job())->assertOk();
+  $job=DB::table('job_posts')->value('id');$candidate=$this->eligibleCandidate();
+  $this->postJson("/employer-api/jobs/$job/candidates/{$candidate->id}/shortlist",['shortlisted'=>true])->assertOk();
+  $this->getJson('/employer-api/workspace')->assertJsonPath('summary.candidates',1)->assertJsonPath('summary.interviews',0);
+  $application=DB::table('applications')->insertGetId(['job_post_id'=>$job,'candidate_id'=>$candidate->id,'status'=>'shortlisted','created_at'=>now(),'updated_at'=>now()]);
+  foreach([now()->subDay(),now()->addDay()] as $when)DB::table('interviews')->insert(['application_id'=>$application,'status'=>'scheduled','scheduled_at'=>$when,'created_at'=>now(),'updated_at'=>now()]);
+  $this->getJson('/employer-api/workspace')->assertJsonPath('summary.candidates',1)->assertJsonPath('summary.interviews',1)->assertJsonCount(2,'interviews');
+ }
+ public function test_job_edit_conflicts_are_rejected_and_deadline_uses_india_calendar(): void {
+  $this->travelTo(\Carbon\Carbon::parse('2026-12-03 20:00:00','UTC'));
+  $this->register();DB::table('employers')->update(['status'=>'verified']);$job=$this->job();$job['status']='active';$job['application_deadline']='2026-12-04';
+  $saved=$this->postJson('/employer-api/jobs',$job)->assertOk()->assertJsonPath('jobs.0.days_remaining',0)->json('jobs.0');
+  $this->putJson('/employer-api/jobs/'.$saved['id'],[...$job,'title'=>'Saved update','expected_updated_at'=>$saved['updated_at']])->assertOk();
+  $this->putJson('/employer-api/jobs/'.$saved['id'],[...$job,'expected_updated_at'=>'2000-01-01 00:00:00'])->assertConflict();
+  $this->assertDatabaseHas('job_posts',['id'=>$saved['id'],'title'=>'Saved update']);
+ }
+ public function test_logout_rotates_csrf_token_and_allows_a_fresh_employer_login(): void {
+  $this->register();$this->postJson('/auth/logout');
+  $login=$this->postJson('/auth/login',['role'=>'employer','identifier'=>'owner@example.com','password'=>'SecurePass123'])->assertOk()->json('csrf_token');
+  $logout=$this->postJson('/auth/logout')->assertOk()->json('csrf_token');$this->assertNotSame($login,$logout);
+  $this->postJson('/auth/login',['role'=>'employer','identifier'=>'owner@example.com','password'=>'SecurePass123'])->assertOk();
  }
 }

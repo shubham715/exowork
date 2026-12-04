@@ -55,6 +55,58 @@ class AdminJobController extends Controller
         return response()->json(['message' => 'Job credit limit updated.']);
     }
 
+    public function editor(Request $request, ?int $id = null)
+    {
+        $this->authorizeJobs($request, true);
+        $job = $id ? DB::table('job_posts')->whereNull('deleted_at')->find($id) : null;
+        if ($id) abort_unless($job, 404);
+        return response()->json(['job' => $job, 'employers' => DB::table('employers')->whereNull('deleted_at')->whereNotIn('status', ['inactive','rejected'])->orderBy('name')->get(['id','name','status'])])->header('Cache-Control','no-store, private');
+    }
+
+    public function save(Request $request, ?int $id = null)
+    {
+        $this->authorizeJobs($request, true);
+        $publish = $request->input('status') === 'active';
+        $required = $publish ? 'required' : 'nullable';
+        $data=$request->validate([
+            'title'=>['required','string','max:255'],'status'=>['required',Rule::in(['draft','active','paused','filled','closed'])],
+            'description'=>[$required,'string','max:10000'],'industry'=>[$required,'string','max:80'],
+            'state'=>[$required,'string','max:80'],'district'=>[$required,'string','max:80'],'location'=>[$required,'string','max:255'],
+            'openings'=>['required','integer','min:1','max:100000'],
+            'salary_min'=>['nullable','integer','min:0'],'salary_max'=>['nullable','integer','min:0','gte:salary_min'],
+            'department'=>[$required,'string','max:100'],'job_type'=>[$required,Rule::in(['Full-Time','Part-Time','Contract','Internship','Freelance'])],
+            'workplace_type'=>[$required,Rule::in(['On-site','Remote','Hybrid'])],
+            'education'=>[$required,'string','max:255'],'experience'=>[$required,'string','max:255'],
+            'salary_type'=>[$required,Rule::in(['Fixed','Hourly','Incentive-based','Negotiable'])],
+            'responsibilities'=>[$required,'string','max:5000'],'skills'=>[$required,'string','max:3000'],
+            'benefits'=>['nullable','string','max:3000'],'screening_questions'=>['nullable', is_string($request->input('screening_questions')) ? 'string' : 'array', is_string($request->input('screening_questions')) ? 'max:3000' : 'max:20'],
+            'screening_questions.*.question'=>['required','string','max:500'],
+            'screening_questions.*.required'=>['required','boolean'],
+            'screening_questions.*.type'=>['required',Rule::in(['text','yes_no','number'])],
+            'application_deadline'=>[$required,'date',...($publish?['after_or_equal:'.now('Asia/Kolkata')->toDateString()]:[])],
+        ]);
+        $employerId = $request->validate(['employer_id'=>'required|integer'])['employer_id'];
+        $data['screening_questions'] = json_encode(\App\Services\ScreeningQuestions::normalize($data['screening_questions'] ?? []));
+        $savedId = DB::transaction(function () use ($request, $id, $data, $publish, $employerId) {
+            $old = $id ? DB::table('job_posts')->whereNull('deleted_at')->lockForUpdate()->find($id) : null;
+            if ($id) abort_unless($old, 404);
+            $employer = DB::table('employers')->whereNull('deleted_at')->lockForUpdate()->find($employerId);
+            abort_unless($employer, 422, 'Choose an existing employer.');
+            abort_if($old && $old->employer_id != $employerId, 422, 'The employer of an existing job cannot be changed.');
+            abort_if($publish && $employer->status !== 'verified', 422, 'Verify the employer before publishing this job.');
+            abort_if(!$id && !in_array($data['status'], ['draft','active']), 422, 'Create a draft or publish a job first.');
+            if ($old) $request->validate(['expected_updated_at' => 'present|nullable|string']);
+            abort_if($old && $old->updated_at !== $request->input('expected_updated_at'), 409, 'This job changed. Reload before saving.');
+            $values = [...$data, 'updated_at'=>now()];
+            if ($publish) $values['published_at'] = $old?->published_at ?? now();
+            if ($id) { DB::table('job_posts')->where('id',$id)->update($values); $saved = $id; }
+            else $saved = DB::table('job_posts')->insertGetId([...$values,'employer_id'=>$employerId,'created_by_user_id'=>$request->user()->id,'profile_credits'=>\App\Services\HiringCredits::defaultAllocation(),'created_at'=>now()]);
+            DB::table('audit_logs')->insert(['actor_user_id'=>$request->user()->id,'action'=>'admin.job_saved','subject_type'=>'job_post','subject_id'=>$saved,'changes'=>json_encode(['status'=>$data['status']]),'ip_address'=>$request->ip(),'created_at'=>now()]);
+            return $saved;
+        });
+        return response()->json(['job'=>DB::table('job_posts')->find($savedId),'message'=>'Job saved.']);
+    }
+
     public function index(Request $request)
     {
         $this->authorizeJobs($request);

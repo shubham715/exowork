@@ -1,3 +1,7 @@
+.pool-job-selection .posted-job-identity h2 { margin: 0; font-size: 17px; }
+.pool-job-selection .posted-job-numbers { display: flex; flex-wrap: wrap; gap: 12px 0; }
+.pool-job-selection .posted-job-numbers > * { flex: 1 1 110px; }
+.pool-job-selection .posted-job-numbers > :last-child { flex-direction: column; border-top: 0; border-left: 1px solid #e5eaf0; padding: 0 18px; }
 .candidate-browse {
     --browse-ink: #172b3c;
     --browse-muted: #526579;

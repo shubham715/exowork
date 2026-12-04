@@ -17,7 +17,7 @@ class CenterCandidateController extends Controller
         abort_unless($request->user()->hasPermission('candidates.view'), 403);
         $center = $this->center($request);
         $batches = DB::table('training_batches')->where('training_center_id', $center->id)->get();
-        $candidates = Candidate::where('training_center_id', $center->id)->latest('id')->get()->map(function ($c) use ($batches) {
+        $candidates = Candidate::visibleInListings()->where('training_center_id', $center->id)->latest('id')->get()->map(function ($c) use ($batches) {
             $batch = $batches->firstWhere('id', $c->training_batch_id);
             $end = $batch?->ends_on ?? $c->batch_end_date?->format('Y-m-d');
             $days = $end ? now()->startOfDay()->diffInDays(\Illuminate\Support\Carbon::parse($end)->startOfDay(), false) : null;
@@ -68,7 +68,7 @@ class CenterCandidateController extends Controller
                 // Templates contain headers only; no fictitious candidate records.
 
             } else {
-                Candidate::where('training_center_id', $center->id)->orderBy('id')->chunk(200, function ($candidates) use ($out) {
+                Candidate::visibleInListings()->where('training_center_id', $center->id)->orderBy('id')->chunk(200, function ($candidates) use ($out) {
                     foreach ($candidates as $candidate) {
                         fputcsv($out, array_map(function ($field) use ($candidate) {
                             $value = $candidate->$field;

@@ -9,7 +9,7 @@ import axios from "axios";
 
 const INITIAL_VALUES = { identifier: "", password: "", remember: true };
 
-export default function LoginForm({ roles, admin = false, onChangeRole }) {
+export default function LoginForm({ roles, admin = false, backend = false, onChangeRole }) {
   const navigate = useNavigate();
   const [authSettings,setAuthSettings]=useState(null),[passwordMode,setPasswordMode]=useState(false),[settingsError,setSettingsError]=useState('');
   const loadSettings=()=>{setSettingsError('');axios.get('/auth/settings', {timeout: 8000}).then(({data})=>setAuthSettings(data)).catch(()=>setSettingsError('Could not load login options. Check your connection and retry.'))};
@@ -44,6 +44,9 @@ export default function LoginForm({ roles, admin = false, onChangeRole }) {
     setSubmitting(true);
 
     try {
+      const fresh = await axios.get('/auth/csrf-token');
+      const currentMeta=document.querySelector('meta[name="csrf-token"]');
+      if(currentMeta)currentMeta.content=fresh.data.csrf_token;
       const response = await axios.post('/auth/login', { ...values, role: role.id }, {
         headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content },
       });
@@ -64,8 +67,8 @@ export default function LoginForm({ roles, admin = false, onChangeRole }) {
       <Link className="login-back" to="/">
         <ArrowLeft /> Back to home
       </Link>
-      <span className="section-kicker">{admin ? "ADMIN PORTAL" : "WELCOME BACK"}</span>
-      <h2 className={admin ? "admin-h2" : undefined}>{admin ? "Admin sign in" : `${role.label} login`}</h2>
+      <span className="section-kicker">{admin ? (backend ? "BACKEND PORTAL" : "ADMIN PORTAL") : "WELCOME BACK"}</span>
+      <h2 className={admin ? "admin-h2" : undefined}>{admin ? (backend ? "Backend member sign in" : "Admin sign in") : `${role.label} login`}</h2>
       <p>
         {admin
           ? "Use your authorized EXOWORK operations account."
@@ -80,21 +83,21 @@ export default function LoginForm({ roles, admin = false, onChangeRole }) {
       {admin && (
         <div className="admin-access-note">
           <LockKeyhole />
-          <span>This page is restricted to authorized EXOWORK administrators.</span>
+          <span>This page is restricted to authorized EXOWORK staff.</span>
         </div>
       )}
 
       <label htmlFor="login-identifier">
-        {admin?role.identifierLabel:"Mobile number"}
+        {admin?role.identifierLabel:role.id==="employer"?"Work email or mobile number":"Mobile number"}
         <input
           ref={identifierRef}
           id="login-identifier"
           name="identifier"
           type="text"
           autoComplete={admin || role.id !== "candidate" ? "username" : "tel"}
-          inputMode={admin ? "text" : "tel"}
+          inputMode={admin||role.id==="employer" ? "text" : "tel"}
           value={values.identifier}
-          placeholder={admin?role.identifierPlaceholder:"Registered 10-digit mobile number"}
+          placeholder={admin?role.identifierPlaceholder:role.id==="employer"?"Registered work email or mobile number":"Registered 10-digit mobile number"}
           aria-invalid={Boolean(errors.identifier)}
           aria-describedby={errors.identifier ? "identifier-error" : undefined}
           onChange={(event) => updateValue("identifier", event.target.value)}

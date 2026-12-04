@@ -30,7 +30,7 @@ class AdminCandidateMessagingController extends Controller
 
     private function candidates()
     {
-        return Candidate::whereNull('deleted_at');
+        return Candidate::visibleInListings()->whereNull('deleted_at');
     }
 
     public function index(Request $request)

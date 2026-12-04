@@ -20,6 +20,7 @@ class AdminCandidateController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
+            'registrations' => ['nullable', 'in:unread'],
             'availability' => ['nullable', 'array', 'max:3'], 'availability.*' => [Rule::in(['Yes', 'No', 'Available after training'])],
             'statuses' => ['nullable', 'array', 'max:2'], 'statuses.*' => [Rule::in(['active', 'inactive'])],
             'consent' => ['nullable', Rule::in(['yes', 'no'])],
@@ -34,7 +35,11 @@ class AdminCandidateController extends Controller
             'page' => ['nullable', 'integer', 'min:1'], 'per_page' => ['nullable', 'integer', Rule::in([20, 25, 50, 100])],
             'ids' => ['nullable', 'array', 'max:100'], 'ids.*' => ['integer', 'distinct'],
         ]);
-        $query = Candidate::whereNull('candidates.deleted_at');
+        $query = Candidate::visibleInListings()->whereNull('candidates.deleted_at');
+        if (($filters['registrations'] ?? null) === 'unread') {
+            $query->whereNotNull('candidate_code')->where(fn($q)=>$q->whereNull('registration_source')->orWhereNotIn('registration_source',['admin_import','center_csv']))
+                ->whereNotExists(fn($q)=>$q->selectRaw('1')->from('admin_review_reads as r')->whereColumn('r.subject_id','candidates.id')->where('r.kind','candidates')->where('r.user_id',$request->user()->id)->whereRaw("r.profile_version = coalesce(candidates.created_at, '2000-01-01 00:00:00')"));
+        }
         foreach (['availability' => 'availability', 'statuses' => 'profile_status', 'industries' => 'preferred_industry', 'states' => 'state', 'qualifications' => 'qualification', 'centers' => 'training_center', 'training' => 'training_status', 'ids' => 'id'] as $key => $column) {
             if (! empty($filters[$key])) {
                 $query->whereIn('candidates.'.$column, $filters[$key]);
@@ -75,7 +80,7 @@ class AdminCandidateController extends Controller
         $page->getCollection()->each(function ($candidate) use ($photos) {
             $candidate->photo_url = $photos[$candidate->id] ? '/admin-api/candidates/'.rawurlencode($candidate->candidate_code).'/photo' : null;
         });
-        $base = Candidate::whereNull('deleted_at');
+        $base = Candidate::visibleInListings()->whereNull('deleted_at');
         $options = [];
         foreach (['industries' => 'preferred_industry', 'states' => 'state', 'qualifications' => 'qualification', 'centers' => 'training_center'] as $key => $column) {
             $options[$key] = (clone $base)->whereNotNull($column)->where($column, '!=', '')->distinct()->orderBy($column)->pluck($column);

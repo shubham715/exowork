@@ -60,7 +60,7 @@ class EmployerWorkspaceController extends Controller
         return response()->json(['destination'=>'/employer/dashboard','csrf_token'=>csrf_token()],201);
     }
     public function employer(Request $request): object {
-        abort_unless($request->user() && DB::table('user_roles')->join('roles','roles.id','=','user_roles.role_id')->where('user_roles.user_id',$request->user()->id)->where('roles.key','employer')->exists(),403);
+        abort_unless($request->user()?->fresh()?->status === 'active' && DB::table('user_roles')->join('roles','roles.id','=','user_roles.role_id')->where('user_roles.user_id',$request->user()->id)->where('roles.key','employer')->exists(),403);
         $row=DB::table('organization_memberships as m')->join('employers as e','e.id','=','m.employer_id')->where('m.user_id',$request->user()->id)->where('m.status','active')->whereNull('e.deleted_at')->select('e.*')->first();
         abort_unless($row,403,'No active employer membership.'); abort_if($row->status==='inactive',403,'Employer account is inactive.'); return $row;
     }
@@ -85,13 +85,26 @@ class EmployerWorkspaceController extends Controller
             $job->views_count = (int) ($engagement->get($job->id)->impressions ?? 0);
             $job->clicks_count = (int) ($engagement->get($job->id)->clicks ?? 0);
             $job->days_remaining = $job->application_deadline
-                ? max(0, (int) now()->startOfDay()->diffInDays(\Illuminate\Support\Carbon::parse($job->application_deadline)->startOfDay(), false))
+                ? max(0, (int) now('Asia/Kolkata')->startOfDay()->diffInDays(\Illuminate\Support\Carbon::parse($job->application_deadline, 'Asia/Kolkata')->startOfDay(), false))
                 : null;
         }
-        // Identity is released only once operations schedules an interview for an application.
-        $interviews=DB::table('interviews as i')->join('applications as a','a.id','=','i.application_id')->join('job_posts as j','j.id','=','a.job_post_id')->join('candidates as c','c.id','=','a.candidate_id')->where('j.employer_id',$e->id)->whereNull('j.deleted_at')->whereNull('c.deleted_at')->select('i.id','i.scheduled_at','i.mode','i.location','i.status','j.title','j.id as job_post_id','a.id as application_id','a.screening_answers','a.resume_name','c.id as candidate_id','c.first_name','c.last_name','c.candidate_code')->orderBy('i.scheduled_at')->get();
-        $placements=DB::table('placement_outcomes as p')->join('applications as a','a.id','=','p.application_id')->join('job_posts as j','j.id','=','a.job_post_id')->join('candidates as c','c.id','=','a.candidate_id')->where('j.employer_id',$e->id)->whereNull('j.deleted_at')->whereNull('c.deleted_at')->whereExists(fn($q)=>$q->selectRaw('1')->from('interviews as i')->whereColumn('i.application_id','a.id'))->select('p.id','p.status','p.expected_joining_on','p.joined_on','p.monthly_salary','j.id as job_post_id','j.title','c.first_name','c.last_name','c.candidate_code')->get();
-        return response()->json(['employer'=>$this->publicProfile($e),'jobs'=>$jobs,'interviews'=>$interviews,'placements'=>$placements,'summary'=>['active_jobs'=>$jobs->whereIn('status',['active','published'])->count(),'draft_jobs'=>$jobs->where('status','draft')->count(),'candidates'=>$interviews->pluck('candidate_id')->unique()->count(),'interviews'=>$interviews->whereIn('status',['scheduled','confirmed'])->count(),'joined'=>$placements->whereNotNull('joined_on')->count()]]);
+        $shortlisted = DB::table('job_candidate_profiles as p')
+            ->join('job_posts as j', 'j.id', '=', 'p.job_post_id')
+            ->join('candidates as c', 'c.id', '=', 'p.candidate_id')
+            ->where('j.employer_id', $e->id)->whereNull('j.deleted_at')->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'))
+            ->whereNotNull('p.shortlisted_at')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('job_candidate_skips as s')
+                ->whereColumn('s.job_post_id', 'j.id')->whereColumn('s.candidate_id', 'c.id'))
+            ->select('j.id as job_post_id', 'j.title', 'c.id as candidate_id', 'p.shortlisted_at', 'p.unlocked_at',
+                'c.id as candidate_id', 'c.first_name', 'c.last_name', 'c.qualification',
+                'c.training_course', 'c.experience_type', 'c.availability', 'c.district', 'c.state', 'c.skills')
+            ->orderByDesc('p.shortlisted_at')->get();
+        // Interview records are released once operations schedules an interview.
+        $interviews=DB::table('interviews as i')->join('applications as a','a.id','=','i.application_id')->join('job_posts as j','j.id','=','a.job_post_id')->join('candidates as c','c.id','=','a.candidate_id')->where('j.employer_id',$e->id)->whereNull('j.deleted_at')->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'))->select('i.id','i.scheduled_at','i.mode','i.location','i.status','j.title','j.id as job_post_id','a.id as application_id','a.screening_answers','a.resume_name','c.id as candidate_id','c.first_name','c.last_name','c.candidate_code')->orderBy('i.scheduled_at')->get();
+        $placements=DB::table('placement_outcomes as p')->join('applications as a','a.id','=','p.application_id')->join('job_posts as j','j.id','=','a.job_post_id')->join('candidates as c','c.id','=','a.candidate_id')->where('j.employer_id',$e->id)->whereNull('j.deleted_at')->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'))->whereExists(fn($q)=>$q->selectRaw('1')->from('interviews as i')->whereColumn('i.application_id','a.id'))->select('p.id','p.status','p.expected_joining_on','p.joined_on','p.monthly_salary','p.updated_at','a.id as application_id','c.id as candidate_id','j.id as job_post_id','j.title','c.first_name','c.last_name','c.candidate_code')->get();
+        $pool=app(\App\Services\EmployerCandidatePool::class)->records($e->id);
+        $upcoming=$interviews->filter(fn($i)=>in_array($i->status,['scheduled','confirmed']) && \Illuminate\Support\Carbon::parse($i->scheduled_at,'UTC')->gte(now()));
+        return response()->json(['employer'=>$this->publicProfile($e),'jobs'=>$jobs,'interviews'=>$interviews,'placements'=>$placements,'shortlisted'=>$shortlisted,'candidate_pool'=>$pool,'summary'=>['active_jobs'=>$jobs->whereIn('status',['active','published'])->count(),'draft_jobs'=>$jobs->where('status','draft')->count(),'candidates'=>$pool->pluck('candidate_id')->unique()->count(),'interviews'=>$upcoming->count(),'joined'=>$placements->whereNotNull('joined_on')->pluck('candidate_id')->unique()->count()]]);
     }
     public function updateProfile(Request $request) {
         $e=$this->employer($request); $request->merge(['gstin'=>($request->filled('gstin') ? strtoupper(trim((string)$request->input('gstin'))) : null)]);
@@ -136,12 +149,17 @@ class EmployerWorkspaceController extends Controller
             'screening_questions.*.question'=>['required','string','max:500'],
             'screening_questions.*.required'=>['required','boolean'],
             'screening_questions.*.type'=>['required',Rule::in(['text','yes_no','number'])],
-            'application_deadline'=>[$required,'date',...($publish?['after_or_equal:today']:[])],
+            'application_deadline'=>[$required,'date',...($publish?['after_or_equal:'.now('Asia/Kolkata')->toDateString()]:[])],
         ]);
         $data['screening_questions'] = json_encode(\App\Services\ScreeningQuestions::normalize($data['screening_questions'] ?? []));
         if($publish && $e->status!=='verified') throw ValidationException::withMessages(['status'=>'Your company must be verified before publishing jobs.']);
         if(!$id && in_array($data['status'],['paused','closed','filled'])) throw ValidationException::withMessages(['status'=>'Create a draft or publish a job first.']);
         DB::transaction(function() use($request,$e,$data,$old,$id){
+            if($id) {
+                $current=DB::table('job_posts')->where('employer_id',$e->id)->whereNull('deleted_at')->lockForUpdate()->find($id);
+                abort_unless($current,404);
+                abort_if($request->has('expected_updated_at') && $request->input('expected_updated_at') !== $current->updated_at,409,'This job changed. Reload it before saving.');
+            }
             $row=[...$data,'updated_at'=>now()];
             if($data['status']==='active')$row['published_at']=$old?->published_at??now();
             if($id) DB::table('job_posts')->where('id',$id)->update($row);
@@ -174,4 +192,6 @@ class EmployerWorkspaceController extends Controller
     }
     private function audit(Request $request,string $action,string $type,int $id,array $changes,?int $actor=null): void { DB::table('audit_logs')->insert(['actor_user_id'=>$actor??$request->user()?->id,'action'=>$action,'subject_type'=>$type,'subject_id'=>$id,'changes'=>json_encode($changes),'ip_address'=>$request->ip(),'created_at'=>now()]); }
 }
+
+
 

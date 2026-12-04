@@ -13,6 +13,11 @@ class Candidate extends Authenticatable
 
     protected $hidden = ['password', 'aadhaar_number', 'registration_ip', 'import_data'];
 
+    public function scopeVisibleInListings($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('candidates.call_status')->orWhere('candidates.call_status', '!=', 'not_looking'));
+    }
+
     protected function casts(): array
     {
         return [

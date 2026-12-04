@@ -12,7 +12,7 @@ const groups = [
   ['Placement operations', [[Waypoints,'Candidate matching','matching'],[CalendarDays,'Interviews','interviews'],[UserCheck,'Selection & joining','joining'],[HeartHandshake,'Retention & follow-up','retention']]],
   ['Communication', [[MessageCircle,'Calls & follow-ups','crm'],[MessageCircle,'WhatsApp templates','whatsapp/templates'],[MessageCircle,'WhatsApp message logs','whatsapp/logs']]],
   ['Website management', [[MessageCircle,'Website enquiries','enquiries'],[Layers3,'Homepage banners','hero-slides']]],
-  ['Administration', [[BarChart3,'Reports & analytics','reports'],[Layers3,'Data management','data-management'],[Settings,'Platform settings','settings']]],
+  ['Administration', [[Users,'Backend Members','backend-members'],[BarChart3,'Reports & analytics','reports'],[Layers3,'Data management','data-management'],[Settings,'Platform settings','settings']]],
 ];
 const matchesPath = (pathname, to) => pathname === '/admin/'+to || pathname.startsWith('/admin/'+to+'/');
 function NavigationGroup({heading,items,pathname,queue,onNavigate}) {
@@ -24,7 +24,7 @@ function NavigationGroup({heading,items,pathname,queue,onNavigate}) {
   if(!visible.length)return null;
   return <section className={'nav-group admin-nav-group'+(active?' has-active':'')}>
     <button className="admin-nav-heading" aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(v=>!v)}><span>{heading}</span><ChevronDown size={14} style={{transform:expanded?'rotate(0deg)':'rotate(-90deg)'}}/></button>
-    <div id={id} hidden={!expanded}>{visible.map(([Icon,label,to])=><NavLink key={to} to={to} end={items.some(([, ,other])=>other.startsWith(to+'/'))} onClick={onNavigate} className={({isActive})=>isActive?'active':''}><Icon size={18}/><span>{label}</span>{queue?.counts?.[to]>0&&<em className="admin-pending-count" aria-label={`${queue.counts[to]} profiles pending verification`}>{queue.counts[to]}</em>}</NavLink>)}</div>
+    <div id={id} hidden={!expanded}>{visible.map(([Icon,label,to])=><NavLink key={to} to={queue?.counts?.[to]>0?to+(to==='candidates'?'?registrations=unread':['centers','employers'].includes(to)?'?status=pending':''):to} end={items.some(([, ,other])=>other.startsWith(to+'/'))} onClick={onNavigate} className={({isActive})=>isActive?'active':''}><Icon size={18}/><span>{label}</span>{queue?.counts?.[to]>0&&<em className="admin-pending-count" aria-label={`${queue.counts[to]} ${to==='candidates'?'new registrations':'profiles pending verification'}`}>{queue.counts[to]}</em>}</NavLink>)}</div>
   </section>;
 }
 export default function AdminLayout() {

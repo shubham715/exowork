@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import EnquiryForm from "./EnquiryForm.jsx";
 import HeroSlider from "../../components/HeroSlider.jsx";
+import RoleGateway from "../../components/RoleGateway.jsx";
 import PublicHeader from "../../features/public-site/components/PublicHeader.jsx";
 import PublicFooter from "../../features/public-site/components/PublicFooter.jsx";
 import "./landing-reference.css";
@@ -348,6 +349,7 @@ export default function Landing() {
       <PublicHeader />
       <main>
         <HeroSlider />
+        <RoleGateway />
         <DiscoverySections />
         <CareerProgression />
         <section id="pipeline">

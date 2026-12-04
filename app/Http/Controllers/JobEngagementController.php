@@ -48,8 +48,11 @@ class JobEngagementController extends Controller
             abort_unless($employer->status === 'verified', 403);
             $query->where('j.employer_id', $employer->id)->whereExists(fn ($q) => $q->selectRaw('1')->from('interviews as i')->whereColumn('i.application_id', 'a.id'));
         } else { app(WhatsAppController::class)->admin($request); }
-        $application = $query->select('a.resume_path', 'a.resume_name')->first();
-        abort_unless($application && $application->resume_path && Storage::exists($application->resume_path), 404);
+        $application = $query->select('a.resume_path', 'a.resume_name', 'a.candidate_id')->first();
+        abort_unless($application, 404);
+        if (!$application->resume_path || !Storage::exists($application->resume_path)) {
+            return app(\App\Services\CandidateResume::class)->download(Candidate::findOrFail($application->candidate_id));
+        }
         return Storage::download($application->resume_path, $application->resume_name ?: 'Resume', ['Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']);
     }
     public function apply(Request $request, int $id) {

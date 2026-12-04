@@ -88,13 +88,38 @@ class EmploymentWorkflowController extends Controller
     public function index(Request $request)
     {
         $this->admin($request);
-        $applications = DB::table('applications as a')->join('candidates as c', 'c.id', '=', 'a.candidate_id')->join('job_posts as j', 'j.id', '=', 'a.job_post_id')->whereNull('c.deleted_at')->whereNull('j.deleted_at')->select('a.*', 'c.first_name', 'c.last_name', 'c.candidate_code', 'j.title')->orderByDesc('a.id')->limit(200)->get();
-        $interviews = DB::table('interviews as i')->join('applications as a', 'a.id', '=', 'i.application_id')->join('candidates as c', 'c.id', '=', 'a.candidate_id')->join('job_posts as j', 'j.id', '=', 'a.job_post_id')->whereNull('c.deleted_at')->select('i.*', 'c.first_name', 'c.last_name', 'c.candidate_code', 'j.title')->orderByDesc('i.scheduled_at')->limit(200)->get();
-        $placements = DB::table('placement_outcomes as p')->join('applications as a', 'a.id', '=', 'p.application_id')->join('candidates as c', 'c.id', '=', 'a.candidate_id')->join('job_posts as j', 'j.id', '=', 'a.job_post_id')->whereNull('c.deleted_at')->select('p.*', 'c.first_name', 'c.last_name', 'c.candidate_code', 'j.title')->orderByDesc('p.updated_at')->limit(200)->get();
-        $followups = DB::table('candidate_followups as f')->join('candidates as c', 'c.id', '=', 'f.candidate_id')->join('users as u', 'u.id', '=', 'f.agent_id')->select('f.*', 'c.first_name', 'c.last_name', 'c.candidate_code', 'u.name as owner')->orderByDesc('f.id')->limit(200)->get();
-        $responses = DB::table('retention_responses')->whereIn('placement_outcome_id', $placements->pluck('id'))->get();
-        $interest_counts = DB::table('candidates')->whereNull('deleted_at')->selectRaw('job_interest_status, count(*) as total')->groupBy('job_interest_status')->pluck('total', 'job_interest_status');
-        return response()->json(compact('applications', 'interviews', 'placements', 'followups', 'responses', 'interest_counts'))->header('Cache-Control', 'no-store');
+        $request->validate(['type'=>'nullable|in:matching,interviews,joining,retention,crm','queue'=>'nullable|in:pending,overdue,upcoming,unconfirmed','status'=>'nullable|string|max:30','search'=>'nullable|string|max:150','page'=>'nullable|integer|min:1','days'=>'nullable|integer|in:7,30,90']);
+        $type=$request->input('type','matching');
+        $base=DB::table('applications as a')->join('candidates as c','c.id','=','a.candidate_id')->join('job_posts as j','j.id','=','a.job_post_id')->whereNull('c.deleted_at')->where(fn($q)=>$q->whereNull('c.call_status')->orWhere('c.call_status','!=','not_looking'));
+        $queries=[
+            'applications'=>(clone $base)->whereNull('j.deleted_at')->select('a.*','c.first_name','c.last_name','c.candidate_code','j.title')->orderByDesc('a.id'),
+            'interviews'=>(clone $base)->join('interviews as i','i.application_id','=','a.id')->select('i.*','c.first_name','c.last_name','c.candidate_code','j.title')->orderByDesc('i.scheduled_at')->orderByDesc('i.id'),
+            'placements'=>(clone $base)->join('placement_outcomes as p','p.application_id','=','a.id')->select('p.*','c.first_name','c.last_name','c.candidate_code','j.title')->orderByDesc('p.updated_at')->orderByDesc('p.id'),
+            'followups'=>DB::table('candidate_followups as f')->join('candidates as c','c.id','=','f.candidate_id')->join('users as u','u.id','=','f.agent_id')->whereNull('c.deleted_at')->where(fn($q)=>$q->whereNull('c.call_status')->orWhere('c.call_status','!=','not_looking'))->select('f.*','c.first_name','c.last_name','c.candidate_code','u.name as owner')->orderByDesc('f.id'),
+        ];
+        $key=match($type){'interviews'=>'interviews','joining','retention'=>'placements','crm'=>'followups',default=>'applications'};
+        $alias=match($key){'interviews'=>'i','placements'=>'p','followups'=>'f',default=>'a'};
+        $query=$queries[$key];
+        if($request->filled('status')) $query->where("$alias.status",$request->input('status'));
+        if($request->filled('search')) { $needle='%'.$request->input('search').'%';$query->where(fn($q)=>$q->where('c.first_name','like',$needle)->orWhere('c.last_name','like',$needle)->orWhere('c.candidate_code','like',$needle)->orWhere($key==='followups'?'u.name':'j.title','like',$needle)); }
+        if($type==='interviews' && in_array($request->input('queue'),['upcoming','unconfirmed'])) {
+            $query->where('i.scheduled_at','>=',now())->whereIn('i.status',['scheduled','confirmed']);
+            if($request->input('queue')==='unconfirmed') $query->where('i.status','scheduled')->where(fn($q)=>$q->whereNull('i.attendance_response')->orWhere('i.attendance_response','!=','confirmed'));
+        }
+        if($type==='joining' && $request->input('queue')==='pending') $query->whereIn('p.status',['selected','joining_pending'])->whereNull('p.joined_on');
+        if($type==='crm' && $request->input('queue')==='overdue') $query->where('f.status','open')->where('f.due_at','<=',now());
+        if($request->filled('days')) {
+            $start=now('Asia/Kolkata')->startOfDay()->subDays((int)$request->input('days')-1);
+            if($key==='placements') $query->whereBetween('p.joined_on',[$start->toDateString(),now('Asia/Kolkata')->toDateString()]);
+            else $query->where($key==='interviews'?'i.scheduled_at':"$alias.created_at",'>=',$start->utc());
+        }
+        $page=$query->paginate(50);
+        $result=[];
+        foreach($queries as $name=>$q) $result[$name]=$name===$key?$page->items():$q->limit(200)->get();
+        $result['responses']=DB::table('retention_responses')->whereIn('placement_outcome_id',collect($result['placements'])->pluck('id'))->get();
+        $result['interest_counts']=DB::table('candidates')->whereNull('deleted_at')->where(fn($q)=>$q->whereNull('call_status')->orWhere('call_status','!=','not_looking'))->selectRaw('job_interest_status,count(*) as total')->groupBy('job_interest_status')->pluck('total','job_interest_status');
+        $result['pagination']=['total'=>$page->total(),'current_page'=>$page->currentPage(),'last_page'=>$page->lastPage()];
+        return response()->json($result)->header('Cache-Control','no-store, private');
     }
 
     public function save(Request $request)
@@ -102,12 +127,16 @@ class EmploymentWorkflowController extends Controller
         $this->admin($request, true);
         $data = $request->validate(['kind' => ['required', Rule::in(['interview', 'placement', 'followup'])], 'id' => 'nullable|integer|min:1', 'application_id' => 'nullable|integer|exists:applications,id', 'scheduled_at' => 'nullable|date', 'location' => 'nullable|string|max:255', 'mode' => ['nullable', Rule::in(['Online', 'On-site', 'Phone'])], 'status' => 'required|string|max:30', 'joined_on' => 'nullable|date_format:Y-m-d|before_or_equal:today', 'expected_joining_on' => 'nullable|date_format:Y-m-d', 'notes' => 'nullable|string|max:2000']);
         $id = DB::transaction(function () use ($data, $request) {
+            if (in_array($data['kind'], ['interview','placement'])) {
+                $application = DB::table('applications as a')->join('candidates as c','c.id','=','a.candidate_id')->whereNull('c.deleted_at')->where(fn($q)=>$q->whereNull('c.call_status')->orWhere('c.call_status','!=','not_looking'))->where('a.id',$data['application_id'] ?? 0)->select('a.id')->lockForUpdate()->first();
+                abort_unless($application, 422, 'Choose an application for an existing, available candidate.');
+            }
             if ($data['kind'] === 'interview') {
                 abort_unless(! empty($data['application_id']) && ! empty($data['scheduled_at']) && ! empty($data['location']) && in_array($data['status'], ['scheduled', 'confirmed', 'completed', 'no_show', 'cancelled']), 422, 'Choose application, date, location and a valid interview status.');
                 if (in_array($data['status'], ['scheduled', 'confirmed'])) abort_unless(\Carbon\Carbon::parse($data['scheduled_at'], 'Asia/Kolkata')->isFuture(), 422, 'Choose a future interview date.');
                 $values = ['application_id' => $data['application_id'], 'scheduled_at' => \Carbon\Carbon::parse($data['scheduled_at'], 'Asia/Kolkata')->utc(), 'location' => $data['location'], 'mode' => $data['mode'] ?? 'On-site', 'status' => $data['status'], 'notes' => $data['notes'] ?? null, 'agent_id' => $request->user()->id, 'updated_at' => now()];
                 if (! empty($data['id'])) {
-                    $old = DB::table('interviews')->find($data['id']); abort_unless($old && $old->application_id === $data['application_id'], 404);
+                    $old = DB::table('interviews')->find($data['id']); abort_unless($old && (int)$old->application_id === (int)$data['application_id'], 404);
                     DB::table('interviews')->where('id', $old->id)->update($values); return $old->id;
                 }
                 return DB::table('interviews')->insertGetId([...$values, 'created_at' => now()]);
@@ -115,12 +144,14 @@ class EmploymentWorkflowController extends Controller
             if ($data['kind'] === 'placement') {
                 abort_unless(! empty($data['application_id']) && in_array($data['status'], ['selected', 'rejected', 'joining_pending', 'joined']), 422);
                 abort_if($data['status'] === 'joined' && empty($data['joined_on']), 422, 'Record the actual joining date.');
-                DB::table('applications')->where('id', $data['application_id'])->lockForUpdate()->first();
-                DB::table('placement_outcomes')->updateOrInsert(['application_id' => $data['application_id']], ['status' => $data['status'], 'joined_on' => $data['status'] === 'joined' ? $data['joined_on'] : null, 'expected_joining_on' => $data['expected_joining_on'] ?? null, 'verified_at' => now(), 'verified_by_user_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
+                $old = DB::table('placement_outcomes')->where('application_id',$data['application_id'])->lockForUpdate()->first();
+                if (!empty($data['id'])) abort_unless($old && (int)$old->id === (int)$data['id'], 404);
+
+                DB::table('placement_outcomes')->updateOrInsert(['application_id' => $data['application_id']], ['status' => $data['status'], 'joined_on' => $data['status'] === 'joined' ? $data['joined_on'] : null, 'expected_joining_on' => $data['expected_joining_on'] ?? null, 'verified_at' => now(), 'verified_by_user_id' => $request->user()->id, 'created_at' => $old?->created_at ?? now(), 'updated_at' => now()]);
                 return DB::table('placement_outcomes')->where('application_id', $data['application_id'])->value('id');
             }
             abort_unless(! empty($data['id']) && in_array($data['status'], ['open', 'completed']), 422);
-            abort_unless(DB::table('candidate_followups')->where('id', $data['id'])->exists(), 404);
+            abort_unless(DB::table('candidate_followups as f')->join('candidates as c','c.id','=','f.candidate_id')->whereNull('c.deleted_at')->where(fn($q)=>$q->whereNull('c.call_status')->orWhere('c.call_status','!=','not_looking'))->where('f.id', $data['id'])->exists(), 404);
             DB::table('candidate_followups')->where('id', $data['id'])->update(['status' => $data['status'], 'completed_at' => $data['status'] === 'completed' ? now() : null, 'notes' => $data['notes'] ?? null, 'updated_at' => now()]);
             return $data['id'];
         });

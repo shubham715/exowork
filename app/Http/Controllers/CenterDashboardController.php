@@ -36,7 +36,7 @@ class CenterDashboardController extends Controller
 
         abort_unless($membership, 403, 'No active training center membership.');
 
-        $candidates = DB::table('candidates')->where('training_center_id', $membership->id)->whereNull('deleted_at');
+        $candidates = DB::table('candidates')->where(fn ($q) => $q->whereNull('call_status')->orWhere('call_status', '!=', 'not_looking'))->where('training_center_id', $membership->id)->whereNull('deleted_at');
         $now = now();
         $tomorrowStart = now('Asia/Kolkata')->startOfDay()->addDay()->utc();
         $tomorrowEnd = $tomorrowStart->copy()->addDay()->subSecond();
@@ -45,7 +45,7 @@ class CenterDashboardController extends Controller
             ->join('applications as a', 'a.id', '=', 'i.application_id')
             ->join('candidates as c', 'c.id', '=', 'a.candidate_id')
             ->where('c.training_center_id', $membership->id)
-            ->whereNull('c.deleted_at')
+            ->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'))
             ->where('i.scheduled_at', '>=', $now)
             ->whereNotIn('i.status', ['cancelled', 'completed', 'selected', 'rejected', 'no_show']);
 
@@ -53,14 +53,14 @@ class CenterDashboardController extends Controller
             ->join('applications as a', 'a.id', '=', 'po.application_id')
             ->join('candidates as c', 'c.id', '=', 'a.candidate_id')
             ->where('c.training_center_id', $membership->id)
-            ->whereNull('c.deleted_at')
+            ->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'))
             ->whereNotNull('po.joined_on');
 
         $pendingJoins = DB::table('placement_outcomes as po')
             ->join('applications as a', 'a.id', '=', 'po.application_id')
             ->join('candidates as c', 'c.id', '=', 'a.candidate_id')
             ->where('c.training_center_id', $membership->id)
-            ->whereNull('c.deleted_at')
+            ->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'))
             ->whereNull('po.joined_on')
             ->whereIn('po.status', ['selected', 'offered', 'joining_pending']);
 
@@ -71,7 +71,7 @@ class CenterDashboardController extends Controller
 
         $batches = DB::table('training_batches as b')
             ->leftJoin('candidates as c', function ($join) {
-                $join->on('c.training_batch_id', '=', 'b.id')->whereNull('c.deleted_at');
+                $join->on('c.training_batch_id', '=', 'b.id')->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'));
             })
             ->where('b.training_center_id', $membership->id)
             ->groupBy('b.id', 'b.code', 'b.job_role', 'b.starts_on', 'b.ends_on', 'b.capacity', 'b.status')
@@ -92,7 +92,7 @@ class CenterDashboardController extends Controller
             });
 
         $supply = DB::table('candidates as c')->join('training_batches as b', 'b.id', '=', 'c.training_batch_id')
-            ->where('c.training_center_id', $membership->id)->where('b.training_center_id', $membership->id)->whereNull('c.deleted_at')
+            ->where('c.training_center_id', $membership->id)->where('b.training_center_id', $membership->id)->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'))
             ->whereNotIn('b.status', ['cancelled', 'completed'])
             ->whereBetween('b.ends_on', [now('Asia/Kolkata')->toDateString(), now('Asia/Kolkata')->addDays(29)->toDateString()])
             ->selectRaw("coalesce(nullif(c.preferred_industry, ''), 'Other') as industry, count(*) as candidates")
@@ -104,7 +104,7 @@ class CenterDashboardController extends Controller
             ->orderByDesc('j.published_at')->limit(5)
             ->get(['j.id', 'j.title', 'j.industry', 'j.state', 'j.district', 'j.location', 'j.openings', 'e.name as employer_name']);
         $jobs = $jobs->map(function ($job) use ($membership) {
-            $fits = DB::table('candidates')->where('training_center_id', $membership->id)->whereNull('deleted_at')->where('availability', 'Yes')->where('training_status', 'Completed');
+            $fits = DB::table('candidates')->where(fn ($q) => $q->whereNull('call_status')->orWhere('call_status', '!=', 'not_looking'))->where('training_center_id', $membership->id)->whereNull('deleted_at')->where('availability', 'Yes')->where('training_status', 'Completed');
             if ($job->industry) $fits->whereRaw('lower(preferred_industry) = ?', [mb_strtolower($job->industry)]);
             $job->candidate_fit_count = $fits->count();
             return $job;
