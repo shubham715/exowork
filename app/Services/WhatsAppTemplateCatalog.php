@@ -131,6 +131,30 @@ Reply STOP to opt out.', ['Candidate name', 'Job role', 'Company name', 'Joining
 
 Reply STOP to opt out.', ['Center name', 'Candidate name', 'Candidate code', 'Job role', 'Company name', 'Update', 'Schedule or date', 'Center workspace URL'], ['Jaipur Training Center', 'Asha Sharma', 'EXO-CAN-000001', 'Machine Operator', 'Example Industries', 'Interview scheduled', '08 October 2026, 10:00 AM IST', 'https://example.com/center/interviews']],
         ];
+        $rows[] = ['interview_invitation', 'Interview invitation with attendance buttons', 'Candidate', 'Employer schedules a shortlisted candidate interview', 'UTILITY', 'en_US', 'Hello {{1}},
+
+*Your EXOWORK interview invitation*
+
+*Role:* {{2}}
+*Company:* {{3}}
+*Date and time:* {{4}}
+*Venue or meeting details:* {{5}}
+
+Please confirm whether you can attend using the buttons below or in your account:
+{{6}}
+
+Reply STOP to opt out.', ['Candidate name', 'Job role', 'Company name', 'Interview date and time', 'Venue or meeting details', 'Interviews URL'], ['Asha Sharma', 'Customer Service Associate', 'Example Industries', '16 December 2026, 10:00 AM IST', 'Jaipur office', 'https://exowork.in/candidate/interviews']];
+        $rows[] = ['shortlist_event', 'Shortlisted candidate event', 'Candidate', 'Employer-created event for shortlisted candidates', 'UTILITY', 'en_US', 'Hello {{1}},
+
+*EXOWORK shortlist update*
+
+You have been shortlisted for *{{2}}*.
+*Event date:* {{3}} (IST).
+
+Please review your opportunities or contact your EXOWORK coordinator for event details.
+{{4}}
+
+Reply STOP to opt out.', ['Candidate name', 'Job role', 'Event date', 'Opportunities URL'], ['Asha Sharma', 'Customer Service Associate', '15 December 2026', 'https://exowork.in/candidate/opportunities']];
         foreach ([7, 15, 30] as $day) {
             $rows[] = ['retention_day_'.$day, 'Day '.$day.' retention check', 'Candidate', 'Day '.$day.' after actual joining', 'UTILITY', 'en_US', 'Hello {{1}},
 
@@ -149,7 +173,7 @@ Reply STOP to opt out.', ['Candidate name', 'Company name', 'Job role', 'Retenti
         }
         $auth = app(AuthVerification::class)->settings();
         $rows[] = ['auth_otp', 'OTP account verification', 'Candidates, employers & training centers', 'Requested login or registration verification', 'AUTHENTICATION', $auth['template_language'] ?: 'en_US', '*{{1}}* is your verification code. For your security, do not share this code.', ['Verification code'], ['123456']];
-        return array_map(fn ($r) => ['key' => $r[0], 'name' => $r[0] === 'auth_otp' ? ($auth['template_name'] ?: 'exowork_auth_otp_v1') : ($r[0] === 'welcome' ? 'exowork_registration_v3' : 'exowork_'.$r[0].'_v2'), 'authentication' => $r[0] === 'auth_otp', 'title' => $r[1], 'audience' => $r[2], 'usage' => $r[3], 'category' => $r[4], 'language' => $r[5], 'body' => str_replace("\r\n", "\n", $r[6]), 'labels' => $r[7], 'examples' => array_map(fn ($v) => str_replace('https://example.com', 'https://exowork.in', $v), $r[8])], $rows);
+        return array_map(fn ($r) => ['key' => $r[0], 'name' => $r[0] === 'auth_otp' ? ($auth['template_name'] ?: 'exowork_auth_otp_v1') : ($r[0] === 'welcome' ? 'exowork_registration_v3' : 'exowork_'.$r[0].'_v2'), 'buttons' => $r[0] === 'interview_invitation' ? [['type'=>'QUICK_REPLY','text'=>'Yes, I can attend'],['type'=>'QUICK_REPLY','text'=>'Cannot attend']] : [], 'authentication' => $r[0] === 'auth_otp', 'title' => $r[1], 'audience' => $r[2], 'usage' => $r[3], 'category' => $r[4], 'language' => $r[5], 'body' => str_replace("\r\n", "\n", $r[6]), 'labels' => $r[7], 'examples' => array_map(fn ($v) => str_replace('https://example.com', 'https://exowork.in', $v), $r[8])], $rows);
     }
 
     public static function get(string $key): array

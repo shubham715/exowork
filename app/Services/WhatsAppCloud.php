@@ -76,6 +76,7 @@ class WhatsAppCloud
                         $supported = false;
                     }
                 }
+                if (($template['name']??'') === WhatsAppTemplateCatalog::get('interview_invitation')['name']) $supported = InterviewInvitationTemplate::supported($template);
                 if (($template['category'] ?? '') === 'AUTHENTICATION') $supported = WhatsAppAuthenticationTemplate::supported($template);
                 if (! $supported) {
                     continue;
@@ -133,6 +134,7 @@ class WhatsAppCloud
             $body['example'] = ['body_text' => [$data['examples']]];
         }
         $payload = ['category' => $data['category'], 'components' => [$body]];
+        if (!empty($data['buttons'])) $payload['components'][] = ['type'=>'BUTTONS','buttons'=>$data['buttons']];
         if ($data['category'] === 'AUTHENTICATION') $payload['components'] = [['type'=>'BODY','add_security_recommendation'=>true],['type'=>'FOOTER','code_expiration_minutes'=>5],['type'=>'BUTTONS','buttons'=>[['type'=>'OTP','otp_type'=>'COPY_CODE','text'=>'Copy code']]]];
         if (empty($data['id'])) {
             $payload += ['name' => $data['name'], 'language' => $data['language'], 'parameter_format' => 'POSITIONAL'];
@@ -178,6 +180,10 @@ class WhatsAppCloud
         }
 
         if (!empty($template['authentication']) || ($template['category'] ?? '') === 'AUTHENTICATION') { $payload['components'][] = ['type'=>'button','sub_type'=>'url','index'=>'0','parameters'=>[['type'=>'text','text'=>$parameters[0]]]]; }
+
+        if (($template['name'] ?? '') === WhatsAppTemplateCatalog::get('interview_invitation')['name'] && $messageId) {
+            foreach (['yes','no'] as $index=>$answer) $payload['components'][] = ['type'=>'button','sub_type'=>'quick_reply','index'=>(string)$index,'parameters'=>[['type'=>'payload','payload'=>'exowork:interview:'.$messageId.':'.$answer]]];
+        }
 
         // Do not automatically retry POST: a timed-out request may already have been sent.
         return $this->client()->post($this->url(config('whatsapp.phone_number_id').'/messages'), [

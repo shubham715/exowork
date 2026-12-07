@@ -36,6 +36,7 @@ class GuardImpersonation
         $prefix = $state['type'] === 'candidate' ? 'candidate' : ($state['type'] === 'center' ? 'center' : 'employer');
         $isRead = in_array($request->method(), ['GET', 'HEAD'], true);
         $allowed = $request->is($prefix.'-api/*')
+            || ($request->isMethod('POST') && $request->is('support-api/requests'))
             || ($isRead && $request->is($prefix, $prefix.'/*', 'public-api/hero-slides*', 'api/master-data*', 'api/health'));
         $details = ['method' => $request->method(), 'path' => $request->path()];
         if (!$allowed) {

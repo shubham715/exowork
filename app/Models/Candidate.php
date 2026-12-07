@@ -26,6 +26,7 @@ class Candidate extends Authenticatable
             'aadhaar_number' => 'encrypted',
             'preferred_locations' => 'array',
             'languages' => 'array',
+            'resume_settings' => 'array',
             'batch_end_date' => 'date',
             'date_of_birth' => 'date',
             'location_consent' => 'boolean',

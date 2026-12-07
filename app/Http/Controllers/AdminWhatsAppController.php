@@ -53,7 +53,8 @@ class AdminWhatsAppController extends Controller
         foreach (DB::table('whatsapp_templates')->get() as $t) {
             $meta = $remote->first(fn ($r) => $r['name'] === $t->name && $r['language'] === $t->language);
             $body = $meta ? (collect($meta['components'] ?? [])->firstWhere('type', 'BODY')['text'] ?? '') : '';
-            $supported = $meta && ($meta['parameter_format'] ?? 'POSITIONAL') === 'POSITIONAL' && ($t->category === 'AUTHENTICATION' ? \App\Services\WhatsAppAuthenticationTemplate::supported($meta) : (config('whatsapp.provider') === 'gupshup' ? ($meta['supported'] ?? false) : count($meta['components'] ?? []) === 1));
+            $supported = $meta && ($meta['parameter_format'] ?? 'POSITIONAL') === 'POSITIONAL' && ($t->category === 'AUTHENTICATION' ? \App\Services\WhatsAppAuthenticationTemplate::supported($meta) : (config('whatsapp.provider') === 'gupshup' ? ($meta['supported'] ?? false) : (count($meta['components'] ?? []) === 1 || \App\Services\InterviewInvitationTemplate::supported($meta))));
+            $supported = $meta && $t->system_key === 'interview_invitation' ? \App\Services\InterviewInvitationTemplate::supported($meta) : $supported;
             $status = !$meta ? 'NOT_SUBMITTED' : (($meta['status'] ?? '') !== 'APPROVED' ? $meta['status'] : ($body === $t->body && $supported && $meta['category'] === $t->category ? $meta['status'] : 'CONTENT_MISMATCH'));
             DB::table('whatsapp_templates')->where('id', $t->id)->update(['meta_id' => $meta['id'] ?? null, 'meta_status' => $status, 'meta_error'=>$meta['reason'] ?? null, 'category' => $meta['category'] ?? $t->category, 'review_status' => ($t->account_id && $t->account_id !== $cloud->accountId()) || $status === 'CONTENT_MISMATCH' ? 'pending' : $t->review_status, 'account_id' => $cloud->accountId(), 'synced_at' => now(), 'updated_at' => now()]);
         }
@@ -87,7 +88,7 @@ class AdminWhatsAppController extends Controller
         $this->sync($request, $cloud);
         $fresh = DB::table('whatsapp_templates')->find($id);
         abort_if($fresh->meta_id, 422, 'This name already exists in Meta. Review it in WhatsApp Manager and sync its status.');
-        $result = $cloud->submitTemplate(['name' => $t->name, 'language' => $t->language, 'category' => $t->category, 'body' => $t->body, 'examples' => $spec['examples']]);
+        $result = $cloud->submitTemplate(['name' => $t->name, 'language' => $t->language, 'category' => $t->category, 'body' => $t->body, 'examples' => $spec['examples'], 'buttons' => $spec['buttons'] ?? []]);
         DB::table('whatsapp_templates')->where('id', $id)->update(['meta_id' => $result['id'] ?? null, 'meta_status' => $result['status'] ?? 'PENDING', 'account_id' => $cloud->accountId(), 'review_status' => 'pending', 'updated_at' => now()]);
         $this->audit($request, 'template_submitted', $id);
         return response()->json(['message' => 'Submitted to Meta for review.']);

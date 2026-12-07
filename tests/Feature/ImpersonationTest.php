@@ -64,6 +64,21 @@ class ImpersonationTest extends TestCase
         $this->postJson('/auth/impersonation/start',['type'=>'candidate','id'=>$candidate->id])->assertOk();
         $this->postJson('/auth/impersonation/stop')->assertOk();$this->assertAuthenticatedAs($super,'web');
     }
+    public function test_support_email_is_allowed_and_audited_in_each_workspace(): void {
+        \Illuminate\Support\Facades\Mail::fake();
+        config(['mail.default'=>'smtp', 'mail.admin_notification_email'=>'admin@example.test']);
+        foreach (['candidate', 'employer', 'center'] as $type) {
+            $admin=$this->user('admin');
+            $id=$type==='candidate' ? $this->candidate()->id : $this->organization($this->user($type==='center'?'training_partner':'employer'),$type);
+            $this->login($admin);
+            $this->postJson('/auth/impersonation/start',['type'=>$type,'id'=>$id])->assertOk();
+            $this->postJson('/support-api/requests',['email'=>'reply@example.test','subject'=>'Workspace help','message'=>'Please help with this account.'])->assertOk();
+            $this->assertDatabaseHas('audit_logs',['actor_user_id'=>$admin->id,'action'=>'impersonation.acted','subject_type'=>$type,'subject_id'=>$id]);
+            $this->getJson('/admin-api/review-notifications')->assertForbidden();
+            $this->postJson('/auth/impersonation/stop')->assertOk();
+        }
+        \Illuminate\Support\Facades\Mail::assertSentCount(3);
+    }
     public function test_expired_admin_login_can_be_confirmed_without_signing_out(): void {
         $admin=$this->user('admin');$admin->forceFill(['password'=>'AdminConfirm123'])->save();
         $candidate=$this->candidate();$this->login($admin);

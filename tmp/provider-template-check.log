@@ -1,0 +1,11 @@
+{
+    "provider": "meta",
+    "missing": [
+        "WHATSAPP_ENABLED",
+        "WHATSAPP_ACCESS_TOKEN",
+        "WHATSAPP_PHONE_NUMBER_ID",
+        "WHATSAPP_BUSINESS_ACCOUNT_ID",
+        "WHATSAPP_APP_SECRET",
+        "WHATSAPP_VERIFY_TOKEN"
+    ]
+}

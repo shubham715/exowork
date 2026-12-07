@@ -33,6 +33,8 @@ Route::match(['get','put'], '/admin-api/authentication', [\App\Http\Controllers\
 Route::post('/auth/login', [AuthSessionController::class, 'store'])->middleware('throttle:10,1');
 Route::post('/auth/register/training-center', [TrainingCenterRegistrationController::class, 'store'])->middleware('throttle:5,1');
 Route::post('/auth/logout', [AuthSessionController::class, 'destroy']);
+Route::post('/support-api/requests', [\App\Http\Controllers\SupportRequestController::class, 'store'])
+    ->middleware(['auth:web,candidate', 'throttle:5,1']);
 Route::middleware('auth:web')->group(function () {
     Route::get('/admin-api/backend-members', [\App\Http\Controllers\BackendMemberController::class, 'index']);
     Route::post('/admin-api/backend-members', [\App\Http\Controllers\BackendMemberController::class, 'save']);
@@ -120,6 +122,7 @@ Route::middleware('auth:web')->group(function () {
     Route::get('/admin-api/dashboard', [\App\Http\Controllers\AdminDashboardController::class, 'show']);
     Route::get('/admin-api/review-notifications', [\App\Http\Controllers\AdminReviewQueueController::class, 'index']);
     Route::post('/admin-api/review-notifications/read', [\App\Http\Controllers\AdminReviewQueueController::class, 'read']);
+    Route::post('/employer-api/interviews/select', [\App\Http\Controllers\EmployerInterviewPipelineController::class, 'select'])->middleware('throttle:10,1');
     Route::get('/employer-api/identity', [\App\Http\Controllers\EmployerWorkspaceController::class, 'identity']);
     Route::get('/employer-api/workspace', [\App\Http\Controllers\EmployerWorkspaceController::class, 'workspace']);
     Route::post('/employer-api/profile', [\App\Http\Controllers\EmployerWorkspaceController::class, 'updateProfile']);
@@ -135,6 +138,10 @@ Route::middleware('auth:web')->group(function () {
     Route::post('/employer-api/jobs/{id}/candidates/{candidate}/shortlist', [\App\Http\Controllers\JobCandidateController::class, 'shortlist'])->whereNumber(['id', 'candidate']);
     Route::get('/employer-api/jobs/{id}/candidates/{candidate}/resume', [\App\Http\Controllers\JobCandidateController::class, 'resume'])->whereNumber(['id', 'candidate']);
     Route::post('/employer-api/jobs/{id}/candidates/{candidate}/invite', [\App\Http\Controllers\JobCandidateController::class, 'invite'])->whereNumber(['id', 'candidate'])->middleware('throttle:10,1');
+    Route::get('/employer-api/jobs/{id}/shortlist-events/context', [\App\Http\Controllers\EmployerShortlistEventController::class, 'context'])->whereNumber('id');
+    Route::get('/employer-api/jobs/{id}/shortlist-events', [\App\Http\Controllers\EmployerShortlistEventController::class, 'index'])->whereNumber('id');
+    Route::get('/employer-api/jobs/{id}/shortlist-events/{event}', [\App\Http\Controllers\EmployerShortlistEventController::class, 'show'])->whereNumber(['id', 'event']);
+    Route::post('/employer-api/jobs/{id}/shortlist-events', [\App\Http\Controllers\EmployerShortlistEventController::class, 'store'])->whereNumber('id')->middleware('throttle:5,1');
     Route::get('/admin-api/employers', [\App\Http\Controllers\EmployerWorkspaceController::class, 'adminIndex']);
     Route::get('/admin-api/employers/stats', [\App\Http\Controllers\AdminEmployerAnalyticsController::class, 'stats']);
     Route::get('/admin-api/employers/export', [\App\Http\Controllers\AdminEmployerAnalyticsController::class, 'export']);
@@ -181,6 +188,9 @@ Route::middleware('auth:candidate')->group(function () {
     Route::get('/candidate-api/opportunities', [\App\Http\Controllers\JobEngagementController::class, 'opportunities']);
     Route::post('/candidate-api/jobs/{id}/events', [\App\Http\Controllers\JobEngagementController::class, 'record'])->whereNumber('id')->middleware('throttle:120,1');
     Route::get('/candidate-api/profile', [CandidateSessionController::class, 'show']);
+    Route::post('/candidate-api/resume/preview', [\App\Http\Controllers\CandidateResumeController::class, 'preview']);
+    Route::put('/candidate-api/resume', [\App\Http\Controllers\CandidateResumeController::class, 'save']);
+    Route::post('/candidate-api/resume/download', [\App\Http\Controllers\CandidateResumeController::class, 'download']);
     Route::get('/candidate-api/profile/details', [CandidateProfileController::class, 'show']);
     Route::patch('/candidate-api/profile', [CandidateProfileController::class, 'update']);
 });

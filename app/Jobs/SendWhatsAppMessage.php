@@ -32,7 +32,7 @@ class SendWhatsAppMessage implements ShouldQueue
             if ($record->provider !== config('whatsapp.provider', 'meta') || ($record->provider_account_id && $record->provider_account_id !== $cloud->accountId())) {
                 $this->finish(['status' => 'skipped', 'error_code' => 'PROVIDER_CHANGED', 'error_message' => 'The sender account changed after this message was queued.']); return;
             }
-            if ($record->provider === 'gupshup' && ! config('whatsapp.gupshup_automation_enabled') && ! in_array($record->source, ['test', 'manual', 'employer_invite'])) {
+            if ($record->provider === 'gupshup' && ! config('whatsapp.gupshup_automation_enabled') && ! in_array($record->source, ['test', 'manual', 'employer_invite', 'employer_shortlist_event', 'employer_interview_invite'])) {
                 $this->finish(['status' => 'skipped', 'error_code' => 'AUTOMATION_PAUSED', 'error_message' => 'Automatic stage messages are paused.']); return;
             }
             if (DB::table('whatsapp_opt_outs')->where('recipient', $record->recipient)->exists()) {
@@ -49,6 +49,24 @@ class SendWhatsAppMessage implements ShouldQueue
             }
             if ($record->candidate_id && in_array($record->source, ['career_intro', 'job_opportunity']) && (! in_array($candidate->availability, ['Yes', 'Available after training']) || ($candidate->training_status === 'Ongoing' && (! $candidate->batch_end_date || $candidate->batch_end_date > now('Asia/Kolkata')->addDays(15)->toDateString())))) {
                 $this->finish(['status' => 'skipped', 'error_code' => 'READINESS_CHANGED', 'error_message' => 'Candidate is not currently ready for placement outreach.']); return;
+            }
+            if (in_array($record->source, ['employer_shortlist_event','employer_interview_invite'])) {
+                if($record->source==='employer_interview_invite') {
+                    $link=DB::table('employer_shortlist_event_recipients as r')->join('employer_shortlist_events as e','e.id','=','r.event_id')->join('interviews as i','i.id','=','r.interview_id')->join('job_posts as j','j.id','=','e.job_post_id')
+                        ->where('r.message_id',$record->id)->where('r.candidate_id',$record->candidate_id)->where('e.employer_id',$record->employer_id)->whereNull('j.deleted_at')->select('i.status','i.scheduled_at','i.attendance_response','i.location','i.mode','e.location as event_location','e.mode as event_mode')->first();
+                    $valid=$link && in_array($link->status,['scheduled','confirmed']) && $link->scheduled_at>now()->toDateTimeString() && $link->attendance_response!=='cannot_attend' && (string)\Carbon\Carbon::parse($link->scheduled_at,'UTC')->timestamp===(explode(':',$record->event_key??'')[2]??'') && $link->location===$link->event_location && $link->mode===$link->event_mode;
+                } else {
+                    $parts=explode(':',$record->event_key ?? '');
+                    $job=DB::table('job_posts')->where('id',$parts[1]??0)->where('employer_id',$record->employer_id)->whereNull('deleted_at')->first();
+                    $valid=$job && app(\App\Services\EmployerCandidatePool::class)->records($record->employer_id)->where('job_post_id',$job->id)->where('candidate_id',$record->candidate_id)->where('status','shortlisted')->isNotEmpty() && ($parts[3]??'')>now('Asia/Kolkata')->toDateString();
+                }
+                if(!$valid || !DB::table('employers')->where('id',$record->employer_id)->where('status','verified')->whereNull('deleted_at')->exists()) {
+                    $this->finish(['status'=>'skipped','error_code'=>'EVENT_CHANGED','error_message'=>'Invitation is no longer current or the interview has passed.']); return;
+                }
+                $pace = 'whatsapp:shortlist-event:send:'.$cloud->accountId();
+                if (\Illuminate\Support\Facades\Cache::has($pace.':paused') || !\Illuminate\Support\Facades\Cache::add($pace, true, 10)) {
+                    $this->finish(['status'=>'queued', 'available_at'=>now()->addMinutes(1)]); return;
+                }
             }
             if ($record->source === 'employer_invite') {
                 $jobId = explode(':', $this->original($record)->event_key ?? '')[2] ?? null;
@@ -108,6 +126,7 @@ class SendWhatsAppMessage implements ShouldQueue
                 app(WhatsAppWebhookController::class)->reconcile($providerId);
             } else {
                 $code = substr((string) $response->json('error.code', config('whatsapp.provider') === 'gupshup' ? 'GUPSHUP_RESPONSE' : 'META_RESPONSE'), 0, 40);
+                if (in_array($record->source, ['employer_shortlist_event','employer_interview_invite']) && ($response->status() === 429 || in_array($code, ['130429', '131048', '131049']))) \Illuminate\Support\Facades\Cache::put('whatsapp:shortlist-event:send:'.$cloud->accountId().':paused', true, now()->addHour());
                 $this->finish(['status' => $response->serverError() || $response->successful() ? 'unknown' : 'failed', 'error_code' => $code, 'error_message' => self::error($code)]);
             }
         } catch (ConnectionException $e) {

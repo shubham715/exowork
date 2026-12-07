@@ -6,10 +6,10 @@
     --browse-ink: #172b3c;
     --browse-muted: #526579;
     --browse-border: #dce5ea;
-    --browse-accent: #156653;
+    --browse-accent: var(--color-primary-600);
     --browse-tint: #edf7f3;
-    max-width: 1200px;
-    margin-inline: auto;
+    width: 100%;
+    min-width: 0;
     color: var(--browse-ink);
 }
 .browse-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 17px; }

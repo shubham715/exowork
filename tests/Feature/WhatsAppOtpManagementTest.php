@@ -29,7 +29,7 @@ class WhatsAppOtpManagementTest extends TestCase
   return $id;
  }
  public function test_otp_has_same_library_status_and_approval_controls(): void {
-  $this->getJson('/admin-api/whatsapp/templates')->assertOk()->assertJsonCount(14,'templates');
+  $this->getJson('/admin-api/whatsapp/templates')->assertOk()->assertJsonCount(16,'templates');
   $this->remote('FAILED');
   $this->postJson('/admin-api/whatsapp/sync')->assertOk();
   $id=DB::table('whatsapp_templates')->where('system_key','auth_otp')->value('id');

@@ -39,9 +39,9 @@ test('employer-rejected cards offer review again', () => {
     const original = data.candidate_pool;
     try {
         data.candidate_pool = [{ ...recordsFixture(), job_post_id: 1, status: 'rejected', can_review_again: true }];
-        assert.ok(renderPool('/employer/talent/1').includes('Review again'));
+        assert.ok(renderPool('/employer/talent/1?status=rejected').includes('Review again'));
         data.candidate_pool[0].can_review_again = false;
-        assert.ok(!renderPool('/employer/talent/1').includes('Review again'));
+        assert.ok(!renderPool('/employer/talent/1?status=rejected').includes('Review again'));
     } finally { data.candidate_pool = original; }
 });
 test('job, status, month and search filters combine', () => {

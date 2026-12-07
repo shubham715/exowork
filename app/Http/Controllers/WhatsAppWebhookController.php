@@ -48,6 +48,20 @@ class WhatsAppWebhookController extends Controller
                 }
                 foreach ($value['messages'] ?? [] as $message) {
                     $text = trim(mb_strtoupper($message['text']['body'] ?? $message['button']['text'] ?? $message['interactive']['button_reply']['title'] ?? ''));
+                    $payload=$message['button']['payload'] ?? $message['interactive']['button_reply']['id'] ?? '';
+                    $context=$message['context']['id'] ?? null;
+                    if (!in_array($text,['STOP','UNSUBSCRIBE','CANCEL','STOP WHATSAPP']) && is_string($payload) && (str_starts_with($payload,'exowork:interview:') || is_string($context))) {
+                        try {$sender=$cloud->recipient((string)($message['from']??''));} catch (ValidationException $e) {continue;}
+                        $inboundId=$message['id']??null;$timestamp=$message['timestamp']??null;
+                        if(is_string($inboundId) && ctype_digit((string)$timestamp)) DB::transaction(function()use($message,$inboundId,$timestamp,$sender,$payload,$context,$text,$cloud){
+                            $account=$cloud->accountId();
+                            $inserted=DB::table('whatsapp_inbound_messages')->insertOrIgnore(['provider'=>'meta','account_id'=>$account,'provider_message_id'=>$inboundId,'sender'=>$sender,'type'=>'button','content'=>\Illuminate\Support\Facades\Crypt::encryptString($text),'context_id'=>$context,'message_timestamp'=>(int)$timestamp,'outcome'=>'needs_review','created_at'=>now(),'updated_at'=>now()]);
+                            if($inserted) {
+                                $outcome=app(\App\Services\InterviewAttendance::class)->whatsapp('meta',$account,$sender,$context,$payload,$text,(int)$timestamp);
+                                DB::table('whatsapp_inbound_messages')->where('account_id',$account)->where('provider_message_id',$inboundId)->update(['outcome'=>$outcome]);
+                            }
+                        });
+                    }
                     if (! in_array($text, ['STOP', 'UNSUBSCRIBE', 'CANCEL', 'STOP WHATSAPP'])) {
                         continue;
                     }
@@ -82,6 +96,10 @@ class WhatsAppWebhookController extends Controller
             $record = DB::table('whatsapp_messages')->where('provider_message_id', $providerId)->lockForUpdate()->first();
             if ($record && $receipt && $this->advances($record, $receipt->status, $receipt->status_timestamp)) {
                 DB::table('whatsapp_messages')->where('id', $record->id)->update(['status' => $receipt->status, 'status_timestamp' => $receipt->status_timestamp, 'error_code' => $receipt->error_code, 'error_message' => $receipt->error_code ? \App\Jobs\SendWhatsAppMessage::error($receipt->error_code) : null, 'updated_at' => now()]);
+                if (in_array($record->source, ['employer_shortlist_event','employer_interview_invite']) && in_array($receipt->status, ['sent', 'delivered', 'read'])) {
+                    $column = ['sent'=>'sent_at', 'delivered'=>'delivered_at', 'read'=>'read_at'][$receipt->status];
+                    DB::table('employer_shortlist_event_recipients')->where('message_id', $record->id)->whereNull($column)->update([$column=>\Carbon\Carbon::createFromTimestampUTC($receipt->status_timestamp), 'updated_at'=>now()]);
+                }
             }
         });
     }

@@ -80,7 +80,7 @@ class EmploymentWorkflowController extends Controller
                 abort_unless(in_array($data['status'], ['confirmed', 'needs_help', 'cannot_attend']), 422);
                 $row = DB::table('interviews as i')->join('applications as a', 'a.id', '=', 'i.application_id')->where('a.candidate_id', $c->id)->where('i.id', $data['id'] ?? 0)->select('i.*')->first();
                 abort_unless($row && in_array($row->status, ['scheduled', 'confirmed']) && $row->scheduled_at > now()->toDateTimeString(), 422, 'This interview is no longer open for confirmation.');
-                DB::table('interviews')->where('id', $row->id)->update(['attendance_response' => $data['status'], 'updated_at' => now()]);
+                abort_unless(app(\App\Services\InterviewAttendance::class)->respond($c->id,$row->id,$data['status'],'portal'),422,'This interview is no longer open for confirmation.');
                 if ($data['status'] !== 'confirmed') $this->task($c->id, $row->application_id, 'attendance:'.$row->id, 'Interview response: '.str_replace('_', ' ', $data['status']).'. '.($data['notes'] ?? ''));
             } else {
                 abort_unless(in_array($data['status'], ['still_employed', 'needs_help', 'left']) && ! empty($data['day']), 422);
@@ -150,6 +150,7 @@ class EmploymentWorkflowController extends Controller
                 $values = ['application_id' => $data['application_id'], 'scheduled_at' => \Carbon\Carbon::parse($data['scheduled_at'], 'Asia/Kolkata')->utc(), 'location' => $data['location'], 'mode' => $data['mode'] ?? 'On-site', 'status' => $data['status'], 'notes' => $data['notes'] ?? null, 'agent_id' => $request->user()->id, 'updated_at' => now()];
                 if (! empty($data['id'])) {
                     $old = DB::table('interviews')->find($data['id']); abort_unless($old && (int)$old->application_id === (int)$data['application_id'], 404);
+                    if (\Carbon\Carbon::parse($old->scheduled_at,'UTC')->timestamp !== \Carbon\Carbon::parse($values['scheduled_at'])->timestamp || $old->location !== $values['location']) $values += ['attendance_response'=>null,'attendance_responded_at'=>null,'attendance_source'=>null];
                     DB::table('interviews')->where('id', $old->id)->update($values); return $old->id;
                 }
                 return DB::table('interviews')->insertGetId([...$values, 'created_at' => now()]);

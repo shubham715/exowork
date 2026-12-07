@@ -318,10 +318,10 @@ class GupshupIntegrationTest extends TestCase
         $this->assertSame('UTILITY', $catalog[0]['category']);
         $this->assertStringNotContainsString('looking for', $catalog[0]['body']);
         $this->admin();
-        Http::fake(['api.gupshup.io/wa/app/*/template*' => Http::response(['templates' => array_map(fn ($spec) => $this->remote('APPROVED', ['id' => $spec['key'], 'elementName' => $spec['name'], 'languageCode' => $spec['language'], 'category' => $spec['category'], 'containerMeta' => json_encode(['data' => $spec['body']])]), $catalog)])]);
+        Http::fake(['api.gupshup.io/wa/app/*/template*' => Http::response(['templates' => array_map(fn ($spec) => $this->remote('APPROVED', ['id' => $spec['key'], 'elementName' => $spec['name'], 'languageCode' => $spec['language'], 'category' => $spec['category'], 'containerMeta' => json_encode(['data' => $spec['body'], 'buttons' => $spec['buttons'] ?? []])]), $catalog)])]);
         DB::table('whatsapp_templates')->where('system_key', 'joining_update')->update(['name' => 'exowork_joining_update', 'body' => 'Old body', 'review_status' => 'approved']);
         $this->postJson('/admin-api/whatsapp/sync')->assertOk();
-        $this->assertSame(13, DB::table('whatsapp_templates')->where('meta_status', 'APPROVED')->count());
+        $this->assertSame(count($catalog)-1, DB::table('whatsapp_templates')->where('meta_status', 'APPROVED')->count());
         $this->assertDatabaseHas('whatsapp_templates', ['system_key' => 'joining_update', 'name' => 'exowork_joining_update_v2', 'review_status' => 'pending']);
         $this->assertSame('no_response', $this->candidate->fresh()->job_interest_status);
     }

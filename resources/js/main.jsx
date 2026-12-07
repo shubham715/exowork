@@ -32,3 +32,6 @@ createRoot(document.getElementById("root")).render(
 );
 import "./pages/center/center-workspace-pages.css";
 import "./features/auth/components/auth-ui.css";
+
+// Keep the shared workspace foundation after module styles.
+import "./workspace-standards.css";

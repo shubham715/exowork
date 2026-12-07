@@ -173,6 +173,7 @@ class GupshupWhatsApp
                     $supported = false;
                     $components[] = ['type' => 'BUTTONS', 'buttons' => $buttons];
                 }
+                if ($row['elementName'] === WhatsAppTemplateCatalog::get('interview_invitation')['name']) $supported = InterviewInvitationTemplate::supported(['name'=>$row['elementName'],'category'=>strtoupper($row['category']),'components'=>$components]);
                 if (strtoupper($row['category']) === 'AUTHENTICATION') $supported = empty($meta['header']) && empty($meta['mediaType']) && empty($meta['cards']) && WhatsAppAuthenticationTemplate::supported(['category'=>'AUTHENTICATION','components'=>$components]);
                 $rows[] = ['id' => $row['id'], 'name' => $row['elementName'], 'language' => $row['languageCode'], 'status' => strtoupper($row['status']), 'category' => strtoupper($row['category']), 'parameter_format' => 'POSITIONAL', 'components' => $components, 'supported' => $supported, 'authentication'=>strtoupper($row['category']) === 'AUTHENTICATION', 'reason'=>is_string($row['reason'] ?? null) && $row['reason'] !== 'NONE' ? substr($row['reason'],0,1000) : null];
             }
@@ -204,6 +205,7 @@ class GupshupWhatsApp
             $parameters = [$parameters[0], $parameters[0]]; // Body and copy-code button.
         }
         $payload = ['channel' => 'whatsapp', 'source' => config('whatsapp.gupshup_source'), 'destination' => $recipient, 'src.name' => config('whatsapp.gupshup_app_name'), 'template' => json_encode(['id' => $template['id'], 'params' => $parameters], JSON_THROW_ON_ERROR)];
+        if (($template['name'] ?? '') === WhatsAppTemplateCatalog::get('interview_invitation')['name'] && $messageId) $payload['postbackTexts'] = json_encode([['index'=>0,'text'=>'exowork:interview:'.$messageId.':yes'],['index'=>1,'text'=>'exowork:interview:'.$messageId.':no']], JSON_THROW_ON_ERROR);
         // Never retry a send automatically: a timeout may already have submitted it.
         return $this->client()->asForm()->post('https://api.gupshup.io/wa/api/v1/template/msg', $payload);
     }

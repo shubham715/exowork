@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useLocation } from 'react-router-dom';
 import { BriefcaseBusiness, MapPin, UsersRound, CalendarDays, Eye, Copy, Pencil, Pause, Play, X, SlidersHorizontal, Search, CheckCircle2, ChevronRight, MoreHorizontal, RotateCcw } from 'lucide-react';
+import { WorkspaceStats } from '../../components/WorkspaceUI.jsx';
 import { Modal, Status } from '../../components/UI.jsx';
 import { csrf } from './EmployerRegistration.jsx';
 import JobStats from './JobStats.jsx';
@@ -45,11 +46,11 @@ export default function PostedJobs({ data, setData, setError }) {
         finally { setBusy(null); }
     };
     return <div className="posted-jobs">
-        <div className="posted-overview">
-            <div><span className="posted-overview-icon"><BriefcaseBusiness size={19}/></span><div><strong>{count('active')}</strong><span>Active jobs</span></div></div>
-            <div><span className="posted-overview-icon"><UsersRound size={19}/></span><div><strong>{data.jobs.filter(isLive).reduce((n, j) => n + Number(j.openings || 0), 0)}</strong><span>Advertised openings · active jobs</span></div></div>
-            <div><span className="posted-overview-icon"><CalendarDays size={19}/></span><div><strong>{data.summary.interviews}</strong><span>Scheduled interviews</span></div></div>
-        </div>
+        <WorkspaceStats items={[
+            {icon:BriefcaseBusiness,label:'Active jobs',value:count('active')},
+            {icon:UsersRound,label:'Advertised openings · active jobs',value:data.jobs.filter(isLive).reduce((n,j)=>n+Number(j.openings || 0),0)},
+            {icon:CalendarDays,label:'Scheduled interviews',value:data.summary.interviews},
+        ]}/>
         <section className="posted-management" aria-label="Manage your posted jobs">
             <div className="posted-tabs" role="group" aria-label="Job status">{[['all','All jobs'],['active','Active'],['paused','Paused'],['draft','Drafts'],['filled','Filled'],['closed','Closed']].map(([value,label]) => <button key={value} aria-pressed={tab === value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>{label}<span>{count(value)}</span></button>)}</div>
             <div className="posted-toolbar"><label className="posted-search"><Search size={17}/><input aria-label="Search your posted jobs" placeholder="Search by job title, ID or location" value={query} onChange={e => setQuery(e.target.value)}/></label>

@@ -187,7 +187,7 @@ export default function EmployerWorkspace({ page = "dashboard" }) {
     }
     return (
         <div className="employer-live">
-            <PageHead
+            {page !== "talent" && <PageHead
                 kicker="EMPLOYER WORKSPACE"
                 title={
                     page === "dashboard"
@@ -200,10 +200,10 @@ export default function EmployerWorkspace({ page = "dashboard" }) {
                               history: "Hiring history",
                           }[page] || "Employer workspace"
                 }
-                sub={page === "jobs" ? "Manage your vacancies, review hiring progress and invite eligible candidates." : `${data.employer.name} · ${data.employer.code}`}
+                sub={page === "talent" ? "Track candidates by job, from shortlist to joining." : page === "jobs" ? "Manage your vacancies, review hiring progress and invite eligible candidates." : `${data.employer.name} · ${data.employer.code}`}
             >
-                <details className="employer-post-menu"><summary className="btn primary"><Plus />Post a job <span aria-hidden="true">⌄</span></summary><div><Link to="/employer/jobs/new"><b>Start a new requirement</b><span>Enter your role and hiring needs</span></Link><Link to="/employer/jobs/new" state={{openTemplates:true}}><b>Use a role template</b><span>Start with role details or reuse a saved job</span></Link></div></details>
-            </PageHead>
+                {page === "interviews" ? <Link className="btn primary" to="/employer/talent"><CalendarDays size={16}/>Schedule interviews</Link> : <details className="employer-post-menu"><summary className="btn primary"><Plus />Post a job <span aria-hidden="true">⌄</span></summary><div><Link to="/employer/jobs/new"><b>Start a new requirement</b><span>Enter your role and hiring needs</span></Link><Link to="/employer/jobs/new" state={{openTemplates:true}}><b>Use a role template</b><span>Start with role details or reuse a saved job</span></Link></div></details>}
+            </PageHead>}
             {state.error && (
                 <p className="employer-error" role="alert">
                     {state.error}

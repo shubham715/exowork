@@ -65,6 +65,7 @@ class WhatsAppWorkflow
         });
         DB::table('interviews')->whereIn('status', ['scheduled', 'confirmed'])->where('scheduled_at', '>=', now())->orderBy('id')->chunkById(100, function ($rows) {
             foreach ($rows as $r) {
+                if (DB::table('employer_shortlist_event_recipients')->where('interview_id',$r->id)->exists()) continue;
                 [$c, $job, $employer] = $this->context($r->application_id);
                 if (! $c || ! $job || ! $employer) continue;
                 $when = Carbon::parse($r->scheduled_at, 'UTC')->setTimezone('Asia/Kolkata');

@@ -106,6 +106,7 @@ class CandidateProfileController extends Controller
         return [
             'first_name' => $candidate->first_name,
             'last_name' => $candidate->last_name,
+            'resume_settings' => $candidate->resume_settings,
             'full_name' => trim($candidate->first_name.' '.$candidate->last_name),
             'candidate_code' => $candidate->candidate_code,
             'whatsapp' => $candidate->whatsapp,

@@ -1,0 +1,36 @@
+/* Shared by candidate preview, print, and all generated PDF downloads. */
+@page { size: A4; margin: 16mm 17mm; }
+html, body { margin: 0; padding: 0; background: white; }
+.cv-paper { color: #27313b; font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 10pt; line-height: 1.65; overflow-wrap: anywhere; }
+.cv-paper * { box-sizing: border-box; }
+.cv-header { padding-bottom: 16pt; border-bottom: 1.5pt solid #233c50; margin-bottom: 19pt; }
+.cv-paper h1 { font-size: 25.5pt; font-weight: bold; line-height: 1.15; letter-spacing: -.6pt; color: #172631; margin: 0 0 7.5pt; }
+.cv-job-title { font-size: 12pt; line-height: 1.45; margin: 0 0 10pt; }
+.cv-contact { font-size: 9pt; line-height: 1.7; color: #52606c; }
+.cv-contact span { margin-right: 12pt; }
+.cv-portrait { float: right; width: 57pt; height: 69pt; object-fit: cover; margin-left: 18pt; }
+.cv-section { margin: 0 0 17pt; }
+.cv-section h2 { margin: 0 0 8pt; padding: 0 0 5pt; border-bottom: .75pt solid #d6dde2; font-size: 9pt; font-weight: bold; line-height: 1.4; letter-spacing: 1.1pt; text-transform: uppercase; page-break-after: avoid; }
+.cv-paper p { white-space: pre-line; margin: 0; }
+.cv-entry { page-break-inside: avoid; }
+.cv-entry + .cv-entry { margin-top: 14pt; }
+.cv-entry h3 { font-size: 10pt; font-weight: bold; line-height: 1.5; color: #25323d; margin: 0; }
+.cv-entry-heading > span { float: right; font-size: 9pt; color: #68747d; margin-left: 12pt; }
+.cv-institution { color: #4d5e6b; margin-top: 3pt !important; }
+.cv-responsibilities { margin: 5pt 0 0; padding-left: 14pt; }
+.cv-responsibilities li { margin: 2pt 0; }
+.cv-skill-list { margin: 0; padding-left: 14pt; }
+.cv-skill-list li { display: inline-block; width: 46%; vertical-align: top; margin-right: 2%; padding-bottom: 3pt; }
+.cv-skill-list li:before { content: "• "; }
+.cv-details { page-break-inside: avoid; margin: 0; padding: 0; font-size: 9.75pt; }
+.cv-details > div { margin-bottom: 6pt; page-break-inside: avoid; }
+.cv-details dt { display: inline-block; width: 125pt; vertical-align: top; font-weight: bold; color: #344451; }
+.cv-details dd { display: inline-block; width: 62%; margin: 0; vertical-align: top; }
+.cv-classic { font-family: 'DejaVu Serif', Georgia, serif; }
+.cv-classic .cv-header { text-align: center; border-bottom-width: .75pt; }
+.cv-classic .cv-section h2 { font-size: 10.5pt; letter-spacing: .2pt; text-transform: none; }
+.cv-compact { font-size: 9.75pt; line-height: 1.55; }
+.cv-compact .cv-section { margin-bottom: 13.5pt; }
+.cv-compact h1 { font-size: 22.5pt; }
+.cv-paper footer { margin-top: 24pt; border-top: .75pt solid #d6dde2; padding-top: 9pt; color: #68747d; font-size: 8pt; }
+@media screen { body { padding: 17mm; } }

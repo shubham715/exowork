@@ -32,7 +32,7 @@ class CandidateTemplateResolver
         };
         $inputs = $key === 'career_intro' ? [['key' => 'career_video_url', 'label' => 'Career video URL', 'type' => 'url', 'default' => app(CommunicationSettings::class)->get('whatsapp_workflow')['career_video_url'] ?? '']] : [];
 
-        return [...$template, 'system_key' => $key, 'context_mode' => in_array($key, ['center_placement_update', 'auth_otp']) ? 'unsupported' : 'automatic', 'requires_job' => $requiresJob,
+        return [...$template, 'system_key' => $key, 'context_mode' => in_array($key, ['center_placement_update', 'auth_otp', 'interview_invitation']) ? 'unsupported' : 'automatic', 'requires_job' => $requiresJob,
             'auto_fields' => array_values(array_filter(array_map(fn ($label, $index) => ['number' => $index + 1, 'label' => $label], $spec['labels'], array_keys($spec['labels'])), fn ($field) => ! in_array($field['label'], array_column($inputs, 'label')))),
             'labels' => $spec['labels'], 'auto_labels' => array_values(array_filter($spec['labels'], fn ($label) => ! in_array($label, array_column($inputs, 'label')))), 'source_description' => $source, 'job_scope' => $key === 'job_opportunity' ? 'live' : 'records', 'inputs' => $inputs];
     }

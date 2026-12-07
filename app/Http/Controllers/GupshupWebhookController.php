@@ -76,6 +76,8 @@ class GupshupWebhookController extends Controller
                 $centers = DB::table('training_centers')->whereNull('deleted_at')->where(fn ($q) => $q->where('spoc_phone', $sender)->orWhere('spoc_phone', '+'.$sender)->orWhere('spoc_phone', $local))->pluck('id');
                 DB::table('whatsapp_center_preferences')->whereIn('training_center_id', $centers)->update(['consent' => false, 'updated_at' => now()]);
                 $outcome = 'opted_out';
+            } elseif (($attendance=app(\App\Services\InterviewAttendance::class)->whatsapp('gupshup',$account,$sender,$context,$postback,$text,$timestamp)) !== 'needs_review') {
+                $outcome=$attendance;
             } elseif ($candidate && $candidate->profile_status === 'active' && $candidate->whatsapp_consent
                 && ! DB::table('whatsapp_opt_outs')->where('recipient', $sender)->exists()
                 && preg_match('/^exowork:welcome:(\d+):(yes|no)$/', $postback, $match)) {

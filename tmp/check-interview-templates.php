@@ -1,0 +1,3 @@
+<?php
+require __DIR__.'/../vendor/autoload.php';$app=require __DIR__.'/../bootstrap/app.php';$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();app(App\Services\CommunicationSettings::class)->apply();$cloud=app(App\Services\WhatsAppCloud::class);echo json_encode(['provider'=>config('whatsapp.provider'),'missing'=>$cloud->missing()],JSON_PRETTY_PRINT).PHP_EOL;
+if (!$cloud->missing()) {try {foreach($cloud->manageTemplates() as $t){echo json_encode(['name'=>$t['name'],'id'=>$t['id'],'status'=>$t['status'],'language'=>$t['language'],'supported'=>$t['supported']??true,'components'=>$t['components']],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES).PHP_EOL;}}catch(Throwable $e){echo get_class($e).': provider template lookup failed'.PHP_EOL;}}
