@@ -74,8 +74,9 @@ class AdminCandidateMessagingController extends Controller
     {
         $this->authorize($request, true);
         abort_unless($request->user()->hasPermission('jobs.view'), 403);
-        $data = $request->validate(['search' => 'nullable|string|max:150', 'template_key' => ['nullable', Rule::in(['job_opportunity', 'interview_availability', 'interview_scheduled', 'interview_reminder', 'selection_update', 'joining_update', 'retention_day_7', 'retention_day_15', 'retention_day_30'])]]);
-        $query = $jobs->query(($data['template_key'] ?? 'job_opportunity') === 'job_opportunity');
+        $data = $request->validate(['search' => 'nullable|string|max:150', 'scope' => 'nullable|in:live,records', 'template_key' => ['nullable', Rule::in(['job_opportunity', 'interview_availability', 'interview_scheduled', 'interview_reminder', 'selection_update', 'joining_update', 'retention_day_7', 'retention_day_15', 'retention_day_30'])]]);
+        $liveOnly = ($data['scope'] ?? null) === 'live' || (! isset($data['scope']) && ($data['template_key'] ?? 'job_opportunity') === 'job_opportunity');
+        $query = $jobs->query($liveOnly);
         if ($search = trim($data['search'] ?? '')) {
             $term = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($search)).'%';
             $query->where(function ($q) use ($search, $term) {
@@ -88,7 +89,10 @@ class AdminCandidateMessagingController extends Controller
             });
         }
 
-        return response()->json(['jobs' => $query->orderByDesc('j.id')->limit(50)->get()->map(fn ($job) => $jobs->snapshot($job))])->header('Cache-Control', 'private, no-store');
+        $matches = $query->orderByDesc('j.id')->limit(50)->get();
+        $live = $jobs->query()->whereIn('j.id', $matches->pluck('id'))->pluck('j.id')->flip();
+
+        return response()->json(['jobs' => $matches->map(fn ($job) => $jobs->snapshot($job) + ['live' => $live->has($job->id)])])->header('Cache-Control', 'private, no-store');
     }
 
     public function context(Request $request, WhatsAppCloud $cloud)
@@ -132,11 +136,21 @@ class AdminCandidateMessagingController extends Controller
 
     public function preview(Request $request, WhatsAppCloud $cloud)
     {
-        $data = $request->validate(['channel' => 'required|in:email,whatsapp', 'request_key' => 'required|uuid', 'ids' => 'required|array|list|min:1|max:500', 'ids.*' => 'required|integer|distinct',
+        return $this->buildPreview($request, $cloud);
+    }
+
+    public function sample(Request $request, WhatsAppCloud $cloud)
+    {
+        return $this->buildPreview($request, $cloud, true);
+    }
+
+    private function buildPreview(Request $request, WhatsAppCloud $cloud, bool $sample = false)
+    {
+        $data = $request->validate(['channel' => $sample ? 'required|in:whatsapp' : 'required|in:email,whatsapp', 'request_key' => $sample ? 'prohibited' : 'required|uuid', 'ids' => $sample ? 'required|array|list|size:1' : 'required|array|list|min:1|max:500', 'ids.*' => 'required|integer|distinct',
             'inputs' => 'sometimes|array|max:5', 'inputs.career_video_url' => 'nullable|string|max:1024', 'job_id' => 'nullable|integer|min:1', 'template_name' => 'nullable|string|max:512', 'language' => 'nullable|string|max:20', 'variables' => 'sometimes|array|list|max:20', 'variables.*.field' => ['required', Rule::in([...array_keys(CandidateMessageContent::FIELDS), ...array_keys(CandidateJobOpportunity::FIELDS), 'custom'])], 'variables.*.value' => 'nullable|string|max:1024',
             'subject' => 'nullable|string|max:255', 'body' => 'nullable|string|max:30000']);
         $this->authorize($request, true, $data['channel']);
-        if ($old = DB::table('candidate_message_batches')->find($data['request_key'])) {
+        if (! $sample && ($old = DB::table('candidate_message_batches')->find($data['request_key']))) {
             abort_unless($old->user_id === $request->user()->id, 404);
             abort_unless($old->status === 'preview' && $old->expires_at >= now()->toDateTimeString(), 422, 'Create a new preview.');
 
@@ -220,6 +234,10 @@ class AdminCandidateMessagingController extends Controller
             }
             $rows[] = $row;
         }
+        if ($sample) {
+            return response()->json(Arr::only($rows[0], ['id', 'name', 'body', 'error']))->header('Cache-Control', 'private, no-store');
+        }
+
         DB::table('candidate_message_batches')->insertOrIgnore(['id' => $data['request_key'], 'user_id' => $request->user()->id, 'channel' => $data['channel'], 'status' => 'preview', 'payload' => Crypt::encryptString(json_encode(['rows' => $rows, 'template' => $template, 'job' => $job, 'account_id' => $cloud->accountId(), 'provider' => config('whatsapp.provider', 'meta'), 'subject' => $data['subject'] ?? '', 'body' => $data['body'] ?? ''], JSON_THROW_ON_ERROR)), 'expires_at' => now()->addMinutes(30), 'created_at' => now(), 'updated_at' => now()]);
         $batch = DB::table('candidate_message_batches')->find($data['request_key']);
         abort_unless($batch && $batch->user_id === $request->user()->id, 404);

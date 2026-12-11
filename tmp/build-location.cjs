@@ -1,0 +1,1 @@
+const esbuild = require('esbuild');esbuild.buildSync({entryPoints:['tmp/location-check.jsx'],bundle:true,outfile:'tmp/location-check.js',define:{'import.meta.env.VITE_GOOGLE_MAPS_API_KEY':'""'},loader:{'.css':'empty'}});

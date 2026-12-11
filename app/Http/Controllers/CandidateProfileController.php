@@ -12,6 +12,15 @@ use Illuminate\Validation\Rule;
 
 class CandidateProfileController extends Controller
 {
+    public function photo(Request $request)
+    {
+        $candidate = $request->user('candidate');
+        abort_unless($candidate?->photo_path, 404);
+        $disk = str_starts_with($candidate->photo_path, 'demo-profiles/') ? \Illuminate\Support\Facades\Storage::disk('public') : \Illuminate\Support\Facades\Storage::disk();
+        abort_unless($disk->exists($candidate->photo_path), 404);
+        return $disk->response($candidate->photo_path, basename($candidate->photo_path), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'], 'inline');
+    }
+
     public function show(Request $request): JsonResponse
     {
         /** @var Candidate $candidate */
@@ -26,10 +35,15 @@ class CandidateProfileController extends Controller
         $candidate = $request->user('candidate');
         $validated = $request->validate([
             'first_name' => ['required', 'string', 'max:80'],
-            'last_name' => ['required', 'string', 'max:80'],
+            'last_name' => ['nullable', 'string', 'max:80'],
             'alternate_mobile' => ['nullable', 'digits:10', 'different:whatsapp', Rule::unique('candidates', 'alternate_mobile')->ignore($candidate->id)],
             'gender' => ['required', Rule::in(['Female', 'Male', 'Other', 'Prefer not to say'])],
             'age' => ['required', 'integer', 'between:15,80'],
+            'date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now()->subYears(15)->toDateString(), 'after:'.now()->subYears(81)->toDateString()],
+            'education_details' => ['sometimes', 'array'],
+            'education_details.*' => ['nullable', 'string', 'max:200'],
+            'recent_company' => ['nullable', 'string', 'max:200'],
+            'work_started_month' => ['nullable', 'date_format:Y-m', 'after_or_equal:1950-01', 'before_or_equal:'.now()->format('Y-m')],
             'qualification' => ['required', 'string', 'max:60'],
             'qualification_option_id' => ['required', 'integer'],
             'state' => ['required', 'string', 'max:80'],
@@ -42,11 +56,13 @@ class CandidateProfileController extends Controller
             'preferred_locations' => ['required', 'array', 'min:1', 'max:10'],
             'preferred_locations.*' => ['string', 'max:120'],
             'relocation_preference' => ['required', 'string', 'max:40'],
+            'skill_option_ids' => ['sometimes', 'array', 'min:1', 'max:20'],
+            'skill_option_ids.*' => ['integer', 'distinct'],
             'skills' => ['required', 'string', 'max:2000'],
             'experience_type' => ['required', 'string', 'max:20'],
             'experience_level_option_id' => ['required', 'integer'],
-            'experience_details' => ['nullable', 'required_if:experience_type,Experienced', 'string', 'max:2000'],
-            'expected_monthly_salary' => ['required', 'integer', 'between:0,10000000'],
+            'experience_details' => ['nullable', 'string', 'max:2000'],
+            'expected_monthly_salary' => [Rule::requiredIf($request->input('experience_type') !== 'Fresher'), 'nullable', 'integer', 'between:0,10000000'],
             'availability' => ['required', Rule::in(['Yes', 'No', 'Available after training'])],
             'preferred_industry' => ['required', 'string', 'max:60'],
             'industry_option_id' => ['required', 'integer'],
@@ -62,7 +78,14 @@ class CandidateProfileController extends Controller
             'email_consent' => ['required', 'boolean'],
         ]);
 
+        $validated['last_name'] = $validated['last_name'] ?? '';
         [$resolved, $languageIds] = CandidateMasterData::resolve($validated);
+        if (array_key_exists('education_details', $resolved)) {
+            $resolved['education_details'] = array_intersect_key($resolved['education_details'] ?? [], array_flip(\App\Services\CandidateEducation::fields($resolved['qualification'])));
+        } elseif ($resolved['qualification'] !== $candidate->qualification) {
+            $resolved['education_details'] = null;
+        }
+        if (! empty($resolved['date_of_birth'])) $resolved['age'] = \Carbon\Carbon::parse($resolved['date_of_birth'])->age;
         $changes = [];
 
         DB::transaction(function () use ($request, $candidate, $resolved, $languageIds, &$changes) {
@@ -114,7 +137,9 @@ class CandidateProfileController extends Controller
             'alternate_mobile' => $candidate->alternate_mobile,
             'gender' => $candidate->gender,
             'age' => $candidate->age,
+            'date_of_birth' => $candidate->date_of_birth?->toDateString(),
             'qualification' => $candidate->qualification,
+            'education_details' => $candidate->education_details ?? [],
             'qualification_option_id' => $candidate->qualification_option_id,
             'state' => $candidate->state,
             'state_id' => $candidate->state_id,
@@ -129,6 +154,8 @@ class CandidateProfileController extends Controller
             'experience_type' => $candidate->experience_type,
             'experience_level_option_id' => $candidate->experience_level_option_id,
             'experience_details' => $candidate->experience_details,
+            'recent_company' => $candidate->recent_company,
+            'work_started_month' => $candidate->work_started_month,
             'expected_monthly_salary' => $candidate->expected_monthly_salary,
             'availability' => $candidate->availability,
             'preferred_industry' => $candidate->preferred_industry,
@@ -146,7 +173,7 @@ class CandidateProfileController extends Controller
             'sms_consent' => (bool) $candidate->sms_consent,
             'whatsapp_consent' => (bool) $candidate->whatsapp_consent,
             'email_consent' => (bool) $candidate->email_consent,
-            'photo_url' => $candidate->photo_path && str_starts_with($candidate->photo_path, 'demo-profiles/') ? '/storage/'.$candidate->photo_path : null,
+            'photo_url' => $candidate->photo_path ? '/candidate-api/profile/photo' : null,
             'photo_added' => filled($candidate->photo_path),
             'aadhaar_added' => filled($candidate->getRawOriginal('aadhaar_number')),
             'profile_status' => $candidate->profile_status,

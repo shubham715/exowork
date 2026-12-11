@@ -9,6 +9,7 @@ use App\Models\CandidateDraft;
 use App\Services\CandidateMasterData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -18,25 +19,40 @@ class CandidateRegistrationController extends Controller
     {
         app(\App\Services\AuthVerification::class)->requireRegistration($request, 'candidate', (string)$request->input('whatsapp'));
         [$validated, $languageIds] = CandidateMasterData::resolve($request->validated());
+        $validated['age'] = (int) \Carbon\CarbonImmutable::parse($validated['date_of_birth'])->diffInYears(\Carbon\CarbonImmutable::today());
         $inviteFields = [];
         if ($request->filled('invite_token')) {
             $center = \App\Services\CenterInvite::resolve($request->invite_token);
-            $batch = DB::table('training_batches')->where('training_center_id', $center->id)->where('code', $validated['batch_code'])->first();
-            $inviteFields = ['training_center_id' => $center->id, 'training_partner_id' => $center->training_partner_id, 'training_batch_id' => $batch->id, 'training_status' => 'Ongoing', 'training_center' => $center->name, 'training_partner' => $center->partner_name, 'batch_end_date' => $batch->ends_on];
+            $batch = $center->batch;
+            $inviteFields = ['training_center_id' => $center->id, 'training_partner_id' => $center->training_partner_id, 'training_batch_id' => $batch->id, 'batch_code' => $batch->code, 'training_status' => $batch->status === 'completed' ? 'Completed' : 'Ongoing', 'training_center' => $center->name, 'training_partner' => $center->partner_name, 'batch_end_date' => $batch->ends_on];
         }
         $storedFiles = [];
+        $photoBytes = $request->hasFile('photo') ? app(\App\Services\ProfilePhoto::class)->thumbnail($request->file('photo')) : null;
+        $proof = \Illuminate\Support\Facades\Cache::get('registration-proof:'.hash('sha256', (string) $request->input('verification_token')));
+        if (! $photoBytes && ($proof['role'] ?? null) === 'candidate' && ($proof['phone'] ?? null) === $validated['whatsapp']) {
+            $hash = hash_hmac('sha256', 'candidate-progress:'.$validated['whatsapp'].':'.($validated['invite_token'] ?? ''), config('app.key'));
+            $draftPhoto = CandidateDraft::where('token_hash', $hash)->where('expires_at', '>', now())->first()?->photo_path;
+            if ($draftPhoto && Storage::exists($draftPhoto)) $photoBytes = Storage::get($draftPhoto);
+        }
 
         try {
-            $candidate = DB::transaction(function () use ($request, $validated, $languageIds, $inviteFields, &$storedFiles) {
-                foreach (['photo', 'resume', 'certificate'] as $file) {
+            $candidate = DB::transaction(function () use ($request, $validated, $languageIds, $inviteFields, $photoBytes, &$storedFiles) {
+                if (!empty($inviteFields)) {
+                    $batch = DB::table('training_batches')->where('id', $inviteFields['training_batch_id'])->lockForUpdate()->first();
+                    if (!$batch || $batch->status === 'cancelled' || ($batch->capacity !== null && Candidate::where('training_batch_id', $batch->id)->count() >= $batch->capacity)) {
+                        throw \Illuminate\Validation\ValidationException::withMessages(['invite_token' => 'This batch is unavailable or full. Please contact your training center.']);
+                    }
+                }
+                foreach (['resume', 'certificate'] as $file) {
                     if ($request->hasFile($file)) {
                         $storedFiles[$file] = $request->file($file)->store("candidate-documents/{$file}");
                     }
                 }
 
                 $candidate = Candidate::create([
-                    ...Arr::except($validated, ['password_confirmation', 'terms_accepted', 'privacy_accepted', 'photo', 'resume', 'certificate', 'draft_token', 'invite_token']),
+                    ...Arr::except($validated, ['full_name', 'password_confirmation', 'terms_accepted', 'privacy_accepted', 'photo', 'resume', 'certificate', 'draft_token', 'invite_token']),
                     ...$inviteFields,
+                    'last_name' => $validated['last_name'] ?? '',
                     'registration_source' => 'public',
                     'photo_path' => $storedFiles['photo'] ?? null,
                     'resume_path' => $storedFiles['resume'] ?? null,
@@ -50,6 +66,12 @@ class CandidateRegistrationController extends Controller
                 $candidate->forceFill([
                     'candidate_code' => 'EXO-CAN-'.str_pad((string) $candidate->id, 6, '0', STR_PAD_LEFT),
                 ])->save();
+                if ($photoBytes) {
+                    $name = \Illuminate\Support\Str::slug(trim($candidate->first_name.' '.$candidate->last_name)) ?: 'candidate';
+                    $path = 'candidate-profiles/'.$candidate->id.'/'.$candidate->candidate_code.'-'.$name.'-profile.jpg';
+                    $storedFiles['photo'] = app(\App\Services\ProfilePhoto::class)->store($photoBytes, $path);
+                    $candidate->forceFill(['photo_path' => $path])->save();
+                }
                 CandidateMasterData::saveLanguages($candidate->id, $languageIds);
 
                 foreach (['location', 'photo', 'call', 'sms', 'whatsapp', 'email'] as $purpose) {
@@ -85,9 +107,9 @@ class CandidateRegistrationController extends Controller
                         'type' => $type,
                         'disk' => config('filesystems.default'),
                         'path' => $path,
-                        'original_name' => $file->getClientOriginalName(),
-                        'mime_type' => $file->getMimeType(),
-                        'size_bytes' => $file->getSize(),
+                        'original_name' => $type === 'photo' ? basename($path) : $file->getClientOriginalName(),
+                        'mime_type' => $type === 'photo' ? 'image/jpeg' : $file->getMimeType(),
+                        'size_bytes' => $type === 'photo' ? Storage::size($path) : $file->getSize(),
                         'created_at' => now(),
                         'updated_at' => now(),
                     ]);
@@ -110,9 +132,16 @@ class CandidateRegistrationController extends Controller
                 ->delete();
         }
 
+        $progressHash = hash_hmac('sha256', 'candidate-progress:'.$candidate->whatsapp.':'.($validated['invite_token'] ?? ''), config('app.key'));
+        $progressDrafts = CandidateDraft::where('token_hash', $progressHash)->orWhere('phone_hash', \App\Services\CandidateProgress::phoneHash($candidate->whatsapp))->get();
+        foreach ($progressDrafts as $progressDraft) {if ($progressDraft->photo_path) Storage::delete($progressDraft->photo_path); $progressDraft->delete();}
         app(\App\Services\AuthVerification::class)->consume($request);
+        Auth::guard('web')->logout();
+        Auth::guard('candidate')->login($candidate);
+        $request->session()->regenerate();
         return response()->json([
             'message' => 'Candidate profile created successfully.',
+            'csrf_token' => $request->session()->token(),
             'candidate' => [
                 'id' => $candidate->id,
                 'candidate_code' => $candidate->candidate_code,

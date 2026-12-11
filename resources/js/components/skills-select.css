@@ -1,0 +1,47 @@
+/* Shared skills control. Keep its typography independent of legacy form-label rules. */
+.candidate-skills-field {
+  min-width: 0;
+  font: 400 14px/1.5 var(--font-body, 'DM Sans', sans-serif);
+  color: var(--color-heading, #19243b);
+}
+.candidate-skills-field > label {
+  display: block;
+  margin: 0 0 7px;
+  font: 500 14px/1.45 var(--font-body, 'DM Sans', sans-serif);
+  color: #344054;
+}
+.candidate-skills-field > label em { color: var(--color-danger); font-style: normal; }
+.candidate-skills-field > small {
+  display: block;
+  margin-top: 6px;
+  font: 400 12px/1.45 var(--font-body, 'DM Sans', sans-serif);
+  color: #667085;
+}
+.candidate-skills-field .exo-skills .exo-skills__control {
+  min-height: 46px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px #1018280a;
+  cursor: text;
+  font: inherit;
+}
+.candidate-skills-field .exo-skills .exo-skills__control--is-focused {
+  border-color: var(--color-primary-600);
+  box-shadow: 0 0 0 4px #315be81f;
+}
+.candidate-skills-field .exo-skills .exo-skills__value-container { padding: 6px 10px; gap: 4px; }
+.candidate-skills-field .exo-skills .exo-skills__input-container { margin: 0; padding: 0; font: inherit; }
+.candidate-skills-field .exo-skills .exo-skills__input-container input {
+  min-height: 22px; height: 22px; margin: 0; padding: 0;
+  border: 0; border-radius: 0; box-shadow: none; background: transparent; font: inherit;
+}
+.candidate-skills-field .exo-skills .exo-skills__placeholder { font: inherit; color: #98a2b3; }
+.candidate-skills-field .exo-skills .exo-skills__multi-value { margin: 0; border-radius: 6px; background: var(--color-primary-050); }
+.candidate-skills-field .exo-skills .exo-skills__multi-value__label { padding: 5px 7px; font: inherit; color: var(--color-primary-600); }
+.candidate-skills-field .exo-skills .exo-skills__multi-value__remove { min-width: 28px; justify-content: center; color: var(--color-primary-600); cursor: pointer; }
+.candidate-skills-field .exo-skills .exo-skills__menu { z-index: 30; font: inherit; }
+.candidate-skills-field .exo-skills .exo-skills__option { min-height: 42px; padding: 11px 14px; font: inherit; cursor: pointer; }
+.candidate-skills-field .exo-skills .exo-skills__option--is-focused { background: var(--color-primary-050); }
+.candidate-skills-field.has-error .exo-skills .exo-skills__control { border-color: var(--color-danger); }
+.candidate-skills-field > .reg-error { color: var(--color-danger); }

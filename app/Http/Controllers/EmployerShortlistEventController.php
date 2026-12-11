@@ -17,6 +17,7 @@ class EmployerShortlistEventController extends Controller
         return $job;
     }
     private function template(WhatsAppCloud $cloud): array {
+        app(\App\Services\InterviewTemplateApprovalSync::class)->refresh($cloud);
         foreach (['interview_invitation','interview_scheduled'] as $key) {
             $spec = WhatsAppTemplateCatalog::get($key);
             $local = DB::table('whatsapp_templates')->where('system_key',$key)->first();
@@ -28,7 +29,7 @@ class EmployerShortlistEventController extends Controller
         }
         $spec=WhatsAppTemplateCatalog::get('interview_invitation');
         return ['ready'=>false,'key'=>'interview_invitation','name'=>$spec['name'],'body'=>$spec['body'],'buttons'=>$spec['buttons']??[],'status'=>'NOT_READY',
-            'message'=>$cloud->missing()?'WhatsApp is not configured for this app. You can still schedule interviews; candidates can accept or decline in My interviews.':'Sync and enable the approved Interview invitation or Confirmed interview details template. You can schedule interviews without WhatsApp.'];
+            'message'=>$cloud->missing()?'WhatsApp is not configured for this app. You can still schedule interviews; candidates can accept or decline in My interviews.':'WhatsApp approval is checked automatically for enabled interview templates. Once the exact template is approved, invitations become available. You can schedule without WhatsApp while waiting.'];
     }
     public function context(Request $request, int $id, WhatsAppCloud $cloud) {
         $job=$this->job($request, $id);

@@ -1,0 +1,68 @@
+/* A compact location step with plain home and work groups. */
+.candidate-register.auth-registration .location-step{gap:14px 16px;padding-top:22px;padding-bottom:22px}
+.location-step .wide{grid-column:1/-1}
+.location-step h3{margin:0;color:#19243b;font:600 15px/1.4 Manrope,sans-serif}
+.location-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:0}
+.location-search-label,.location-work-districts>label{display:block;margin:10px 0 7px;color:#344054;font-size:14px;font-weight:500}
+.location-search-label[hidden]{display:none}
+.location-search gmp-place-autocomplete{width:100%;color-scheme:light;border-radius:8px}
+.location-search-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-top:4px}
+.candidate-register .location-text-action{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;padding:6px 0;border:0;background:transparent;color:var(--color-primary-600);font:500 13px/1.4 'DM Sans',sans-serif;cursor:pointer}
+.location-text-action:disabled{opacity:.6;cursor:wait}
+.location-search small,.location-step .location-status,.location-work-hint{display:block;margin:4px 0 0;color:#667085;font-size:12px;line-height:1.45}
+.location-selected{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #e4e7ec;border-radius:8px;background:#fff;color:#667085}
+.location-selected>div{flex:1;min-width:0}
+.location-selected b{display:block;color:#19243b;font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.location-selected span{display:block;color:#667085;font-size:12px;margin-top:2px}
+.location-preferences{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px 16px;border-top:1px solid #e4e7ec;padding-top:16px;margin-top:2px}
+.location-preferences>h3{grid-column:1/-1}
+.location-work-districts{min-width:0}
+.location-work-districts>label{margin-top:0}
+.location-step em{color:var(--color-danger);font-style:normal}
+.candidate-register.auth-registration .location-check{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:400;color:#475467;line-height:1.5}
+.candidate-register .location-check input{width:16px;height:16px;min-height:16px;margin:0;padding:0;accent-color:var(--color-primary-600);flex-shrink:0}
+.candidate-register.auth-registration .location-check>span{font-size:13px!important;font-weight:400!important;color:#475467!important}
+.location-district-select .reg-select__multi-value{max-width:100%;background:#edf1ff;border-radius:5px}
+.location-district-select .reg-select__multi-value__label{white-space:normal;font-size:12px}
+.location-district-select .reg-select__multi-value__remove{min-width:26px}
+.candidate-register.auth-registration .location-district-select .reg-select__value-container{padding:4px 12px;min-height:40px;box-sizing:border-box}
+.location-district-select :is(.reg-select__input-container,.reg-select__placeholder){margin:0;padding:0;font-size:14px;line-height:20px}
+.candidate-register.auth-registration .reg-fields .location-district-select input{height:20px!important;min-height:20px!important;max-height:20px!important;line-height:20px!important;border:0!important;padding:0!important;margin:0!important;box-shadow:none!important;outline:0!important}
+.location-district-select .reg-select__dropdown-indicator{padding:8px}
+@media(max-width:600px){
+ .candidate-register.auth-registration .location-step{padding:16px;gap:14px}
+ .location-preferences{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:14px}
+ .location-search-label,.location-work-districts>label{font-size:13px}
+}
+.location-home-select .location-search-glyph{margin:0 12px;color:#667085;flex-shrink:0}
+.location-suggestion{display:flex;align-items:center;gap:10px}
+.location-suggestion>span{display:grid;place-items:center;width:30px;height:30px;border-radius:7px;background:#f4f6fa;color:#667085;flex-shrink:0}
+.location-suggestion b{display:block;font-size:14px;font-weight:500;line-height:1.4}
+.location-suggestion small{display:block;font-size:12px;line-height:1.4;opacity:.8;margin-top:2px;color:inherit}
+/* Location-first onboarding, followed by a concise confirmation screen. */
+.candidate-register .location-step .location-entry-panel[hidden]{display:none}
+.location-entry-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.location-entry-panel>.location-text-action{grid-column:1/-1;justify-self:start}
+.location-start{text-align:center;padding:16px 20px 24px}
+.location-map-art{position:relative;width:150px;height:132px;margin:0 auto 22px;display:grid;place-items:center}
+.location-map-grid{position:absolute;inset:40px 0 0;background:repeating-linear-gradient(90deg,transparent 0 27px,#dce5ff 28px 31px),repeating-linear-gradient(0deg,#edf2ff 0 22px,#fff 23px 26px);transform:perspective(180px) rotateX(40deg) rotateZ(-12deg);border-radius:18px;box-shadow:0 12px 25px #315be80c}
+.location-map-pin{z-index:1;display:grid;place-items:center;width:70px;height:70px;background:#315be8;color:#fff;border:7px solid #e8eeff;border-radius:50% 50% 50% 12%;transform:translateY(-12px) rotate(-45deg);box-shadow:0 10px 20px #315be826}
+.location-map-pin svg{transform:rotate(45deg)}
+.location-map-art>i{position:absolute;width:8px;height:8px;background:#aabfff;border-radius:50%;top:38px;right:2px}.location-map-art>i:last-child{width:5px;height:5px;left:7px;top:20px}
+.location-step .location-eyebrow{display:block;font-size:10px;font-weight:700;letter-spacing:1.4px;color:#315be8;margin-bottom:10px}
+.candidate-register .location-start h3{font:700 24px/1.35 Manrope,sans-serif;max-width:390px;margin:0 auto;color:#19243b}
+.location-start>p{max-width:400px;margin:12px auto 0;color:#667085;font-size:14px;line-height:1.65}
+.location-start-actions{display:grid;gap:12px;max-width:430px;margin:28px auto 18px}
+.candidate-register .location-start-actions .btn{display:flex;gap:9px;justify-content:center;align-items:center;min-height:50px;width:100%;border-radius:10px;font-size:14px}
+.candidate-register .location-start-actions .btn.ghost{background:white;border:1px solid #cbd6ff;color:#315be8}
+.location-start>small{display:block;font-size:12px;color:#667085;line-height:1.5}
+.location-confirmation{padding:6px 0 4px}.candidate-register .location-confirmation h3{font-size:18px}.location-confirmation>p{font-size:13px;line-height:1.55;color:#667085;margin:6px 0 18px}
+.location-confirmation-address{display:flex;align-items:center;gap:14px;padding:18px;background:linear-gradient(110deg,#f0f4ff,#fafbff);border:1px solid #dfe6fc;border-radius:12px}
+.location-confirmation-pin{display:grid;place-items:center;background:#fff;color:#315be8;border:1px solid #e2e8ff;flex-shrink:0;width:48px;height:48px;border-radius:12px}
+.location-confirmation-address>div{flex:1;min-width:0}.location-confirmation-address b{display:block;font-size:15px;color:#19243b;line-height:1.5;overflow-wrap:anywhere}.location-confirmation-address small{display:block;font-size:12px;color:#667085;margin-top:4px}
+.location-step .location-preferences{padding-top:24px;margin-top:8px}.location-step .location-preferences>h3{font-size:18px}.location-work-description{grid-column:1/-1;font-size:13px;line-height:1.55;color:#667085;margin:-5px 0 4px}
+.location-confirm-manual{justify-self:start}
+@media(max-width:600px){.location-start{padding:8px 0 16px}.candidate-register .location-start h3{font-size:22px}.location-map-art{margin-bottom:14px}.location-start-actions{margin-top:24px}.location-entry-panel{grid-template-columns:minmax(0,1fr)}.location-confirmation-address{flex-wrap:wrap;padding:14px;gap:12px}.location-confirmation-address>.location-text-action{margin-left:60px;min-height:30px}.location-step .location-preferences>h3{font-size:17px}}
+.location-step .location-local-note{grid-column:1/-1;margin:-6px 0 0;padding:0;background:transparent;font-size:12px;line-height:1.5;color:#667085}.location-step .location-local-note strong{font-weight:600;color:#19243b}
+.location-local-preference{display:flex;flex-direction:column;align-items:flex-start;gap:0}.location-preference-label{font-size:14px;font-weight:500;color:#344054}.location-step .location-preference-help{font-size:12px;line-height:1.5;color:#667085;margin:5px 0 12px}.location-step .location-work-districts>label{margin-bottom:0}.location-district-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid #d8e1ff;background:#edf1ff;border-radius:20px;font-size:13px;color:#315be8}.location-local-preference>small{margin-top:9px;font-size:12px;line-height:1.5;color:#667085}.location-step .location-local-preference{margin-top:4px}
+@media(max-width:600px){.candidate-register .location-confirmation-address{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:start;gap:10px 12px;padding:14px}.candidate-register .location-confirmation-pin{width:42px;height:42px;grid-column:1;grid-row:1}.candidate-register .location-confirmation-address>div{grid-column:2;min-width:0;width:100%}.candidate-register .location-confirmation-address b{word-break:normal;overflow-wrap:break-word;white-space:normal}.candidate-register .location-confirmation-address small{word-break:normal;overflow-wrap:break-word}.candidate-register .location-confirmation-address>.location-text-action{grid-column:2;grid-row:2;justify-self:start;justify-content:flex-start;margin:0;min-height:36px;text-align:left}}

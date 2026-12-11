@@ -8,6 +8,8 @@ use App\Models\CandidateDraft;
 use Database\Seeders\CandidateMasterDataSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -21,6 +23,251 @@ class CandidateRegistrationTest extends TestCase
         parent::setUp();
         app(\App\Services\CommunicationSettings::class)->save('authentication', ['registration_enabled' => false]);
         $this->seed(CandidateMasterDataSeeder::class);
+    }
+
+    public function test_registration_stores_coordinates(): void
+    {
+        $payload = array_merge($this->validPayload(), ['latitude' => 26.9124, 'longitude' => 75.7873, 'google_place_id' => 'example-place', 'location_source' => 'google_places', 'relocation_preference' => 'Yes - within state', 'preferred_locations' => ['Jaipur, Rajasthan', 'Ajmer, Rajasthan']]);
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $this->assertEquals(26.9124, $candidate->latitude);
+        $this->assertEquals(75.7873, $candidate->longitude);
+        $this->assertCount(2, $candidate->preferred_locations);
+    }
+
+    public function test_registration_rejects_invalid_or_incomplete_coordinates(): void
+    {
+        $this->postJson('/api/candidates', array_merge($this->validPayload(), ['latitude' => 91, 'longitude' => 181]))->assertUnprocessable()->assertJsonValidationErrors(['latitude', 'longitude']);
+        $this->postJson('/api/candidates', array_merge($this->validPayload(), ['latitude' => 26]))->assertUnprocessable()->assertJsonValidationErrors(['longitude']);
+    }
+
+    public function test_no_relocation_uses_current_district_instead_of_other_preferences(): void
+    {
+        $payload = array_merge($this->validPayload(), ['relocation_preference' => 'No', 'preferred_locations' => ['Central, Delhi']]);
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $this->assertSame([$payload['district'].', '.$payload['state']], Candidate::firstOrFail()->preferred_locations);
+    }
+
+    public function test_within_district_relocation_uses_only_current_district(): void
+    {
+        $payload = array_merge($this->validPayload(), ['relocation_preference' => 'Yes - within district', 'preferred_locations' => ['Central, Delhi']]);
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $this->assertSame([$payload['district'].', '.$payload['state']], Candidate::firstOrFail()->preferred_locations);
+    }
+
+    public function test_within_state_relocation_rejects_other_states(): void
+    {
+        $payload = array_merge($this->validPayload(), ['relocation_preference' => 'Yes - within state', 'preferred_locations' => ['Central, Delhi']]);
+        $this->postJson('/api/candidates', $payload)->assertUnprocessable()->assertJsonValidationErrors(['preferred_locations.0']);
+    }
+
+    public function test_optional_recent_work_is_saved_for_resume(): void
+    {
+        $payload = array_merge($this->validPayload(), ['experience_type' => 'Experienced',
+            'experience_level_option_id' => DB::table('master_options')->where('type', 'experience_level')->where('name', 'Experienced')->value('id'),
+            'experience_details' => '', 'recent_company' => 'Example Industries', 'work_started_month' => '2024-03']);
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $this->assertSame('Example Industries', $candidate->recent_company);
+        $this->assertSame('2024-03', $candidate->work_started_month);
+        $html = app(\App\Services\CandidateResume::class)->html($candidate);
+        $this->assertStringContainsString('Example Industries', $html);
+        $this->assertStringContainsString('Mar 2024', $html);
+    }
+
+    public function test_recent_work_month_cannot_be_in_the_future(): void
+    {
+        $this->postJson('/api/candidates', array_merge($this->validPayload(), ['work_started_month' => now()->addYear()->format('Y-m')]))
+            ->assertUnprocessable()->assertJsonValidationErrors(['work_started_month']);
+    }
+
+    public function test_all_industries_allows_skills_from_different_industries(): void
+    {
+        $payload = array_merge($this->validPayload(), ['preferred_industry' => 'All industries',
+            'industry_option_id' => DB::table('master_options')->where('type', 'industry')->where('slug', 'all-industries')->value('id'),
+            'skill_option_ids' => DB::table('master_options')->where('type', 'skill')->whereIn('name', ['Welding', 'Teaching'])->pluck('id')->all()]);
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $this->assertSame('All industries', $candidate->preferred_industry);
+        $this->assertStringContainsString('Welding', $candidate->skills);
+        $this->assertStringContainsString('Teaching', $candidate->skills);
+    }
+
+    public function test_candidate_can_register_with_one_full_name_field(): void
+    {
+        $payload = $this->validPayload();
+        unset($payload['first_name'], $payload['last_name']);
+        $payload['full_name'] = '  Asha   Devi Sharma  ';
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $this->assertSame('Asha', $candidate->first_name);
+        $this->assertSame('Devi Sharma', $candidate->last_name);
+    }
+
+    public function test_candidate_can_register_with_a_single_word_name(): void
+    {
+        $payload = $this->validPayload();
+        unset($payload['first_name'], $payload['last_name']);
+        $payload['full_name'] = 'Asha';
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $this->assertSame('Asha', $candidate->first_name);
+        $this->assertSame('', $candidate->last_name);
+    }
+
+    public function test_fresher_registration_needs_no_salary_and_defaults_to_available(): void
+    {
+        $payload = $this->validPayload();
+        unset($payload['expected_monthly_salary'], $payload['availability']);
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $this->assertNull($candidate->expected_monthly_salary);
+        $this->assertSame('Yes', $candidate->availability);
+    }
+
+    public function test_experienced_candidate_still_needs_expected_salary(): void
+    {
+        $payload = $this->validPayload();
+        $payload['experience_type'] = 'Experienced';
+        $payload['experience_level_option_id'] = DB::table('master_options')->where('type', 'experience_level')->where('slug', 'experienced')->value('id');
+        $payload['experience_details'] = 'Worked as an operator.';
+        unset($payload['expected_monthly_salary']);
+        $this->postJson('/api/candidates', $payload)->assertUnprocessable()->assertJsonValidationErrors('expected_monthly_salary');
+    }
+
+    public function test_degree_education_is_saved_and_used_in_the_generated_resume(): void
+    {
+        $payload = $this->validPayload();
+        $payload['qualification'] = 'Graduate';
+        $payload['qualification_option_id'] = DB::table('master_options')->where('type', 'qualification')->where('slug', 'graduate')->value('id');
+        $payload['education_details'] = ['institution' => 'Test College', 'course' => 'BSc', 'specialization' => 'Computer science', 'completionMonth' => 'June', 'completionYear' => '2026', 'medium' => 'English'];
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $this->assertSame('Test College', $candidate->education_details['institution']);
+        $this->getJson('/candidate-api/profile/details')->assertOk()->assertJsonPath('candidate.education_details.course', 'BSc');
+        $html = app(\App\Services\CandidateResume::class)->html($candidate);
+        foreach (['Test College', 'BSc', 'Computer science', 'June 2026', 'English'] as $detail) $this->assertStringContainsString($detail, $html);
+    }
+
+    public function test_education_validation_depends_on_the_master_qualification(): void
+    {
+        $payload = $this->validPayload();
+        $payload['qualification'] = '10th pass';
+        $payload['qualification_option_id'] = DB::table('master_options')->where('type', 'qualification')->where('slug', '10th-pass')->value('id');
+        $payload['education_details'] = ['institution' => 'Test School', 'course' => 'BSc', 'completionYear' => '2020'];
+        $this->postJson('/api/candidates', $payload)->assertUnprocessable()->assertJsonValidationErrors('education_details.board');
+        $payload['education_details']['board'] = 'RBSE / BSER (Rajasthan Board)';
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $this->assertArrayNotHasKey('course', Candidate::firstOrFail()->education_details);
+    }
+
+    public function test_rajasthan_diploma_board_is_saved_for_the_resume(): void
+    {
+        $payload = $this->validPayload();
+        $payload['qualification'] = 'Diploma';
+        $payload['qualification_option_id'] = DB::table('master_options')->where('type', 'qualification')->where('slug', 'diploma')->value('id');
+        $payload['education_details'] = ['institution' => 'Test Polytechnic', 'course' => 'Mechanical engineering', 'board' => 'BTER (Board of Technical Education Rajasthan)', 'completionYear' => '2025', 'medium' => 'Hindi'];
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $this->assertSame($payload['education_details']['board'], $candidate->education_details['board']);
+        $this->assertStringContainsString('BTER (Board of Technical Education Rajasthan)', app(\App\Services\CandidateResume::class)->html($candidate));
+    }
+
+    public function test_saved_draft_photo_becomes_an_identity_named_profile_thumbnail(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $payload = $this->validPayload();
+        $token = 'photo-proof';
+        \Illuminate\Support\Facades\Cache::put('registration-proof:'.hash('sha256', $token), ['phone' => $payload['whatsapp'], 'role' => 'candidate'], now()->addHours(2));
+        $this->withSession(['registration_verifications' => ['candidate' => $token]])->post('/auth/candidate-progress/photo', ['photo' => \Illuminate\Http\UploadedFile::fake()->image('original-camera-name.jpg', 800, 1200), 'name' => $payload['first_name']])->assertOk();
+        $draftPath = CandidateDraft::firstOrFail()->photo_path;
+        $payload['verification_token'] = $token;
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $this->assertStringContainsString($candidate->candidate_code, $candidate->photo_path);
+        $this->assertStringContainsString(\Illuminate\Support\Str::slug($candidate->first_name.' '.$candidate->last_name), $candidate->photo_path);
+        $image = getimagesizefromstring(\Illuminate\Support\Facades\Storage::get($candidate->photo_path));
+        $this->assertSame([320, 320], [$image[0], $image[1]]);
+        $document = DB::table('candidate_documents')->where('candidate_id', $candidate->id)->where('type', 'photo')->first();
+        $this->assertSame(basename($candidate->photo_path), $document->original_name);
+        $this->assertSame('image/jpeg', $document->mime_type);
+        \Illuminate\Support\Facades\Storage::assertMissing($draftPath);
+        $this->assertSame(0, CandidateDraft::count());
+        $this->getJson('/candidate-api/profile/details')->assertOk()->assertJsonPath('candidate.photo_url', '/candidate-api/profile/photo');
+        $this->get('/candidate-api/profile/photo')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+    }
+
+    public function test_uploaded_photo_is_also_saved_as_a_small_identity_named_image(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $payload = $this->validPayload();
+        $payload['photo'] = \Illuminate\Http\UploadedFile::fake()->image('original-upload.png', 640, 480);
+        $this->post('/api/candidates', $payload, ['Accept' => 'application/json'])->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $image = getimagesizefromstring(\Illuminate\Support\Facades\Storage::get($candidate->photo_path));
+        $this->assertSame([320, 320], [$image[0], $image[1]]);
+        $this->assertStringNotContainsString('original-upload', $candidate->photo_path);
+        $this->assertSame('image/jpeg', $image['mime']);
+    }
+
+    public function test_public_registration_ignores_forged_training_details_without_invite(): void
+    {
+        $payload = array_merge($this->validPayload(), ['training_status' => 'Completed', 'training_center' => 'Forged', 'training_partner' => 'Forged', 'batch_code' => 'Forged', 'training_center_id' => 999, 'training_partner_id' => 999, 'training_batch_id' => 999]);
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $this->assertSame('Not enrolled', $candidate->training_status);
+        foreach (['training_center', 'training_partner', 'batch_code', 'batch_end_date', 'training_center_id', 'training_partner_id', 'training_batch_id'] as $field) $this->assertNull($candidate->$field);
+    }
+
+    public function test_candidate_can_register_without_password_and_age_is_derived(): void
+    {
+        $payload = $this->validPayload();
+        unset($payload['password'], $payload['password_confirmation']);
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $this->assertNull(Candidate::firstOrFail()->password);
+        $this->assertAuthenticatedAs(Candidate::firstOrFail(), 'candidate');
+        $this->assertSame(24, (int) Candidate::firstOrFail()->age);
+    }
+
+    public function test_verified_registration_starts_a_candidate_session_without_a_separate_login(): void
+    {
+        app(\App\Services\CommunicationSettings::class)->save('authentication', ['registration_enabled' => true]);
+        $payload = $this->validPayload();
+        unset($payload['password'], $payload['password_confirmation']);
+        $payload['verification_token'] = str_repeat('a', 64);
+        Cache::put('registration-proof:'.hash('sha256', $payload['verification_token']), [
+            'phone' => $payload['whatsapp'],
+            'role' => 'candidate',
+        ], now()->addMinute());
+
+        $cookieName = config('session.cookie');
+        $guest = $this->withCredentials()->getJson('/auth/csrf-token')->assertOk();
+        $guestSession = $guest->getCookie($cookieName)->getValue();
+
+        $registration = $this->withCookie($cookieName, $guestSession)
+            ->postJson('/api/candidates', $payload)->assertCreated();
+        $candidateSession = $registration->getCookie($cookieName)->getValue();
+        $csrfToken = $registration->json('csrf_token');
+        $this->assertNotSame($guestSession, $candidateSession);
+        $this->assertNotEmpty($csrfToken);
+        $this->assertNotSame($guest->json('csrf_token'), $csrfToken);
+
+        app('session')->driver()->flush();
+        Auth::forgetGuards();
+        $this->withCookie($cookieName, $candidateSession)
+            ->getJson('/candidate-api/profile')->assertOk()
+            ->assertJsonPath('candidate.candidate_code', $registration->json('candidate.candidate_code'));
+        $this->getJson('/auth/csrf-token')->assertJsonPath('csrf_token', $csrfToken);
+    }
+
+    public function test_selected_candidate_skills_are_saved_using_master_names(): void
+    {
+        $payload = $this->validPayload();
+        $payload['skill_option_ids'] = [DB::table('master_options')->where('type','skill')->where('slug','machine-operation')->value('id')];
+        $payload['skills'] = 'Tampered text';
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $this->assertSame('Machine operation', Candidate::firstOrFail()->skills);
+        $this->getJson('/auth/registration-session?role=candidate')->assertOk()->assertJsonPath('proof',null);
     }
 
     public function test_candidate_registration_is_validated_and_persisted_securely(): void
@@ -163,13 +410,34 @@ class CandidateRegistrationTest extends TestCase
         $this->assertSame(1, Candidate::where('district', 'like', '%District%')->count());
     }
 
+    public function test_profile_updates_registration_details_and_derives_age(): void
+    {
+        $this->postJson('/api/candidates', $this->validPayload())->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $profile = $this->getJson('/candidate-api/profile/details')->assertOk()->json('candidate');
+        $profile['language_option_ids'] = $this->validPayload()['language_option_ids'];
+        $profile['date_of_birth'] = now()->subYears(25)->toDateString();
+        $profile['age'] = 19;
+        $profile['last_name'] = '';
+        $profile['recent_company'] = 'Updated Company';
+        $profile['work_started_month'] = '2023-04';
+        $profile['education_details'] = ['institution' => 'Updated Institute', 'course' => 'Electrician', 'completionYear' => '2020', 'unrelated' => 'discard'];
+        $this->patchJson('/candidate-api/profile', $profile)->assertOk()
+            ->assertJsonPath('candidate.age', 25)
+            ->assertJsonPath('candidate.recent_company', 'Updated Company')
+            ->assertJsonPath('candidate.education_details.institution', 'Updated Institute');
+        $this->assertArrayNotHasKey('unrelated', $candidate->fresh()->education_details);
+        $profile['work_started_month'] = now()->addYear()->format('Y-m');
+        $this->patchJson('/candidate-api/profile', $profile)->assertUnprocessable()->assertJsonValidationErrors('work_started_month');
+    }
+
     private function validPayload(): array
     {
         return [
             'first_name' => 'Asha', 'last_name' => 'Sharma',
             'whatsapp' => '9876543211', 'alternate_mobile' => '9876543212',
             'email' => 'asha@example.com', 'password' => 'SecurePass123',
-            'password_confirmation' => 'SecurePass123', 'gender' => 'Female', 'age' => 24,
+            'password_confirmation' => 'SecurePass123', 'gender' => 'Female', 'date_of_birth' => now()->subYears(24)->toDateString(),
             'qualification' => 'ITI', 'state' => 'Rajasthan', 'district' => 'Jaipur',
             'qualification_option_id' => DB::table('master_options')->where('type', 'qualification')->where('slug', 'iti')->value('id'),
             'state_id' => DB::table('states')->where('slug', 'rajasthan')->value('id'),

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React,{useEffect,useMemo,useState}from'react';
 import axios from'axios';
 import{useNavigate}from'react-router-dom';
@@ -16,7 +17,7 @@ export default function CenterDashboard(){
  const navTo=path=>nav(path),m=data.metrics,c=data.center;
  const supplyTotal=useMemo(()=>data.supply.reduce((sum,row)=>sum+Number(row.candidates||0),0),[data.supply]);
  const conic=useMemo(()=>{if(!supplyTotal)return'conic-gradient(var(--color-border) 0 100%)';let start=0;const slices=data.supply.map((row,index)=>{const end=start+Number(row.candidates)/supplyTotal*100,segment=`${colors[index%colors.length]} ${start}% ${end}%`;start=end;return segment});return`conic-gradient(${slices.join(',')})`},[data.supply,supplyTotal]);
- if(loading)return <div className="center-dashboard center-dashboard-state" role="status">Loading your center dashboard…</div>;
+ if(loading)return <LoadingSkeleton label="Loading your center dashboard…"/>;
  if(error)return <div className="center-dashboard center-dashboard-state center-dashboard-error" role="alert"><p>{error}</p><button className="btn ghost" onClick={load}><RefreshCw/>Try again</button></div>;
  const verified=['verified','active'].includes(c.status);
  const priorities=[

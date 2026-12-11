@@ -1,5 +1,6 @@
 import React, {createContext, useContext, useEffect, useRef, useState} from 'react';
 import axios from 'axios';
+import {useLocation} from 'react-router-dom';
 import {createPortal} from 'react-dom';
 import {Modal} from './UI';
 import {ArrowLeft, LogIn, ShieldCheck} from 'lucide-react';
@@ -7,6 +8,7 @@ import './impersonation.css';
 
 const SupportContext = createContext(null);
 export function ImpersonationProvider({children}) {
+    const {pathname}=useLocation();
     const [status,setStatus] = useState(null), [busy,setBusy] = useState(false), [error,setError] = useState('');
     const previous = useRef(false);
     useEffect(()=>{
@@ -25,7 +27,7 @@ export function ImpersonationProvider({children}) {
         const focus=()=>{if(document.visibilityState==='visible')load();};
         load();const timer=setInterval(focus,30000);window.addEventListener('focus',focus);document.addEventListener('visibilitychange',focus);
         return()=>{alive=false;clearInterval(timer);window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',focus);};
-    },[]);
+    },[pathname]);
     const stop=async()=>{if(busy)return;setBusy(true);setError('');try{const {data}=await axios.post('/auth/impersonation/stop');window.location.assign(data.destination);}catch(e){setError(e.response?.data?.message||'Could not return to admin. Try again.');if(e.response?.status===401)window.location.assign('/admin225');setBusy(false);}};
     const session=status?.session;
     return <SupportContext.Provider value={status}><div className={status?.active?'impersonation-active':''}>{status?.active&&<div className="impersonation-bar" role="region" aria-label="Admin support session"><ShieldCheck size={12}/><span>You are logged in as <b>{session.name}</b><span className="impersonation-organization">{session.organization?' Â· '+session.organization:''}</span></span><small>{session.expired?'Session expired':'Acting as user'}</small><button disabled={busy} onClick={stop}><ArrowLeft size={12}/>{busy?'Returningâ€¦':'Back to admin panel'}</button></div>}{error&&<div className="impersonation-error" role="alert">{error}<button onClick={stop}>Retry</button></div>}{children}</div></SupportContext.Provider>;
@@ -48,13 +50,13 @@ export function ImpersonateButton({type,id,name,disabled=false}) {
         }
     };
     return <span className="impersonate-action">
-        <button type="button" className="impersonate-button" onClick={()=>start()} disabled={disabled||busy} aria-label={`Log in as ${name}`} title="Act as this user"><LogIn size={13}/>{busy?'Opening…':'Log in as'}</button>
-        {error&&!confirm&&createPortal(<div role="alert" className="impersonate-action-error">{error}<button onClick={()=>setError('')} aria-label="Dismiss login error">×</button></div>,document.body)}
+        <button type="button" className="impersonate-button" onClick={()=>start()} disabled={disabled||busy} aria-label={`Log in as ${name}`} title="Act as this user"><LogIn size={13}/>{busy?'Openingâ€¦':'Log in as'}</button>
+        {error&&!confirm&&createPortal(<div role="alert" className="impersonate-action-error">{error}<button onClick={()=>setError('')} aria-label="Dismiss login error">Ã—</button></div>,document.body)}
         {confirm&&createPortal(<Modal open onClose={close} title="Confirm your admin password" sub={`Verify your admin login to continue as ${name}.`} className="impersonation-confirm">
             <form onSubmit={event=>{event.preventDefault();start(password);}}>
                 <label className="field-label">Admin password<input type="password" autoComplete="current-password" required value={password} onChange={event=>setPassword(event.target.value)} disabled={busy}/></label>
                 {error&&<p className="impersonation-password-error" role="alert">{error}</p>}
-                <div className="modal-actions"><button type="button" className="btn ghost" onClick={close} disabled={busy}>Cancel</button><button type="submit" className="btn primary" disabled={busy||!password}>{busy?'Opening…':'Confirm & log in as'}</button></div>
+                <div className="modal-actions"><button type="button" className="btn ghost" onClick={close} disabled={busy}>Cancel</button><button type="submit" className="btn primary" disabled={busy||!password}>{busy?'Openingâ€¦':'Confirm & log in as'}</button></div>
             </form>
         </Modal>,document.body)}
     </span>;

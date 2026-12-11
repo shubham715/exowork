@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React, {useEffect, useState} from 'react';
 import axios from 'axios';
 import {Link} from 'react-router-dom';
@@ -31,7 +32,7 @@ export default function ConsentPreferences() {
   <header className="cp-heading"><span className="cp-eyebrow">YOUR CHOICES, YOUR CONTROL</span><h1>Consent & preferences</h1><p>Choose whether you’re looking for work and how EXOWORK can contact you.</p></header>
   {error&&<div className="cp-feedback cp-error" role="alert">{error}{!candidate&&<button onClick={load}>Try again</button>}</div>}
   {notice&&<div className="cp-feedback cp-success" role="status"><Check size={18}/>{notice}</div>}
-  {!candidate&&!error&&<div className="cp-loading" role="status"><Loader2 className="cp-spin"/> Loading your preferences…</div>}
+  {!candidate&&!error&&<LoadingSkeleton label="Loading your preferences…"/>}
   {candidate&&<><div className="cp-layout"><div className="cp-sections">
    <section className="cp-card"><div className="cp-section-heading"><span className="cp-icon"><BriefcaseBusiness size={21}/></span><div><h2>Your job search</h2><p>Let our team know what works for you right now.</p></div></div>
     <fieldset className="cp-options" disabled={busy}><legend>Are you currently looking for a job?</legend>{[

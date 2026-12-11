@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
@@ -48,9 +49,7 @@ function useWorkspace() {
 }
 function State({ state, children }) {
     return state.loading ? (
-        <div className="center-workspace-state" role="status">
-            Loading center records…
-        </div>
+        <LoadingSkeleton label="Loading center records…"/>
     ) : state.error ? (
         <div className="center-workspace-state" role="alert">
             <p>{state.error}</p>

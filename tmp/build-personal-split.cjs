@@ -1,0 +1,2 @@
+require('esbuild').build({entryPoints:['tmp/personal-split-check.jsx'],bundle:true,outfile:'tmp/personal-split-check.js',define:{'import.meta.env.VITE_GOOGLE_MAPS_API_KEY':'""'},loader:{'.css':'empty'},plugins:[{name:'synthetic-toast',setup(build){build.onResolve({filter:/\/App$/},()=>({path:'synthetic-toast',namespace:'fixture'}));build.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const useToast=()=>()=>{};',loader:'js'}));}}]});
+

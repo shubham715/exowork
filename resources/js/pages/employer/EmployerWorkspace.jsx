@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import SelectOther from '../../components/SelectOther.jsx';
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
@@ -166,7 +167,7 @@ export function useEmployerWorkspace() {
 export default function EmployerWorkspace({ page = "dashboard" }) {
     const state = useEmployerWorkspace();
     const route=useLocation(),params=useParams();
-    if (state.loading) return <p role="status">Loading employer workspace…</p>;
+    if (state.loading) return <LoadingSkeleton label="Loading employer workspace…"/>;
     if (!state.data)
         return (
             <div role="alert">

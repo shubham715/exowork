@@ -38,14 +38,15 @@
 @media(prefers-reduced-motion:reduce){.ex-logo-track{animation:none;width:100%;will-change:auto}.ex-logo-group{min-width:0;width:100%;flex-wrap:wrap;justify-content:center;gap:20px}.ex-logo-group+div{display:none}}
 
 /* Let each logo use its natural width instead of a padded fixed-width slot. */
-.ex-logo-group {min-width:0;justify-content:flex-start;gap:36px;padding:0 18px;}
+.ex-logo-group {flex:0 0 auto;min-width:0;justify-content:flex-start;gap:44px;padding:0 22px;}
 .ex-company-logo {width:auto;flex:0 0 auto;height:56px;padding:4px 0;}
 .ex-company-logo img {width:auto;height:40px;max-width:144px;max-height:40px;object-fit:contain;}
 @media(max-width:600px) {
   .ex-home .ex-company-strip>.ex-wrap {padding-inline:0;}
   .ex-logo-window {mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent);}
-  .ex-logo-group {gap:24px;padding:0 12px;}
+  .ex-logo-group {gap:30px;padding:0 15px;}
   .ex-company-logo {width:auto;flex-basis:auto;height:44px;padding:4px 0;}
   .ex-company-logo img {width:auto;height:32px;max-width:120px;max-height:32px;}
 }
 @media(prefers-reduced-motion:reduce) {.ex-logo-group {justify-content:center;}}
+@media(prefers-reduced-motion:reduce) {.ex-logo-group{flex-shrink:1}.ex-company-logo.is-repeat{display:none}}

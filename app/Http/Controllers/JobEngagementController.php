@@ -3,14 +3,96 @@
 namespace App\Http\Controllers;
 
 use App\Models\Candidate;
-use App\Services\JobEligibility;
+use App\Services\ScreeningQuestions;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class JobEngagementController extends Controller
 {
+    private const JOB_DETAILS = [
+        'j.id', 'j.title', 'j.description', 'j.district', 'j.state', 'j.salary_min',
+        'j.salary_max', 'j.salary_type', 'j.job_type', 'j.workplace_type', 'j.industry',
+        'j.responsibilities', 'j.benefits', 'j.location', 'j.published_at', 'j.openings',
+        'j.education', 'j.skills', 'j.experience', 'j.application_deadline',
+    ];
+
+    private function openJobs(): Builder
+    {
+        return DB::table('job_posts as j')->join('employers as e', 'e.id', '=', 'j.employer_id')
+            ->whereIn('j.status', ['active', 'published'])->where('e.status', 'verified')
+            ->whereNull('j.deleted_at')->whereNull('e.deleted_at')
+            ->where(fn ($query) => $query->whereNull('j.application_deadline')
+                ->orWhere('j.application_deadline', '>=', now('Asia/Kolkata')->toDateString()));
+    }
+
+    private function profileResume(Candidate $candidate): ?string
+    {
+        return $candidate->resume_path && Storage::exists($candidate->resume_path)
+            ? basename($candidate->resume_path)
+            : null;
+    }
+
+    public function publicJob(Request $request, int $id)
+    {
+        $candidate = $request->user('candidate');
+        $columns = $candidate ? [...self::JOB_DETAILS, 'j.screening_questions'] : self::JOB_DETAILS;
+        $job = $this->openJobs()->where('j.id', $id)->first($columns);
+        abort_unless($job, 404);
+
+        if ($candidate) {
+            $job->screening_questions = ScreeningQuestions::normalize($job->screening_questions);
+            $job->applied = DB::table('applications')->where('job_post_id', $id)
+                ->where('candidate_id', $candidate->id)->exists();
+        }
+
+        return response()->json([
+            'job' => $job,
+            'viewer' => $candidate ? 'candidate' : ($request->user('web') ? 'other' : 'guest'),
+            'profile_resume' => $candidate ? $this->profileResume($candidate) : null,
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function share(Request $request, int $id)
+    {
+        $query = $this->openJobs()->where('j.id', $id);
+        if ($request->is('employer-api/*')) {
+            $employer = app(EmployerWorkspaceController::class)->employer($request);
+            $query->where('j.employer_id', $employer->id);
+        }
+        $job = $query->first(['j.title', 'j.job_type', 'j.location', 'j.district', 'j.state', 'j.description']);
+        abort_unless($job, 404, 'This job is no longer available to share.');
+
+        $data = $request->validate([
+            'emails' => ['required', 'array', 'list', 'min:1', 'max:10'],
+            'emails.*' => ['required', 'string', 'email:rfc', 'max:254', 'distinct:ignore_case'],
+        ]);
+        if (config('mail.default') === 'log') {
+            return response()->json(['message' => 'Email delivery is unavailable. You can still copy the job link.'], 503);
+        }
+        $location = implode(', ', array_unique(array_filter([$job->location, $job->district, $job->state])));
+        $url = route('jobs.public', ['id' => $id]);
+        $body = implode("\n\n", array_filter([
+            'An EXOWORK user shared this job with you.',
+            implode(' · ', array_filter([$job->title, $location, $job->job_type])),
+            $job->description,
+            "View the job and apply:\n".$url,
+        ]));
+        $subject = 'Job opportunity on EXOWORK - '.str_replace(["\r", "\n"], ' ', $job->title);
+
+        try {
+            Mail::raw($body, fn ($mail) => $mail->bcc($data['emails'])->subject($subject));
+        } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface $exception) {
+            report($exception);
+            return response()->json(['message' => 'Email could not be sent. Please try again.'], 503);
+        }
+
+        return response()->noContent();
+    }
+
     private function owned(Request $request, int $id): object {
         $employer = app(EmployerWorkspaceController::class)->employer($request);
         $job = DB::table('job_posts')->where('employer_id', $employer->id)->whereNull('deleted_at')->find($id);
@@ -32,11 +114,11 @@ class JobEngagementController extends Controller
         return response()->json(['days' => $days]);
     }
     public function opportunities(Request $request) {
-        return response()->json(['profile_resume' => $request->user('candidate')->resume_path && Storage::exists($request->user('candidate')->resume_path) ? basename($request->user('candidate')->resume_path) : null, 'jobs' => DB::table('job_posts as j')->join('employers as e', 'e.id', '=', 'j.employer_id')
-            ->whereIn('j.status', ['active', 'published'])->where('e.status', 'verified')->whereNull('j.deleted_at')->whereNull('e.deleted_at')
-            ->where(fn ($q) => $q->whereNull('j.application_deadline')->orWhere('j.application_deadline', '>=', now('Asia/Kolkata')->toDateString()))
-            ->selectSub(DB::table('applications')->selectRaw('COUNT(*)')->whereColumn('job_post_id', 'j.id')->where('candidate_id', $request->user('candidate')->id), 'applied')->orderByDesc('j.id')->addSelect(['j.id', 'j.title', 'j.description', 'j.district', 'j.state', 'j.salary_min', 'j.salary_max', 'j.salary_type', 'j.job_type', 'j.workplace_type', 'j.industry', 'j.responsibilities', 'j.benefits', 'j.location', 'j.published_at', 'j.openings', 'j.education', 'j.skills', 'j.experience', 'j.screening_questions', 'j.application_deadline'])->get()->map(function ($job) use ($request) {
-                $job->screening_questions = \App\Services\ScreeningQuestions::normalize($job->screening_questions);
+        $candidate = $request->user('candidate');
+        return response()->json(['profile_resume' => $this->profileResume($candidate), 'jobs' => $this->openJobs()
+            ->selectSub(DB::table('applications')->selectRaw('COUNT(*)')->whereColumn('job_post_id', 'j.id')->where('candidate_id', $candidate->id), 'applied')
+            ->orderByDesc('j.id')->addSelect([...self::JOB_DETAILS, 'j.screening_questions'])->get()->map(function ($job) {
+                $job->screening_questions = ScreeningQuestions::normalize($job->screening_questions);
                 $job->applied = (bool) $job->applied;
                 return $job;
             })])->header('Cache-Control', 'no-store, private');
@@ -60,14 +142,11 @@ class JobEngagementController extends Controller
         $candidate = $request->user('candidate');
         $storedResume = null;
         try { return DB::transaction(function () use ($request, $id, $candidate, &$storedResume) {
-            $job = DB::table('job_posts as j')->join('employers as e', 'e.id', '=', 'j.employer_id')
-                ->where('j.id', $id)->whereIn('j.status', ['active', 'published'])->where('e.status', 'verified')
-                ->whereNull('j.deleted_at')->whereNull('e.deleted_at')
-                ->where(fn ($q) => $q->whereNull('j.application_deadline')->orWhere('j.application_deadline', '>=', now('Asia/Kolkata')->toDateString()))
+            $job = $this->openJobs()->where('j.id', $id)
                 ->select('j.*')->lockForUpdate()->first();
             abort_unless($job, 404, 'This job is no longer accepting applications.');
             if (DB::table('applications')->where('candidate_id', $candidate->id)->where('job_post_id', $id)->exists()) return response()->json(['applied' => true]);
-            $questions = \App\Services\ScreeningQuestions::normalize($job->screening_questions);
+            $questions = ScreeningQuestions::normalize($job->screening_questions);
             $rules = ['answers' => ['present', 'array', 'max:20'], 'resume_source' => ['sometimes', Rule::in(['profile', 'upload', 'none'])], 'resume' => ['required_if:resume_source,upload', 'file', 'mimes:pdf,doc,docx', 'max:5120']];
             foreach ($questions as $i => $q) {
                 $rules["answers.$i"] = [$q['required'] ? 'required' : 'nullable', ...match ($q['type']) {
@@ -98,7 +177,7 @@ class JobEngagementController extends Controller
     }
     public function record(Request $request, int $id) {
         $data = $request->validate(['event_id' => ['required', 'uuid'], 'type' => ['required', Rule::in(['impression', 'click'])]]);
-        abort_unless(DB::table('job_posts as j')->join('employers as e', 'e.id', '=', 'j.employer_id')->where('j.id', $id)->whereIn('j.status', ['active', 'published'])->where('e.status', 'verified')->whereNull('j.deleted_at')->whereNull('e.deleted_at')->where(fn ($q) => $q->whereNull('j.application_deadline')->orWhere('j.application_deadline', '>=', now('Asia/Kolkata')->toDateString()))->exists(), 404);
+        abort_unless($this->openJobs()->where('j.id', $id)->exists(), 404);
         DB::table('job_engagement_events')->insertOrIgnore(['job_post_id' => $id, 'candidate_id' => $request->user('candidate')->id, 'event_id' => $data['event_id'], 'type' => $data['type'], 'event_date' => now('Asia/Kolkata')->toDateString(), 'created_at' => now()]);
         return response()->json(['recorded' => true]);
     }

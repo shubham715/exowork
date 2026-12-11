@@ -1,0 +1,2 @@
+<?php
+require __DIR__.'/../vendor/autoload.php';$app=require __DIR__.'/../bootstrap/app.php';$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();app(App\Services\CommunicationSettings::class)->apply();$row=Illuminate\Support\Facades\DB::table('whatsapp_templates')->where('system_key','interview_invitation')->first();echo json_encode(['name'=>$row->name,'admin_enabled'=>$row->review_status==='approved','provider_status'=>$row->meta_status,'sender_configured'=>!app(App\Services\WhatsAppCloud::class)->missing()],JSON_PRETTY_PRINT);

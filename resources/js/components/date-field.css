@@ -1,0 +1,27 @@
+.exo-date-field{min-width:0}
+.exo-date-field>label{display:block;margin-bottom:7px;font:500 14px/1.45 'DM Sans',sans-serif;color:#344054}
+.exo-date-control{position:relative}
+.exo-date-control .react-datepicker-wrapper,.exo-date-control .react-datepicker__input-container{display:block;width:100%}
+.exo-date-control .exo-date-input{width:100%;padding-right:48px!important}
+.exo-date-control .exo-date-open{position:absolute;right:2px;top:2px;display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:7px;background:transparent;color:#667085;cursor:pointer}
+.exo-date-open:hover{color:var(--color-primary-600);background:#edf1ff}
+.exo-date-popper{z-index:1000!important;max-width:calc(100vw - 16px)}
+.exo-date-calendar.react-datepicker{font:400 14px/1.45 'DM Sans',sans-serif;border:1px solid #e4e7ec;border-radius:14px;box-shadow:0 12px 36px #10182824;overflow:hidden;background:#fff}
+.exo-date-calendar .react-datepicker__header{border-bottom:1px solid #e4e7ec;background:#f9fafb;padding:8px}
+.exo-date-navigation{display:grid;grid-template-columns:32px 80px minmax(100px,1fr) 32px;gap:4px;align-items:center;margin-bottom:8px}
+.exo-date-navigation select{min-width:0;min-height:42px;padding:6px;border:1px solid #d0d5dd;border-radius:7px;background:white;color:#19243b;font:500 14px 'DM Sans',sans-serif}
+.exo-date-navigation button{display:grid;place-items:center;min-height:42px;padding:0;border:0;border-radius:7px;background:transparent;color:#475467;cursor:pointer}
+.exo-date-navigation button:hover:not(:disabled){background:#edf1ff;color:var(--color-primary-600)}
+.exo-date-navigation button:disabled{opacity:.3;cursor:default}
+.exo-date-calendar .react-datepicker__month{margin:8px}
+.exo-date-calendar .react-datepicker__day,.exo-date-calendar .react-datepicker__day-name{width:38px;line-height:38px;margin:1px;border-radius:8px;font-size:14px;font-weight:400;color:#344054}
+.exo-date-calendar .react-datepicker__day-name{color:#667085;font-size:12px;line-height:28px}
+.exo-date-calendar .react-datepicker__day--selected,.exo-date-calendar .react-datepicker__day--selected:hover{background:var(--color-primary-600);color:white;font-weight:600}
+.exo-date-calendar .react-datepicker__day--keyboard-selected{background:#edf1ff;color:var(--color-primary-600)}
+.exo-date-calendar .react-datepicker__day--disabled{color:#b5bac4}
+.exo-date-calendar .react-datepicker__day:not(.react-datepicker__day--disabled):not(.react-datepicker__day--selected):hover{background:#edf1ff}
+.exo-date-popper .react-datepicker__triangle{display:none}
+.exo-date-navigation :is(button,select):focus-visible,.exo-date-open:focus-visible{outline:2px solid var(--color-primary-600);outline-offset:2px}
+@media(max-width:360px){.exo-date-calendar .react-datepicker__day,.exo-date-calendar .react-datepicker__day-name{width:35px;line-height:36px}.exo-date-navigation{grid-template-columns:28px 76px minmax(95px,1fr) 28px}}
+
+@media(max-width:360px){.exo-date-popper{position:fixed!important;top:auto!important;bottom:12px!important;left:50%!important;transform:translateX(-50%)!important}}

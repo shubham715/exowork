@@ -47,7 +47,7 @@ class CenterOnboardingTest extends TestCase
         $this->getJson('/center-api/candidates')->assertOk();
         $this->getJson('/center-api/dashboard')->assertOk();
         $this->getJson('/center-api/identity')->assertOk()->assertJsonPath('center.org_name', 'Asha Coaching');
-        $this->getJson('/center-api/candidates/invite')->assertOk();
+        $this->getJson('/center-api/candidates/invite')->assertUnprocessable()->assertJsonValidationErrors('batch_id');
         $this->getJson('/center-api/onboarding')->assertOk()
             ->assertJsonPath('center.spoc_phone', '9876543210')
             ->assertJsonPath('center.spoc_email', 'asha@example.com');

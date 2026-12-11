@@ -102,7 +102,7 @@ class OtpDeliveryTest extends TestCase
             return Http::response(['status'=>'success','messageId'=>'early-id'],202);
         });
         $challenge = $this->send()->assertOk()->json('challenge_id');
-        $this->postJson('/auth/otp/status',['challenge_id'=>$challenge])->assertOk()->assertJsonPath('delivery_status','delivered')->assertSee('Code delivered');
+        $this->postJson('/auth/otp/status',['challenge_id'=>$challenge])->assertOk()->assertJsonPath('delivery_status','delivered')->assertSee('Your code has been delivered.');
         $this->withCookie(session()->getName(),str_repeat('z',40));
         $this->postJson('/auth/otp/status',['challenge_id'=>$challenge])->assertUnprocessable();
     }

@@ -1,0 +1,35 @@
+TAP version 13
+# Subtest: document selection enforces formats, nonempty files and the server size limit
+ok 1 - document selection enforces formats, nonempty files and the server size limit
+  ---
+  duration_ms: 6.8946
+  ...
+# Subtest: selected file state renders from parent data after the step is revisited
+ok 2 - selected file state renders from parent data after the step is revisited
+  ---
+  duration_ms: 24.9529
+  ...
+# Subtest: refresh restores role-scoped form data and current step without secrets or legal consent
+ok 3 - refresh restores role-scoped form data and current step without secrets or legal consent
+  ---
+  duration_ms: 11.4343
+  ...
+# Subtest: expired or malformed registration drafts are not restored
+ok 4 - expired or malformed registration drafts are not restored
+  ---
+  duration_ms: 2.8187
+  ...
+# Subtest: date-only serialization preserves the calendar day and rejects invalid dates
+ok 5 - date-only serialization preserves the calendar day and rejects invalid dates
+  ---
+  duration_ms: 3.8902
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 946.9386

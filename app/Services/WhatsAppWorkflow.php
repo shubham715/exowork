@@ -30,6 +30,7 @@ class WhatsAppWorkflow
         app(CommunicationSettings::class)->apply();
         $this->settings = app(CommunicationSettings::class)->get('whatsapp_workflow');
         $cloud = app(WhatsAppCloud::class);
+        app(InterviewTemplateApprovalSync::class)->refresh($cloud);
         if (config('whatsapp.provider') === 'gupshup' && ! config('whatsapp.gupshup_automation_enabled')) return;
         if ($cloud->missing()) return;
         $start = $this->settings['start_at'] ?? now()->toDateTimeString();

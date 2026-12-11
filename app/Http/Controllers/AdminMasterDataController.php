@@ -10,7 +10,7 @@ use Illuminate\Validation\Rule;
 
 class AdminMasterDataController extends Controller
 {
-    private const TYPES = ['qualification', 'experience_level', 'industry', 'language', 'state', 'district'];
+    private const TYPES = ['qualification', 'experience_level', 'industry', 'language', 'skill', 'state', 'district'];
 
     private function authorizeManage(Request $request): void
     {

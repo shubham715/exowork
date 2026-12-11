@@ -1,0 +1,10 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {MemoryRouter} from 'react-router-dom';
+import axios from 'axios';
+import CandidateProfile from '../resources/js/pages/candidate/CandidateProfile.jsx';
+const candidate={first_name:'Asha',last_name:'Sharma',full_name:'Asha Sharma',candidate_code:'SYNTHETIC PREVIEW',whatsapp:'9000000000',email:'candidate@example.com',gender:'Female',age:25,date_of_birth:'2001-04-12',qualification:'Graduate',qualification_option_id:1,education_details:{institution:'Example College',course:'BSc',specialization:'Computer science',completionMonth:'June',completionYear:'2023',medium:'English'},state:'Rajasthan',state_id:1,district:'Jaipur',district_id:1,district_is_custom:false,current_location:'Jaipur',permanent_location:'Jaipur',preferred_locations:['Jaipur, Rajasthan'],relocation_preference:'No',skills:'Communication, Customer service',experience_type:'Experienced',experience_level_option_id:2,experience_details:'Customer support and daily operations.',recent_company:'Example Industries',work_started_month:'2023-07',expected_monthly_salary:25000,availability:'Yes',preferred_industry:'All industries',industry_option_id:3,languages:['Hindi','English'],photo_consent:true,call_consent:true,sms_consent:false,whatsapp_consent:true,email_consent:true,location_consent:true};
+const masters={states:[],qualifications:[{id:1,name:'Graduate'}],experience_levels:[{id:2,name:'Experienced'}],industries:[{id:3,name:'All industries'}],languages:[{id:4,name:'Hindi'},{id:5,name:'English'}],candidate_skills:[{id:6,name:'Communication'},{id:7,name:'Customer service'}]};
+axios.get=async url=>({data:url.includes('profile/details')?{candidate}:url.includes('districts')?{districts:[]}:masters});
+axios.patch=async (url,payload)=>({data:{candidate:{...candidate,...payload}}});
+createRoot(document.getElementById('root')).render(<MemoryRouter><div className="role-shell" style={{display:'block'}}><main className="role-page" style={{margin:0,padding:24}}><CandidateProfile/></main></div></MemoryRouter>);

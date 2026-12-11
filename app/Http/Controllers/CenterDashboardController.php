@@ -105,7 +105,7 @@ class CenterDashboardController extends Controller
             ->get(['j.id', 'j.title', 'j.industry', 'j.state', 'j.district', 'j.location', 'j.openings', 'e.name as employer_name']);
         $jobs = $jobs->map(function ($job) use ($membership) {
             $fits = DB::table('candidates')->where(fn ($q) => $q->whereNull('call_status')->orWhere('call_status', '!=', 'not_looking'))->where('training_center_id', $membership->id)->whereNull('deleted_at')->where('availability', 'Yes')->where('training_status', 'Completed');
-            if ($job->industry) $fits->whereRaw('lower(preferred_industry) = ?', [mb_strtolower($job->industry)]);
+            if ($job->industry) $fits->where(fn ($q) => $q->whereRaw('lower(preferred_industry) = ?', [mb_strtolower($job->industry)])->orWhereRaw('lower(preferred_industry) = ?', ['all industries']));
             $job->candidate_fit_count = $fits->count();
             return $job;
         })->filter(fn ($job) => $job->candidate_fit_count > 0)->values();

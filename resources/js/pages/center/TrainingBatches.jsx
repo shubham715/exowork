@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React,{useEffect,useMemo,useState}from'react';
 
 import{useNavigate}from'react-router-dom';
@@ -68,7 +69,7 @@ export default function TrainingBatches(){
 
     {error&&<p role="alert">{error}<button type="button" onClick={()=>load().catch(()=>{})}>Retry</button></p>}
 
-    {loading&&<p role="status">Loading batches…</p>}
+    {loading&&<LoadingSkeleton label="Loading batches…"/>}
 
     <div className="workspace-stats"><article><CalendarDays/><span>Total batches<b>{stats.total}</b></span></article><article><Clock3/><span>Ongoing<b>{stats.ongoing}</b></span></article><article><AlertTriangle/><span>Ending in 15 days<b>{stats.soon}</b></span></article><article><Users/><span>Linked candidates<b>{stats.trainees}</b></span></article></div>
 

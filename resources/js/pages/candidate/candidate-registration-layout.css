@@ -1,0 +1,271 @@
+/* Final candidate-only rules: legacy authentication styles must not resize this form. */
+/* Optional documents: paired uploads, separate identity field, content-sized card. */
+.candidate-register .reg-form.reg-document-form{align-self:start}
+.candidate-register.auth-registration .reg-document-form .reg-document-fields{min-height:0;gap:24px}
+.candidate-register .reg-document-section{display:grid;gap:18px;min-width:0}
+.candidate-register .reg-document-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.candidate-register .reg-document-upload{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:14px;padding:20px;border:1px dashed #cbd5e1;border-radius:12px;background:#fff}
+.candidate-register .reg-document-upload.has-file{border-style:solid;background:#f9fafb}
+.candidate-register .reg-document-upload.has-error{border-color:var(--color-danger)}
+.candidate-register .reg-document-upload-head{display:flex;align-items:flex-start;gap:12px;min-width:0;width:100%}.candidate-register .reg-document-upload-head>div{flex:1;min-width:0}
+.candidate-register .reg-document-icon{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:9px;background:#edf1ff;color:var(--color-primary-600)}
+.candidate-register .reg-document-icon svg{width:20px;height:20px}
+.candidate-register .reg-document-upload h4{margin:0;font:500 14px/1.5 'DM Sans',sans-serif;color:#344054;overflow-wrap:normal;word-break:normal}
+.candidate-register .reg-document-optional,.candidate-register .reg-document-upload small{font:400 12px/1.5 'DM Sans',sans-serif;color:#667085}
+.candidate-register .reg-document-upload>p{margin:0;font:400 12px/1.5 'DM Sans',sans-serif;color:#667085}
+.candidate-register .reg-document-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.candidate-register .reg-document-actions .btn{white-space:normal;text-align:left}
+.candidate-register .reg-document-file{min-width:0;max-width:100%;display:grid;gap:4px}
+.candidate-register .reg-document-file strong{font:500 14px/1.5 'DM Sans',sans-serif;color:#19243b;overflow-wrap:anywhere}
+.candidate-register .reg-document-identity{padding-top:24px;border-top:1px solid #e4e7ec}
+.candidate-register .reg-document-identity .reg-field{max-width:420px}
+.candidate-register .reg-document-notice{display:flex;align-items:flex-start;gap:10px;padding:14px 16px;border-radius:10px;background:#f4f6fa;color:#667085}
+.candidate-register .reg-document-notice>svg{flex:0 0 18px;width:18px;height:18px;color:var(--color-primary-600);margin-top:2px}
+.candidate-register .reg-document-notice p{margin:0;font:400 12px/1.6 'DM Sans',sans-serif}
+.candidate-register .reg-document-notice strong{display:block;margin-bottom:3px;font-weight:500;color:#344054}
+.candidate-register .reg-document-upload .reg-error{color:var(--color-danger)}
+.candidate-register .reg-document-actions button:focus-visible{outline:2px solid var(--color-primary-600);outline-offset:3px}
+@media(max-width:1050px){.candidate-register .reg-document-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:800px) and (min-width:601px){.candidate-register .reg-document-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.candidate-register .reg-document-upload{padding:16px}.candidate-register .reg-document-identity .reg-field{max-width:none}}
+.candidate-register.auth-registration{color:#19243b;font:400 14px/1.5 'DM Sans',sans-serif}
+.candidate-register.auth-registration .reg-top{height:72px;min-height:72px;padding:10px 28px;display:grid;grid-template-columns:1fr auto 1fr;gap:16px}
+.candidate-register.auth-registration .reg-top>a{justify-self:start;display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:13px;font-weight:500;white-space:nowrap}
+.candidate-register.auth-registration .reg-top>a span{display:inline;width:auto;height:auto;background:none;color:inherit}
+.candidate-register.auth-registration .reg-top .reg-brand{width:110px;justify-self:center;margin:0}
+.candidate-register.auth-registration .reg-top .reg-brand .exowork-logo{height:48px;max-height:48px;max-width:110px}
+.candidate-register.auth-registration .draft-status{justify-self:end;min-width:0}
+.candidate-register.auth-registration .reg-top .reg-draft-top{width:auto;font-size:13px!important}
+.candidate-register.auth-registration .reg-aside{background:linear-gradient(145deg,#142544,#1f396b)}
+.candidate-register.auth-registration .reg-aside :is(p,small){font-size:12px;font-weight:400;color:#c0cce2}
+.candidate-register.auth-registration .reg-form-head h2{font-size:28px!important;line-height:1.25!important;font-weight:700!important;letter-spacing:-.4px!important;color:#19243b!important}
+.candidate-register.auth-registration .reg-form-head p{font-size:14px;line-height:1.55;color:#667085}
+.candidate-register.auth-registration .reg-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.candidate-register.auth-registration .reg-fields :is(label>span,.field-label){font-size:14px!important;font-weight:500!important;color:#344054}
+.candidate-register.auth-registration .reg-fields :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select){height:42px;min-height:42px;font-size:14px!important;font-weight:400;border:1px solid #d0d5dd;padding:8px 12px;border-radius:8px;color:#19243b}
+.candidate-register.auth-registration .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px!important;padding:10px 16px;white-space:nowrap;font-size:14px!important;font-weight:600!important;line-height:1.4;border-radius:8px}
+.candidate-register.auth-registration .btn.primary{background:var(--color-primary-600);border-color:var(--color-primary-600);color:white}
+.candidate-register.auth-registration .btn.primary:hover:not(:disabled){background:#2449c9;border-color:#2449c9}
+.candidate-register.auth-registration .btn.ghost{background:white;border-color:#d0d5dd;color:#475467}
+.candidate-register.auth-registration .reg-top .btn{min-height:40px!important;padding:8px 12px}
+.candidate-register.auth-registration .reg-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap}
+.candidate-register.auth-registration .reg-footer>div{display:flex;gap:10px;flex-wrap:nowrap;width:auto}
+.candidate-register.auth-registration .verified-number{margin:20px 32px 0;padding:10px 12px;gap:8px;flex-wrap:wrap;font-size:13px;border-radius:8px}
+.candidate-register.auth-registration .verified-number b{font-size:12px;font-weight:500}
+.reg-photo-upload{position:relative;display:grid;grid-template-columns:80px minmax(0,1fr) auto;align-items:center;gap:18px;padding:20px;margin-bottom:4px;border:1px solid #e4e7ec;border-radius:12px;background:#f9fafb}
+.reg-photo-preview{display:grid;place-items:center;width:80px;height:80px;overflow:hidden;border:1px solid #dce3ee;border-radius:50%;background:#edf1ff;color:#7283a4}
+.reg-photo-preview img{width:100%;height:100%;object-fit:cover}
+.reg-photo-copy{min-width:0}
+.reg-photo-copy h3{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 4px;font:600 14px/1.4 'DM Sans',sans-serif;color:#19243b}
+.reg-photo-copy h3 span{font-size:11px;font-weight:400;color:#667085}
+.reg-photo-copy p{margin:0;color:#667085;font-size:13px;line-height:1.5}
+.reg-photo-copy small{display:block;margin-top:5px;font-size:11px;color:#667085;overflow-wrap:anywhere}
+.reg-photo-actions{display:grid;justify-items:center;gap:4px}
+.candidate-register .reg-photo-remove{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:32px;padding:4px 8px;background:transparent;border:0;color:#667085;font:400 12px 'DM Sans',sans-serif;cursor:pointer}
+.reg-photo-input,.reg-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.candidate-register .reg-photo-upload.has-error{border-color:var(--color-danger)}
+.reg-photo-upload .reg-error{grid-column:1/-1;margin:0}
+.candidate-register .reg-form{scroll-margin-top:88px}
+@media(max-width:1050px){.reg-photo-upload{grid-template-columns:64px minmax(0,1fr);gap:14px}.reg-photo-preview{width:64px;height:64px}.reg-photo-actions{grid-column:2;display:flex;justify-content:flex-start;gap:8px}}
+@media(max-width:800px){
+ .candidate-register.auth-registration>main{margin:14px auto 0;padding:0 16px 24px;gap:14px}
+ .candidate-register.auth-registration .reg-aside{position:static;padding:14px 20px;border:1px solid #e4e7ec;border-radius:12px;background:white;box-shadow:none}
+ .candidate-register.auth-registration .reg-aside>:is(.reg-kicker,h1,p,nav,.privacy-note){display:none}
+ .candidate-register.auth-registration .reg-progress{margin:0}
+ .candidate-register.auth-registration .reg-progress :is(b,span){color:#475467;font-size:12px;font-weight:500}
+ .candidate-register.auth-registration .reg-progress>i{height:5px;margin-top:8px;background:#edf1ff}
+ .candidate-register.auth-registration .reg-progress em{background:var(--color-primary-600)}
+ .candidate-register.auth-registration .reg-fields{min-height:0}
+}
+@media(max-width:600px){
+ .candidate-register.auth-registration .reg-top{height:60px;min-height:60px;padding:6px 16px;gap:8px;grid-template-columns:minmax(55px,1fr) 76px minmax(100px,1fr)}
+ .candidate-register.auth-registration .reg-top>a{width:auto;flex:auto;font-size:12px}
+ .candidate-register.auth-registration .reg-top .reg-brand{width:76px}
+ .candidate-register.auth-registration .reg-top .reg-brand .exowork-logo{max-width:76px;height:40px;max-height:40px}
+ .candidate-register.auth-registration .reg-top .reg-draft-top{font-size:12px!important;padding:8px 10px;gap:5px}
+ .candidate-register.auth-registration .reg-top .reg-draft-top svg{width:15px;height:15px}
+ .candidate-register.auth-registration .reg-form{border-radius:14px;overflow:visible;scroll-margin-top:74px}
+ .candidate-register.auth-registration .reg-form-head{padding:20px;min-height:0}
+ .candidate-register.auth-registration .reg-form-head h2{font-size:22px!important;letter-spacing:-.3px!important}
+ .candidate-register.auth-registration .reg-form-head>span{font-size:10px;font-weight:600}
+ .candidate-register.auth-registration .reg-form-head p{font-size:13px;margin-top:6px;line-height:1.5}
+ .candidate-register.auth-registration .reg-fields,.candidate-register.auth-registration .consent-review{grid-template-columns:minmax(0,1fr);padding:16px;gap:14px}
+ .candidate-register.auth-registration .reg-fields :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select){font-size:14px!important;height:44px;min-height:44px}
+ .candidate-register.auth-registration .reg-fields :is(label>span,.field-label){font-size:13px!important}
+ .candidate-register.auth-registration .exo-date-field>label{font-size:13px}
+ .candidate-register.auth-registration .exo-date-open{height:38px;width:38px}
+ .candidate-register.auth-registration .reg-photo-upload{padding:16px;gap:10px 12px;margin:0}
+ .reg-photo-copy h3{font-size:13px;gap:5px}
+ .reg-photo-copy p{font-size:12px}
+ .reg-photo-actions{grid-column:1/-1}
+ .candidate-register.auth-registration .reg-photo-actions .btn{font-size:12px!important;min-height:40px!important;padding:8px 12px}
+ .candidate-register.auth-registration .verified-number{margin:16px 20px 0;font-size:12px;gap:6px}
+ .candidate-register.auth-registration .verified-number b{font-size:11px}
+ .candidate-register.auth-registration .reg-footer{position:sticky;bottom:0;z-index:15;margin-top:4px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-radius:0 0 14px 14px;background:#fff;box-shadow:0 -4px 14px #10182808;gap:12px}
+ .candidate-register.auth-registration .reg-footer>div{flex:1;justify-content:flex-end;min-width:0}
+ .candidate-register.auth-registration .reg-footer .reg-footer-draft{display:none}
+ .candidate-register.auth-registration .reg-footer>.btn{flex:0 0 auto;border-color:transparent;padding:10px 8px;font-size:13px!important}
+ .candidate-register.auth-registration .reg-footer .btn.primary{flex:1;min-height:46px!important;max-width:260px;padding:10px 12px;font-size:13px!important;white-space:normal;text-align:center}
+ .candidate-register.auth-registration .reg-footer .btn svg{width:17px;height:17px}
+ .candidate-register.auth-registration .location-permission{align-items:flex-start}
+ .candidate-register.auth-registration .location-permission b{font-size:13px}
+}
+
+.candidate-register .candidate-skills-field>label{display:block;margin-bottom:7px;font-size:14px;font-weight:500;color:#344054}
+.candidate-register .candidate-skills-field>small{display:block;font-size:12px;line-height:1.5;color:#667085;margin-top:6px}
+.candidate-register .exo-skills .exo-skills__control{min-height:44px;border:1px solid #d0d5dd;border-radius:8px;box-shadow:0 1px 2px #1018280a;background:white;cursor:text}
+.candidate-register .exo-skills .exo-skills__control--is-focused{border-color:var(--color-primary-600);box-shadow:0 0 0 4px #315be81f}
+.candidate-register .exo-skills .exo-skills__value-container{padding:6px 10px;gap:4px}
+.candidate-register .exo-skills .exo-skills__input-container{margin:0;padding:0;color:#19243b}
+.candidate-register .exo-skills .exo-skills__input-container input{height:auto;min-height:24px;font:400 14px/1.5 'DM Sans',sans-serif!important;border:0;padding:0;border-radius:0;box-shadow:none}
+.candidate-register .exo-skills .exo-skills__placeholder{font-size:14px;color:#98a2b3}
+.candidate-register .exo-skills .exo-skills__multi-value{margin:0;background:#edf1ff;border-radius:6px;color:#315be8}
+.candidate-register .exo-skills .exo-skills__multi-value__label{font-size:13px;padding:5px 6px;color:#315be8}
+.candidate-register .exo-skills .exo-skills__multi-value__remove{min-width:28px;justify-content:center;cursor:pointer}
+.candidate-register .exo-skills .exo-skills__menu{z-index:30;border:1px solid #e4e7ec;border-radius:10px;box-shadow:0 8px 24px #1018281f;overflow:hidden}
+.candidate-register .exo-skills .exo-skills__option{min-height:42px;padding:11px 14px;font-size:14px;cursor:pointer}
+.candidate-register .exo-skills .exo-skills__option--is-focused{background:#edf1ff;color:#19243b}
+.candidate-register .candidate-skills-field.has-error .exo-skills__control{border-color:var(--color-danger)}
+@media(max-width:600px){.candidate-register .candidate-skills-field>label{font-size:13px}.candidate-register .exo-skills .exo-skills__input-container input{font-size:14px!important}.candidate-register .exo-skills .exo-skills__placeholder{font-size:14px}}
+
+.candidate-register.auth-registration .reg-progress em{background:var(--color-primary-600)}
+.candidate-register.auth-registration .reg-fields :is(input,select,textarea):focus-visible{outline:2px solid var(--color-primary-600);outline-offset:2px;border-color:var(--color-primary-600)}
+
+/* Employability: choose industry, relevant skills, then work preferences. */
+.candidate-register .reg-work-fields{gap:28px}
+.candidate-register .reg-work-section{display:grid;gap:20px;min-width:0;padding-bottom:28px;border-bottom:1px solid #e4e7ec}
+.candidate-register .reg-section-heading{display:flex;gap:12px;align-items:flex-start}
+.candidate-register .reg-section-heading>span{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:8px;background:#edf1ff;color:var(--color-primary-600);font-size:11px;font-weight:600}
+.candidate-register .reg-section-heading h3{margin:0;color:#19243b;font:600 16px/1.4 'DM Sans',sans-serif}
+.candidate-register .reg-section-heading p{margin:4px 0 0;font-size:12px;line-height:1.6;color:#667085}
+.candidate-register .reg-work-section>.reg-field{max-width:100%}
+.candidate-register .reg-work-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 16px}
+.candidate-register .reg-language-section{min-width:0;margin:0;padding:0;border:0}
+.candidate-register .reg-language-section legend{margin-bottom:6px;font-size:14px;font-weight:500;color:#344054}
+.candidate-register .reg-language-section legend em{font-style:normal;color:var(--color-danger)}
+.candidate-register .reg-language-section>p{margin:0 0 14px;font-size:12px;color:#667085}
+.candidate-register .reg-language-section>div{display:flex;gap:8px;flex-wrap:wrap}
+.candidate-register .reg-language-section label{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:8px 12px;border:1px solid #e4e7ec;background:#fff;border-radius:8px;cursor:pointer}
+.candidate-register .reg-language-section label.selected{background:#edf1ff;border-color:#b9c8fa}
+.candidate-register.auth-registration .reg-language-section label>span{font-size:13px!important;font-weight:400!important;line-height:1.4;color:#475467}
+.candidate-register .reg-language-section input{width:16px;height:16px;margin:0;accent-color:var(--color-primary-600)}
+.candidate-register .exo-skills .exo-skills__control{border-radius:8px!important;min-height:44px!important;padding:0!important}
+.candidate-register .exo-skills .exo-skills__indicator-separator{display:none}
+.candidate-register .exo-skills .exo-skills__dropdown-indicator{padding:10px}
+.candidate-register .exo-skills .exo-skills__control--is-disabled{background:#f9fafb;cursor:not-allowed}
+@media(max-width:600px){.candidate-register .reg-work-fields{gap:24px}.candidate-register .reg-work-grid{grid-template-columns:minmax(0,1fr);gap:14px}.candidate-register .reg-work-section{gap:14px;padding-bottom:20px}.candidate-register .reg-section-heading h3{font-size:15px}.candidate-register .reg-language-section label{min-height:40px;padding:8px 10px}.candidate-register .reg-language-section legend{font-size:13px}}
+
+/* React Select's search input must not inherit the full-height text-field rules. */
+.candidate-register.auth-registration .reg-fields .exo-skills .exo-skills__input-container input{height:22px!important;min-height:22px!important;padding:0!important;margin:0!important;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;line-height:22px!important}
+
+/* Keep the calendar action centered in the compact registration field. */
+.candidate-register.auth-registration .exo-date-open{width:38px;height:38px}
+.candidate-register.auth-registration .reg-fields textarea{font-size:14px;line-height:1.5;padding:10px 12px}
+/* Compact registration dropdowns, including the searchable input. */
+.candidate-register .registration-select>label{display:block;margin-bottom:7px}
+.candidate-register .registration-select .reg-select__control{min-height:44px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;box-shadow:0 1px 2px #1018280a;font-size:14px;cursor:pointer}
+.candidate-register .registration-select .reg-select__control:hover{border-color:#98a2b3}
+.candidate-register .registration-select .reg-select__control--is-focused{border-color:var(--color-primary-600);box-shadow:0 0 0 3px #315be81f}
+.candidate-register .registration-select .reg-select__value-container{padding:6px 12px}
+.candidate-register .registration-select .reg-select__single-value{color:#19243b}
+.candidate-register .registration-select .reg-select__placeholder{color:#98a2b3}
+.candidate-register .registration-select .reg-select__indicator-separator{display:none}
+.candidate-register .registration-select .reg-select__dropdown-indicator{padding:10px;color:#667085}
+.candidate-register .registration-select .reg-select__input-container{margin:0;padding:0}
+.candidate-register.auth-registration .reg-fields .registration-select .reg-select__input-container input{height:22px!important;min-height:22px!important;padding:0!important;border:0!important;box-shadow:none!important;outline:0!important;line-height:22px!important}
+.candidate-register .registration-select.has-error .reg-select__control{border-color:var(--color-danger)}
+.candidate-register .registration-select .reg-select__control--is-disabled{background:#f9fafb;cursor:default}
+.candidate-register .registration-select>input{margin-top:8px}
+/* One border-box height for text fields and single-choice dropdowns at every breakpoint. */
+.candidate-register.auth-registration .reg-fields :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([role=combobox]),select){box-sizing:border-box;height:42px;min-height:42px;padding-top:8px;padding-bottom:8px}
+.candidate-register.auth-registration .registration-select .reg-select__control{box-sizing:border-box;height:42px!important;min-height:42px!important;padding:0!important}
+.candidate-register.auth-registration .reg-fields .registration-select .reg-select__value-container{padding:2px 12px!important}
+/* Gender: native radio behavior with compact icon cards. */
+.candidate-register .reg-gender{min-width:0;margin:0;padding:0;border:0}
+.candidate-register .reg-gender legend{padding:0;margin-bottom:7px;font-size:14px;font-weight:500;line-height:1.5;color:#344054}
+.candidate-register .reg-gender legend em{color:var(--color-danger);font-style:normal}
+.candidate-register .reg-gender-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.candidate-register .reg-gender-option{position:relative;min-width:0;cursor:pointer}
+.candidate-register .reg-gender-option>input{position:absolute;opacity:0;width:1px;height:1px;margin:0;padding:0;min-height:0}
+.candidate-register.auth-registration .reg-gender-content{display:flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;height:42px;min-height:42px;padding:6px 8px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;color:#667085;transition:background .15s,border-color .15s}
+.candidate-register.auth-registration .reg-gender-content>span{font-size:13px;font-weight:500;color:#344054}
+.candidate-register .reg-gender-content>svg{width:18px;height:18px;flex-shrink:0}
+.candidate-register .reg-gender-option:hover .reg-gender-content{border-color:#98a2b3;background:#f9fafb}
+.candidate-register .reg-gender-option.is-selected .reg-gender-content{border-color:var(--color-primary-600);background:var(--color-primary-050);color:var(--color-primary-600)}
+.candidate-register .reg-gender-option.is-selected .reg-gender-content>span{color:var(--color-primary-600)}
+.candidate-register .reg-gender-option>input:focus-visible+.reg-gender-content{outline:2px solid var(--color-primary-600);outline-offset:3px}
+.candidate-register .reg-gender-check{display:none}
+.candidate-register .reg-gender-option.is-selected .reg-gender-check{display:flex;align-items:center}
+.candidate-register .reg-gender-check svg{width:13px;height:13px}
+.candidate-register .reg-gender.has-error .reg-gender-content{border-color:var(--color-danger)}
+@media(max-width:600px){.candidate-register .reg-gender legend{font-size:13px}.candidate-register .reg-gender-options{gap:6px}.candidate-register.auth-registration .reg-gender-content{gap:5px;padding:8px 6px}}
+@media(prefers-reduced-motion:reduce){.candidate-register .reg-gender-content{transition:none}}
+/* Both searchable and non-searchable Select inputs must stay inside the centered value row. */
+.candidate-register.auth-registration .reg-fields .registration-select .reg-select__value-container{height:40px;min-height:0;box-sizing:border-box;align-items:center;padding:0 12px!important;line-height:20px}
+.candidate-register.auth-registration .reg-fields .registration-select .reg-select__value-container input{box-sizing:border-box;height:20px!important;min-height:20px!important;max-height:20px;margin:0!important;padding:0!important;border:0!important;outline:0!important;box-shadow:none!important;line-height:20px!important}
+.candidate-register .registration-select :is(.reg-select__single-value,.reg-select__placeholder){margin:0;line-height:20px;align-self:center}
+.candidate-register .registration-select .reg-select__input-container{line-height:20px;align-self:center}
+/* Every registration step shares the same compact field dimensions. */
+.candidate-register.auth-registration .reg-fields :is(.reg-field>input,.reg-field>textarea){font-size:14px!important;line-height:20px}
+.candidate-register.auth-registration .exo-skills .exo-skills__control{min-height:42px!important;padding:0!important;border-radius:8px!important;font-size:14px}
+.candidate-register.auth-registration .exo-skills .exo-skills__value-container{padding:4px 12px;gap:4px;min-height:40px;box-sizing:border-box;align-items:center}
+.candidate-register.auth-registration .exo-skills :is(.exo-skills__placeholder,.exo-skills__input-container){margin:0;padding:0;line-height:20px;font-size:14px}
+.candidate-register.auth-registration .exo-skills .exo-skills__dropdown-indicator{padding:8px}
+.candidate-register.auth-registration .reg-fields .exo-skills .exo-skills__input-container input{height:20px!important;min-height:20px!important;line-height:20px!important}
+.candidate-register.auth-registration .preferred-districts .registration-select>label{display:block;margin-bottom:7px}
+.candidate-register.auth-registration .preferred-districts>.registration-select{min-width:0}
+/* Mobile registration is one continuous white page. */
+@media(max-width:600px){
+ body:has(.candidate-register.auth-registration){background:#fff}
+ .candidate-register.auth-registration{min-height:100dvh;background:#fff}
+ .candidate-register.auth-registration>main{margin:0;padding:0;gap:0;background:#fff}
+ .candidate-register.auth-registration .reg-aside{padding:14px 16px;border:0;border-bottom:1px solid #e4e7ec;border-radius:0;background:#fff;box-shadow:none}
+ .candidate-register.auth-registration .reg-form{border:0;border-radius:0;background:#fff;box-shadow:none}
+ .candidate-register.auth-registration .reg-form-head{padding:20px 16px}
+ .candidate-register.auth-registration .reg-footer{margin-top:0;border-radius:0;background:#fff;box-shadow:none}
+}
+/* Keep the form layout stable while saved fields load, without a restoration splash. */
+.reg-loading .reg-loading-bar,.reg-loading .reg-loading-control{background:#eef1f5;border-radius:5px}
+.reg-loading .reg-loading-bar{height:12px;width:70%;margin-bottom:10px}
+.reg-loading .reg-loading-title{height:27px;width:60%;margin:8px 0 12px}
+.reg-loading .reg-loading-kicker{height:9px;width:75px}
+.reg-loading .reg-loading-description{width:75%;margin-bottom:0}
+.reg-loading .reg-loading-label{height:12px;width:100px;margin-bottom:8px}
+.reg-loading .reg-loading-control{height:42px;border:1px solid #e4e7ec;border-radius:8px;background:#f8fafc}
+.reg-loading .reg-aside .reg-loading-bar{background:#ffffff26}
+@media(max-width:800px){.reg-loading .reg-aside .reg-loading-title{display:none}.reg-loading .reg-aside .reg-loading-bar{height:5px;width:100%;margin:0;background:#edf1ff}}
+/* Education follows the chosen level, with compact, keyboard-accessible option pills. */
+.candidate-register .reg-education{min-width:0;padding-top:18px;border-top:1px solid #e4e7ec}
+.candidate-register .reg-education-levels{min-width:0;margin:0;padding:0;border:0}
+.candidate-register .reg-education-levels legend{padding:0;margin-bottom:9px;color:#344054;font-size:14px;font-weight:500}
+.candidate-register .reg-education-levels em{color:var(--color-danger);font-style:normal}
+.candidate-register .reg-education-levels>div{display:flex;flex-wrap:wrap;gap:7px}
+.candidate-register .reg-education-levels label{position:relative;cursor:pointer}
+.candidate-register .reg-education-levels input{position:absolute;width:1px;height:1px;opacity:0;margin:0;padding:0}
+.candidate-register.auth-registration .reg-education-levels label>span{display:flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid #d0d5dd;border-radius:20px;color:#475467!important;font-size:13px!important;font-weight:400!important;line-height:1.4;background:#fff}
+.candidate-register .reg-education-levels input:checked+span{border-color:var(--color-primary-600);background:var(--color-primary-050);color:var(--color-primary-600)!important}
+.candidate-register .reg-education-levels input:focus-visible+span{outline:2px solid var(--color-primary-600);outline-offset:3px}
+.candidate-register .reg-education-levels label:hover>span{border-color:#98a2b3}
+.candidate-register .reg-education-hint{margin:12px 0;color:#667085;font-size:12px;line-height:1.5}
+.candidate-register .reg-education-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.candidate-register .reg-education-grid input:disabled{background:#f9fafb;color:#98a2b3}
+@media(max-width:600px){.candidate-register .reg-education{padding-top:14px}.candidate-register .reg-education-grid{grid-template-columns:minmax(0,1fr);gap:14px}.candidate-register .reg-education-levels legend{font-size:13px}}
+.candidate-register .reg-education-dates{grid-column:1/-1;min-width:0;border:0;margin:0;padding:0}
+.candidate-register .reg-education-dates legend{padding:0;margin:0 0 8px;color:#344054;font-size:14px;font-weight:500}
+.candidate-register .reg-education-dates>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:600px){.candidate-register .reg-education-dates legend{font-size:13px}.candidate-register .reg-education-dates>div{gap:12px}}
+/* File actions share consistent outlined buttons and mobile alignment. */
+.candidate-register .reg-photo-remove,.candidate-register .reg-document-remove{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:10px 14px;border:1px solid var(--color-danger,#d64d58);border-radius:8px;background:#fff;color:var(--color-danger,#d64d58);font:600 14px/1.4 'DM Sans',sans-serif;box-sizing:border-box;cursor:pointer}.candidate-register .reg-photo-remove:hover,.candidate-register .reg-document-remove:hover{background:#fff4f5;border-color:var(--color-danger,#d64d58);color:var(--color-danger,#d64d58)}.candidate-register .reg-photo-remove:focus-visible,.candidate-register .reg-document-remove:focus-visible{outline:3px solid #d64d5833;outline-offset:2px}.candidate-register .reg-photo-remove:disabled,.candidate-register .reg-document-remove:disabled{opacity:.6;cursor:wait}.candidate-register .reg-photo-actions{gap:8px}.candidate-register .reg-photo-actions>.btn{min-height:44px;box-sizing:border-box}
+@media(max-width:600px){.candidate-register.auth-registration .reg-photo-upload{grid-template-columns:56px minmax(0,1fr);align-items:center;gap:14px 12px;padding:14px}.candidate-register .reg-photo-preview{width:56px;height:56px;align-self:center}.candidate-register .reg-photo-copy{align-self:center}.candidate-register .reg-photo-copy h3{gap:4px 7px;margin-bottom:4px}.candidate-register .reg-photo-copy p{font-size:12px;line-height:1.5}.candidate-register .reg-photo-copy small{margin-top:4px;font-size:11px}.candidate-register.auth-registration .reg-photo-actions{grid-column:1/-1;display:flex;align-items:stretch;gap:10px;width:100%;justify-content:flex-start}.candidate-register.auth-registration .reg-photo-actions>.btn{flex:1;justify-content:center;min-height:44px;padding:10px 8px;font-size:13px}.candidate-register .reg-document-actions{width:100%;align-items:stretch}.candidate-register .reg-document-actions>.btn{justify-content:center;min-height:44px}}
+/* Keep file actions distinct from the more specific shared auth button rules. */
+.candidate-register.auth-registration .reg-form .reg-photo-actions>.btn{height:44px!important;min-height:44px!important}
+.candidate-register.auth-registration .reg-form :is(.reg-photo-remove.btn,.reg-document-remove.btn){border:1px solid #d64d58!important;color:#d64d58!important;background:#fff!important}
+.candidate-register.auth-registration .reg-form :is(.reg-photo-remove.btn,.reg-document-remove.btn):hover:not(:disabled){background:#fff4f5!important;border-color:#d64d58!important;color:#c03844!important}
+/* Compact document cards with one action row and no repeated format line. */
+.candidate-register.auth-registration .reg-document-upload{padding:14px;gap:10px;border-radius:10px}.candidate-register .reg-document-upload-head{gap:10px;align-items:center}.candidate-register .reg-document-upload-head>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}.candidate-register .reg-document-icon{flex-basis:30px;height:30px;border-radius:7px}.candidate-register .reg-document-icon svg{width:17px;height:17px}.candidate-register .reg-document-file{gap:2px}.candidate-register .reg-document-file strong{font-size:13px;line-height:1.45}.candidate-register.auth-registration .reg-document-actions{display:flex;flex-wrap:nowrap;width:100%;gap:6px;margin-top:2px}.candidate-register.auth-registration .reg-form .reg-document-actions>.btn{flex:1;min-width:0;min-height:40px;height:40px;padding:8px 6px;font-size:12px!important;line-height:1.3;white-space:nowrap;justify-content:center;text-align:center;gap:4px;box-sizing:border-box}.candidate-register .reg-document-actions>.btn svg{width:13px;height:13px;flex-shrink:0}.candidate-register .reg-document-optional{font-size:11px}
+@media(max-width:600px){.candidate-register.auth-registration .reg-document-upload{padding:12px;gap:9px}.candidate-register .reg-document-grid{gap:12px}}
+.candidate-register .reg-personal-tabs{display:flex;gap:8px;margin-top:18px;padding-top:16px;border-top:1px solid #e4e7ec}.candidate-register .reg-personal-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;padding:8px 12px;border:1px solid #e4e7ec;border-radius:8px;background:#fff;color:#667085;font:500 13px/1.4 'DM Sans',sans-serif;min-height:42px;cursor:pointer}.reg-personal-tabs button>span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#f2f4f7;color:inherit;font-size:11px}.candidate-register .reg-personal-tabs button[aria-current=step]{border-color:#cbd6ff;background:#edf1ff;color:#315be8}.candidate-register .reg-personal-tabs button[aria-current=step]>span{background:#315be8;color:#fff}.reg-personal-tabs button:focus-visible{outline:3px solid #315be833;outline-offset:2px}.candidate-register .reg-extra-contact{border-top:1px solid #e4e7ec;padding-top:14px;margin-top:2px}.candidate-register .reg-extra-contact summary{cursor:pointer;font:500 14px/1.5 'DM Sans',sans-serif;color:#344054;padding:4px 0}.reg-extra-contact summary>span{font-size:11px;color:#667085;font-weight:400;margin-left:6px}.candidate-register .reg-extra-contact>p{font-size:12px;color:#667085;margin:8px 0 14px}.reg-extra-contact>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.candidate-register .reg-education-fields .reg-education{padding-top:0;border-top:0;margin-top:0}@media(max-width:600px){.candidate-register .reg-personal-tabs{margin-top:14px;padding-top:12px;gap:7px}.candidate-register .reg-personal-tabs button{padding:8px 6px;font-size:12px}.reg-extra-contact>div{grid-template-columns:minmax(0,1fr);gap:14px}.candidate-register .reg-extra-contact summary{font-size:13px}}
+.candidate-register.auth-registration .reg-top.reg-top-autosave{display:flex;align-items:center;justify-content:space-between;gap:16px}.candidate-register .reg-top-autosave .reg-session-actions{display:flex;align-items:center;gap:14px;min-width:0}.candidate-register .reg-session-actions>small{font:400 12px/1.4 'DM Sans',sans-serif;color:#667085}.candidate-register .reg-session-actions>.btn{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;min-height:40px}.candidate-register .reg-top-autosave .reg-brand{flex-shrink:0}@media(max-width:600px){.candidate-register.auth-registration .reg-top.reg-top-autosave{padding:8px 16px;height:64px}.candidate-register .reg-top-autosave .reg-session-actions{gap:8px}.candidate-register .reg-session-actions>small{font-size:10px;text-align:right;max-width:120px}.candidate-register .reg-session-actions>.btn{padding:8px 10px;font-size:12px;min-height:40px}}
+/* Desktop photo actions form one balanced row beside the profile details. */
+@media(min-width:1051px){.candidate-register.auth-registration .reg-photo-upload{grid-template-columns:64px minmax(0,1fr) auto;gap:16px;padding:16px;align-items:center}.candidate-register .reg-photo-preview{width:64px;height:64px}.candidate-register.auth-registration .reg-photo-actions{grid-column:3;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px;width:288px}.candidate-register.auth-registration .reg-photo-actions>.btn{width:100%;margin:0;justify-content:center;padding:10px!important;font-size:13px!important;white-space:nowrap}}
+.candidate-register .reg-personal-basic-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;min-width:0;align-items:start}.candidate-register .reg-personal-fields>.reg-gender{grid-column:1/-1;width:100%;max-width:440px;min-width:0}@media(max-width:600px){.candidate-register .reg-personal-basic-row{grid-template-columns:minmax(0,1fr);gap:14px}.candidate-register .reg-personal-fields>.reg-gender{max-width:none}}

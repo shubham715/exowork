@@ -152,4 +152,21 @@ class EmployerShortlistEventTest extends TestCase {
         $this->assertDatabaseHas('whatsapp_messages',['id'=>$message->id,'status'=>'skipped','error_code'=>'EVENT_CHANGED']);
     }
 
+    public function test_preenabled_template_automatically_becomes_ready_after_exact_provider_approval(): void {
+        $spec=WhatsAppTemplateCatalog::get('interview_invitation');
+        DB::table('whatsapp_templates')->where('system_key','interview_invitation')->update(['meta_status'=>'PENDING','review_status'=>'approved']);
+        app(WhatsAppCloud::class)->shouldReceive('manageTemplates')->once()->andReturn([['id'=>'approved-template','name'=>$spec['name'],'language'=>$spec['language'],'category'=>$spec['category'],'status'=>'APPROVED','components'=>[['type'=>'BODY','text'=>$spec['body']],['type'=>'BUTTONS','buttons'=>$spec['buttons']]]]]);
+        $this->getJson($this->url().'/context')->assertOk()->assertJsonPath('template.ready',true)->assertJsonPath('template.key','interview_invitation');
+        $this->assertDatabaseHas('whatsapp_templates',['system_key'=>'interview_invitation','review_status'=>'approved','meta_status'=>'APPROVED']);
+    }
+    public function test_auto_approval_never_enables_changed_content_or_admin_disabled_template(): void {
+        $spec=WhatsAppTemplateCatalog::get('interview_invitation');
+        DB::table('whatsapp_templates')->where('system_key','interview_invitation')->update(['meta_status'=>'PENDING','review_status'=>'approved']);
+        app(WhatsAppCloud::class)->shouldReceive('manageTemplates')->once()->andReturn([['id'=>'changed-template','name'=>$spec['name'],'language'=>$spec['language'],'category'=>$spec['category'],'status'=>'APPROVED','components'=>[['type'=>'BODY','text'=>'Changed content'],['type'=>'BUTTONS','buttons'=>$spec['buttons']]]]]);
+        $this->getJson($this->url().'/context')->assertOk()->assertJsonPath('template.ready',false);
+        $this->assertDatabaseHas('whatsapp_templates',['system_key'=>'interview_invitation','review_status'=>'pending','meta_status'=>'CONTENT_MISMATCH']);
+        DB::table('whatsapp_templates')->where('system_key','interview_invitation')->update(['review_status'=>'rejected']);
+        $this->getJson($this->url().'/context')->assertOk()->assertJsonPath('template.ready',false);
+    }
+
 }

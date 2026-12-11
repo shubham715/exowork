@@ -1,3 +1,4 @@
+import LoadingSkeleton from './LoadingSkeleton.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { MessageCircle, RefreshCw } from 'lucide-react';
@@ -50,7 +51,7 @@ export default function WhatsAppMessage({ code, audience = 'admin', onConsentCha
     return <>
         <button type="button" className="btn whatsapp-button" onClick={start} disabled={disabled} title={disabled ? 'Candidate WhatsApp consent is required' : 'Send an approved WhatsApp template'}><MessageCircle size={16} />{label}</button>
         <Modal open={open} onClose={close} title="Send WhatsApp message" sub="Send an approved template from EXOWORK’s business number." className="whatsapp-dialog">
-            {loading && <p role="status">Loading WhatsApp configuration and templates…</p>}
+            {loading && <LoadingSkeleton label="Loading WhatsApp configuration and templates…"/>}
             {error && <p className="whatsapp-error" role="alert">{error}</p>}
             {notice && <p className="whatsapp-notice" role="status">{notice}</p>}
             {context && <>

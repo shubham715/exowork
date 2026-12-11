@@ -65,6 +65,9 @@ class AuthSessionController extends Controller
 
     public function destroy(Request $request): JsonResponse
     {
+        foreach ((array) $request->session()->get('registration_verifications', []) as $token) {
+            if (is_string($token)) \Illuminate\Support\Facades\Cache::forget('registration-proof:'.hash('sha256', $token));
+        }
         Auth::guard('web')->logout();
         Auth::guard('candidate')->logout();
         $request->session()->invalidate();

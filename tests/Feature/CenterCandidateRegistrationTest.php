@@ -63,37 +63,49 @@ class CenterCandidateRegistrationTest extends TestCase
         $this->assertNull($newCandidate->terms_accepted_at);
         $this->assertSame($centerId, $newCandidate->training_center_id);
         $newCandidate->delete();
-        $invite = $this->getJson('/center-api/candidates/invite')->assertOk()->json('url');
+        $invite = $this->getJson('/center-api/candidates/invite?batch_id='.$batchId)->assertOk()->json('url');
+        $this->getJson('/center-api/candidates/invite')->assertUnprocessable()->assertJsonValidationErrors('batch_id');
+        $this->getJson('/center-api/candidates/invite?batch_id=999999')->assertUnprocessable();
         parse_str(parse_url($invite, PHP_URL_QUERY), $inviteQuery);
         $sample = $this->get('/center-api/candidates/csv?sample=1')->assertOk()->assertDownload('candidate-template.csv')->streamedContent();
         $this->assertStringContainsString('candidate_code,first_name,last_name', $sample);
         $this->assertStringNotContainsString('B-1', $sample);
         \Illuminate\Support\Facades\Mail::fake();
         config(['mail.default' => 'log']);
-        $this->postJson('/center-api/candidates/invite', ['email' => 'learner@example.com'])->assertStatus(503);
+        $this->postJson('/center-api/candidates/invite', ['email' => 'learner@example.com', 'batch_id' => $batchId])->assertStatus(503);
         \Illuminate\Support\Facades\Mail::assertNothingSent();
         config(['mail.default' => 'smtp']);
         $this->postJson('/center-api/candidates/invite', ['email' => 'invalid'])->assertUnprocessable()->assertJsonValidationErrors('email');
-        $this->postJson('/center-api/candidates/invite', ['email' => 'learner@example.com'])->assertOk();
+        $this->postJson('/center-api/candidates/invite', ['email' => 'learner@example.com', 'batch_id' => $batchId])->assertOk();
         \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\CandidateInvitation::class, function ($mail) {
             return $mail->hasTo('learner@example.com') && $mail->centerName === 'Center' && str_contains($mail->registrationUrl, '/register/candidate?invite=');
         });
         $email = new \App\Mail\CandidateInvitation('Center', 'Partner', $invite);
         $this->assertStringContainsString('Register your profile', $email->render());
 
-        $this->getJson('/api/candidate-invite?token='.urlencode($inviteQuery['invite']))->assertOk()->assertJsonPath('center.id', $centerId);
+        $this->getJson('/api/candidate-invite?token='.urlencode($inviteQuery['invite']))->assertOk()->assertJsonPath('valid', true)->assertJsonMissingPath('center')->assertJsonMissingPath('batches');
         $this->getJson('/api/candidate-invite?token=invalid')->assertUnprocessable();
         $publicPayload = $this->payload($batchId) + ['password' => 'password123', 'password_confirmation' => 'password123', 'registration_source' => 'public', 'location_consent' => false, 'photo_consent' => false];
-        $publicPayload = array_merge($publicPayload, ['invite_token' => $inviteQuery['invite'], 'whatsapp' => '9876543288', 'training_status' => 'Completed', 'training_partner' => 'Wrong partner', 'training_center' => 'Wrong center', 'batch_code' => 'B-1', 'batch_end_date' => '2000-01-01']);
+        $publicPayload = array_merge($publicPayload, ['invite_token' => $inviteQuery['invite'], 'whatsapp' => '9876543288', 'training_status' => 'Completed', 'training_partner' => 'Wrong partner', 'training_center' => 'Wrong center', 'batch_code' => 'FORGED', 'batch_end_date' => '2000-01-01']);
         $this->postJson('/api/candidates', $publicPayload)->assertCreated();
         $invited = Candidate::where('whatsapp', '9876543288')->firstOrFail();
         $this->assertSame($centerId, $invited->training_center_id);
+        $this->assertSame($batchId, $invited->training_batch_id);
+        $this->assertSame('B-1', $invited->batch_code);
         $this->assertSame('Center', $invited->training_center);
         $this->assertSame('Ongoing', $invited->training_status);
         $this->assertSame('2026-12-31', $invited->batch_end_date->format('Y-m-d'));
+        $forged = $publicPayload;
+        $forged['whatsapp'] = '9876543287';
+        $forged['invite_token'] .= 'tampered';
+        $this->postJson('/api/candidates', $forged)->assertUnprocessable()->assertJsonValidationErrors('invite_token');
+        DB::table('training_batches')->where('id', $batchId)->update(['capacity' => 1]);
+        $this->postJson('/api/candidates', array_merge($publicPayload, ['whatsapp' => '9876543287']))->assertUnprocessable()->assertJsonValidationErrors('invite_token');
+        DB::table('training_batches')->where('id', $batchId)->update(['capacity' => null]);
         $invited->delete();
 
 
+        $this->actingAs($user, 'web');
         $otherCenter = DB::table('training_centers')->insertGetId(['training_partner_id' => $partnerId, 'code' => 'CTR-2', 'name' => 'Other', 'state' => 'Rajasthan', 'district' => 'Jaipur', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         $otherBatch = DB::table('training_batches')->insertGetId(['training_center_id' => $otherCenter, 'code' => 'B-2', 'job_role' => 'Operator', 'created_at' => now(), 'updated_at' => now()]);
         $otherCandidate = $candidate->replicate(['candidate_code']);
@@ -166,6 +178,7 @@ class CenterCandidateRegistrationTest extends TestCase
         $second = DB::table('training_batches')->where('code', 'SECOND')->value('id');
         $this->postJson("/center-api/batches/{$second}/assign", ['candidates' => [$codes[0]]])->assertOk();
         $this->assertDatabaseCount('candidate_batch_assignments', 2);
+        $this->actingAs($user, 'web');
         $otherCenter = DB::table('training_centers')->insertGetId(['code' => 'OTHER', 'name' => 'Other', 'state' => 'Rajasthan', 'district' => 'Jaipur', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         $foreign = DB::table('training_batches')->insertGetId(['training_center_id' => $otherCenter, 'code' => 'FOREIGN', 'job_role' => 'Operator', 'created_at' => now(), 'updated_at' => now()]);
         $this->putJson("/center-api/batches/{$foreign}", $batch)->assertNotFound();
@@ -184,7 +197,7 @@ class CenterCandidateRegistrationTest extends TestCase
     {
         return [
             'first_name' => 'Asha', 'last_name' => 'Sharma', 'whatsapp' => '9876543211',
-            'gender' => 'Female', 'age' => 24, 'qualification' => 'ITI',
+            'gender' => 'Female', 'age' => 24, 'date_of_birth' => now()->subYears(24)->toDateString(), 'qualification' => 'ITI',
             'state' => 'Rajasthan', 'district' => 'Jaipur', 'current_location' => 'Jaipur',
             'state_id' => DB::table('states')->where('slug', 'rajasthan')->value('id'),
             'district_id' => DB::table('districts')->where('slug', 'jaipur')->value('id'),

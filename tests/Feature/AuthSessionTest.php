@@ -65,7 +65,7 @@ class AuthSessionTest extends TestCase
         return [
             'first_name' => 'Asha', 'last_name' => 'Sharma', 'whatsapp' => '9876543211',
             'password' => 'SecurePass123', 'password_confirmation' => 'SecurePass123',
-            'gender' => 'Female', 'age' => 24, 'qualification' => 'ITI', 'state' => 'Rajasthan',
+            'gender' => 'Female', 'date_of_birth' => now()->subYears(24)->toDateString(), 'qualification' => 'ITI', 'state' => 'Rajasthan',
             'qualification_option_id' => DB::table('master_options')->where('type', 'qualification')->where('slug', 'iti')->value('id'),
             'state_id' => DB::table('states')->where('slug', 'rajasthan')->value('id'),
             'district_id' => DB::table('districts')->where('slug', 'jaipur')->value('id'),

@@ -1,3 +1,4 @@
+import useRegistrationDraft from '../../features/auth/useRegistrationDraft.js';
 import {publicAuthError, publicAuthFields} from '../../features/auth/publicAuthError.js';
 import {useValidationFocus, revealNativeError} from '../../features/auth/useValidationFocus.js';
 import SelectOther from '../../components/SelectOther.jsx';
@@ -9,7 +10,8 @@ import{ArrowLeft,ArrowRight,Building2,ShieldCheck}from'lucide-react';
 import BrandLogo from'../../components/BrandLogo.jsx';
 
 export default function TrainingCenterRegistration({verifiedPhone="",verificationToken=""}){
- const nav=useNavigate(),[data,setData]=useState({center_name:'',email:'',phone:verifiedPhone,state:'',district:'',password:'',password_confirmation:''}),[states,setStates]=useState([]),[districts,setDistricts]=useState([]),[errors,setErrors]=useState({}),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const {data,setData,clear:clearProgress}=useRegistrationDraft('center',verifiedPhone,{center_name:'',email:'',phone:verifiedPhone,state:'',district:'',password:'',password_confirmation:''});
+ const nav=useNavigate(),[states,setStates]=useState([]),[districts,setDistricts]=useState([]),[errors,setErrors]=useState({}),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  useEffect(()=>{axios.get('/api/master-data').then(({data:r})=>setStates(r.states||[])).catch(()=>setMessage('Location choices could not be loaded. Refresh the page and try again.'))},[]);
  useEffect(()=>{const state=states.find(x=>x.name===data.state);if(!state){setDistricts([]);return}axios.get(`/api/master-data/states/${state.slug}/districts`).then(({data:r})=>setDistricts(r.districts||[])).catch(()=>setDistricts([]))},[states,data.state]);
  const validationRef=useValidationFocus(errors,message);
@@ -27,6 +29,7 @@ export default function TrainingCenterRegistration({verifiedPhone="",verificatio
     response=await post(fresh.data.csrf_token);
    }
    if(meta&&response.data.csrf_token)meta.content=response.data.csrf_token;
+   clearProgress();
    nav(response.data.destination);
   }catch(err){setErrors(publicAuthFields(err));setMessage(err.response?.status===419?'Your session could not be restored. Refresh this page and try again.':publicAuthError(err,'We could not create your account. Please check the details and try again.'))}finally{setBusy(false)}
  };

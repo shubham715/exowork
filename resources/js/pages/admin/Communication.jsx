@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import {useSearchParams} from 'react-router-dom';
 import {WhatsAppIcon} from '../../features/auth/components/PhoneVerification.jsx';
 import React, { useEffect, useRef, useState } from "react";
@@ -579,7 +580,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                 {error ? (
                     <p role="alert">{error}</p>
                 ) : (
-                    <p role="status">Loading communication settings…</p>
+                    <LoadingSkeleton label="Loading communication settings…"/>
                 )}
             </div>
         );
@@ -943,7 +944,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                         </p>
                         {recipientError && <p role="alert">{recipientError}</p>}
                         {!recipients && !recipientError ? (
-                            <p role="status">Loading recipients…</p>
+                            <LoadingSkeleton label="Loading recipients…"/>
                         ) : (
                             recipients && (
                                 <>
@@ -1411,7 +1412,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                         logs for delivery or unconfirmed sends.
                     </p>
                     {!history ? (
-                        <p>Loading history…</p>
+                        <LoadingSkeleton label="Loading history…"/>
                     ) : (
                         <>
                             {!history.data.length && (

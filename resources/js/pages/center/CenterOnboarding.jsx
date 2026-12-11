@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import SelectOther from '../../components/SelectOther.jsx';
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
@@ -93,7 +94,7 @@ export default function CenterOnboarding() {
       </aside>
       <section className="reg-form">
         <div className="reg-form-head"><span>FINAL STEP / CENTER PROFILE</span><h2>{center?.name || 'Complete your center profile'}</h2><p>Your account details are already filled in. Add your contact person and center address.</p></div>
-        {loading ? <div className="center-onboarding-status" role="status">Loading your center profile...</div> : !center ? <div className="center-onboarding-status" role="alert">{message}</div> :
+        {loading ? <LoadingSkeleton label="Loading your center profile..."/> : !center ? <div className="center-onboarding-status" role="alert">{message}</div> :
           <form onSubmit={event => { event.preventDefault(); save(); }}>
             <div className="reg-fields">
               {select('center_type', 'Operator type', types, 'Choose operator type')}

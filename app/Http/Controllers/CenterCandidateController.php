@@ -49,7 +49,7 @@ class CenterCandidateController extends Controller
         });
 
         return response()->json(['center' => $center, 'candidates' => $candidates, 'batches' => $batches->map(fn ($b) => [
-            'code' => $b->code, 'jobRole' => $b->job_role, 'endDate' => $b->ends_on,
+            'id' => $b->id, 'status' => $b->status, 'code' => $b->code, 'jobRole' => $b->job_role, 'endDate' => $b->ends_on,
         ])]);
     }
 
@@ -96,6 +96,8 @@ class CenterCandidateController extends Controller
         $data = \Illuminate\Support\Arr::except($row, ['candidate_code']);
         foreach (['preferred_locations', 'languages'] as $field) $data[$field] = array_values(array_filter(array_map('trim', explode(';', $data[$field] ?? ''))));
         $rules = (new \App\Http\Requests\StoreCandidateRequest)->rules();
+        unset($rules['date_of_birth']);
+        $rules['age'] = ['required', 'integer', 'between:15,80'];
         foreach (['password', 'registration_source', 'draft_token', 'training_partner', 'training_center', 'batch_end_date', 'aadhaar_number', 'photo', 'resume', 'certificate', 'terms_accepted', 'privacy_accepted', 'location_consent', 'photo_consent', 'call_consent', 'sms_consent', 'whatsapp_consent', 'email_consent'] as $field) unset($rules[$field]);
         foreach (['qualification_option_id' => ['qualification', 'qualification'], 'experience_level_option_id' => ['experience_level', 'experience_type'], 'industry_option_id' => ['industry', 'preferred_industry']] as $field => [$type, $name]) {
             $data[$field] = DB::table('master_options')->where('type', $type)->where('name', $data[$name] ?? '')->where('is_active', true)->value('id');
@@ -205,18 +207,19 @@ class CenterCandidateController extends Controller
     {
         abort_unless($request->user()->hasPermission('candidates.create'), 403);
         $center = $this->center($request);
-        return response()->json(['url' => url('/register/candidate').'?invite='.\Illuminate\Support\Facades\Crypt::encryptString((string) $center->id)]);
+        $data = $request->validate(['batch_id' => ['required', 'integer', Rule::exists('training_batches', 'id')->where('training_center_id', $center->id)->where('status', '!=', 'cancelled')]]);
+        return response()->json(['url' => url('/register/candidate').'?invite='.urlencode(\App\Services\CenterInvite::token($center->id, $data['batch_id']))]);
     }
 
     public function sendInvite(Request $request): JsonResponse
     {
         abort_unless($request->user()->hasPermission('candidates.create'), 403);
         $center = $this->center($request);
-        $data = $request->validate(['email' => ['required', 'email:rfc', 'max:255']]);
+        $data = $request->validate(['email' => ['required', 'email:rfc', 'max:255'], 'batch_id' => ['required', 'integer', Rule::exists('training_batches', 'id')->where('training_center_id', $center->id)->where('status', '!=', 'cancelled')]]);
         if (in_array(config('mail.default'), ['log', 'array', 'failover'], true)) {
             return response()->json(['message' => 'Email delivery is not configured yet. Please use Copy link to share the invitation.'], 503);
         }
-        $url = url('/register/candidate').'?invite='.\Illuminate\Support\Facades\Crypt::encryptString((string) $center->id);
+        $url = url('/register/candidate').'?invite='.urlencode(\App\Services\CenterInvite::token($center->id, $data['batch_id']));
         try {
             \Illuminate\Support\Facades\Mail::to($data['email'])->send(new \App\Mail\CandidateInvitation($center->name, $center->partner_name, $url));
         } catch (\Throwable $e) {

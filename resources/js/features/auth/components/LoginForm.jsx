@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, UserRound, Building2, GraduationCap } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { validateLogin } from "../validation.js";
+import { candidateJobDestination, carryCandidateJobDestination } from '../candidateJobDestination.mjs';
 import axios from "axios";
 
 const INITIAL_VALUES = { identifier: "", password: "", remember: true };
@@ -14,7 +15,11 @@ const INITIAL_VALUES = { identifier: "", password: "", remember: true };
 export default function LoginForm({ roles, admin = false, backend = false, onChangeRole }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const destination = data => roleId === 'candidate' && searchParams.get('next') === '/candidate/opportunities' ? '/candidate/opportunities' : data.destination;
+  const destination = data => {
+    if (!data.destination?.startsWith('/candidate/')) return data.destination;
+    const next = candidateJobDestination(searchParams);
+    return next || (searchParams.get('next') === '/candidate/opportunities' ? '/candidate/opportunities' : data.destination);
+  };
   const [authSettings,setAuthSettings]=useState(null),[passwordMode,setPasswordMode]=useState(false),[settingsError,setSettingsError]=useState('');
   const loadSettings=()=>{setSettingsError('');axios.get('/auth/settings', {timeout: 8000}).then(({data})=>setAuthSettings(data)).catch(()=>setSettingsError('Could not load login options. Check your connection and retry.'))};
   useEffect(()=>{if(!admin)loadSettings()},[admin]);
@@ -65,7 +70,17 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
   };
 
   if (!admin && !authSettings) return <AuthSettingsStatus mode="sign-in" error={settingsError} onRetry={loadSettings} />;
-  if(!admin&&authSettings.login_enabled&&!passwordMode)return <div className="login-form"><PhoneVerification role={role.id} purpose="login" onVerified={data=>{const meta=document.querySelector('meta[name="csrf-token"]');if(meta&&data.csrf_token)meta.content=data.csrf_token;navigate(destination(data))}}/><div className="login-divider"><span>OR</span></div><button type="button" className="btn ghost block" onClick={()=>setPasswordMode(true)}>Log in with password</button><AuthAccountPrompt role={role.id}/><button type="button" className="auth-change-role" onClick={onChangeRole}>Change account type</button></div>;
+  const finishPhoneVerification = data => {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta && data.csrf_token) meta.content = data.csrf_token;
+    if (data.verification_token) {
+      const path = role.id === 'candidate' ? carryCandidateJobDestination(data.registration_url, searchParams) : data.registration_url;
+      navigate(path, {state:{registrationProof:data}});
+      return;
+    }
+    navigate(destination(data));
+  };
+  if(!admin&&authSettings.login_enabled&&!passwordMode)return <div className="login-form"><PhoneVerification role={role.id} purpose="login" onVerified={finishPhoneVerification}/><div className="login-divider"><span>OR</span></div><button type="button" className="btn ghost block" onClick={()=>setPasswordMode(true)}>Log in with password</button><AuthAccountPrompt role={role.id}/><button type="button" className="auth-change-role" onClick={onChangeRole}>Change account type</button></div>;
   return (
     <form ref={validationRef} className="login-form" onSubmit={submit} noValidate>
       <Link className="login-back" to="/">

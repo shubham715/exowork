@@ -12,7 +12,7 @@ const compiled = await build({ stdin: { contents: "export {default, MessageCompo
         let source = await readFile(path, 'utf8');
         const start = source.indexOf('export function useNotificationCandidates('), end = source.indexOf('export default function CandidateNotifications', start);
         source = source.slice(0, start) + 'export function useNotificationCandidates(){return globalThis.cnDirectoryFixture;}\n' + source.slice(end);
-        source = source.replace('[selected, setSelected] = useState({})', '[selected, setSelected] = useState(globalThis.cnSelectedFixture || {})').replace('[compose, setCompose] = useState(null)', '[compose, setCompose] = useState(globalThis.cnComposeFixture || null)');
+        source = source.replace('[selected, setSelected] = useState(new Map())', '[selected, setSelected] = useState(new Map(Object.entries(globalThis.cnSelectedFixture || {}).map(([id, candidate]) => [Number(id), candidate])))').replace('[compose, setCompose] = useState(null)', '[compose, setCompose] = useState(globalThis.cnComposeFixture || null)');
         source = source.replace('[context, setContext] = useState(null), [contextLoading, setContextLoading] = useState(true)', '[context, setContext] = useState(globalThis.cnContextFixture), [contextLoading, setContextLoading] = useState(false)');
         source = source.replace('[preview, setPreview] = useState(null), [result, setResult] = useState(null)', '[preview, setPreview] = useState(globalThis.cnPreviewFixture || null), [result, setResult] = useState(globalThis.cnResultFixture || null)');
         source = source.replace("[templateKey, setTemplateKey] = useState('')", "[templateKey, setTemplateKey] = useState(globalThis.cnTemplateFixture || '')").replace('[selectedJob, setSelectedJob] = useState(null)', '[selectedJob, setSelectedJob] = useState(globalThis.cnJobFixture || null)');
@@ -61,14 +61,14 @@ test('job-opportunity template asks for one job and shows its actual values inst
     globalThis.cnContextFixture.templates = [{ name: 'job_opportunity', language: 'en', category: 'MARKETING', body: 'Hello {{1}}, role {{2}}, location {{3}}, salary {{4}}, link {{5}}.', parameter_count: 5, requires_job: true, context_mode: 'automatic', system_key: 'job_opportunity', source_description: 'Candidate profile and selected job', labels: ['Candidate name', 'Job role'], inputs: [] }];
     globalThis.cnJobFixture = { id: 42, role: 'Warehouse Assistant', location: 'Jaipur', salary: 'INR 18,000 - 22,000', url: 'https://example.com/candidate/opportunities' };
     const html = renderComposer('whatsapp');
-    for (const text of ['Job opportunity', 'Warehouse Assistant', 'Monthly salary', 'INR 18,000 - 22,000', 'Values filled automatically']) assert.ok(html.includes(text), text);
+    for (const text of ['Job opportunity', 'Warehouse Assistant', 'Monthly salary', 'INR 18,000 - 22,000', 'Template content', 'Sample for Asha Sharma']) assert.ok(html.includes(text), text);
     assert.ok(!html.includes('Value source'));
 });
 test('career template requests its shared video URL while candidate values are automatic', () => {
     setup(); globalThis.cnTemplateFixture = 'career_intro:en';
     globalThis.cnContextFixture.templates = [{ name: 'career_intro', language: 'en', category: 'MARKETING', body: 'Hello {{1}}, watch {{2}} and visit {{3}}.', parameter_count: 3, context_mode: 'automatic', system_key: 'career_intro', source_description: 'Candidate profile and video link', labels: ['Candidate name', 'Opportunities URL'], inputs: [{ key: 'career_video_url', label: 'Career video URL', type: 'url' }] }];
     const html = renderComposer('whatsapp');
-    assert.ok(html.includes('Career video URL')); assert.ok(html.includes('Values filled automatically')); assert.ok(!html.includes('Value source'));
+    assert.ok(html.includes('Career video URL')); assert.ok(html.includes('Sample for Asha Sharma')); assert.ok(!html.includes('Value source'));
 });
 
 if (process.env.CN_PREVIEW_DIR) {

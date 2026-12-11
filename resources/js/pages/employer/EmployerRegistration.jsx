@@ -1,7 +1,7 @@
+import useRegistrationDraft from '../../features/auth/useRegistrationDraft.js';
 import {publicAuthError, publicAuthFields} from '../../features/auth/publicAuthError.js';
 import {useValidationFocus, revealNativeError} from '../../features/auth/useValidationFocus.js';
 import SelectOther from '../../components/SelectOther.jsx';
-import {VerifiedNumber} from '../../features/auth/components/PhoneVerification.jsx';
 import React, { useEffect, useState, useRef, useId } from "react";
 
 import axios from "axios";
@@ -10,7 +10,7 @@ import {
     ArrowRight,
     ArrowLeft,
     ShieldCheck,
-    Users,
+    CheckCircle2,
     BriefcaseBusiness,
     Eye,
     EyeOff,
@@ -469,7 +469,7 @@ export function EmployerFields({
 
 export default function EmployerRegistration({verifiedPhone="",verificationToken=""}) {
     const navigate = useNavigate();
-    const [data, setData] = useState({
+    const {data, setData, step, setStep, clear:clearProgress} = useRegistrationDraft('employer', verifiedPhone, {
         account_name: "",
         state: "",
         district: "",
@@ -492,8 +492,17 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
         setData((d) => ({ ...d, [key]: value, ...(key === "state" ? {district: ""} : {}) }));
         setErrors((e) => ({ ...e, [key]: undefined }));
     };
+    const currentStep = step === 2 && data.password ? 2 : 1;
+    const goStep = (next) => {
+        setStep(next);
+        requestAnimationFrame(() => {
+            document.querySelector('.employer-registration .reg-form-head h2')?.focus();
+            window.scrollTo({top: 0, behavior: 'instant'});
+        });
+    };
     const submit = async (e) => {
         e.preventDefault();
+        if (currentStep === 1) { goStep(2); return; }
         setBusy(true);
         setErrors({});
         setMessage("");
@@ -526,9 +535,12 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
             }
             document.querySelector('meta[name="csrf-token"]').content =
                 response.data.csrf_token;
+            clearProgress();
             navigate(response.data.destination);
         } catch (error) {
-            setErrors(publicAuthFields(error));
+            const fields = publicAuthFields(error);
+            setErrors(fields);
+            if (['account_name', 'email', 'password', 'phone'].some(key => fields[key])) goStep(1);
             setMessage(
                 publicAuthError(error,"Unable to create your account. Please try again."),
             );
@@ -590,59 +602,31 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
     );
     return (
         <div className="candidate-register employer-registration employer-quick-signup auth-registration">
-            <header className="reg-top">
-                <Link to="/">
-                    <ArrowLeft />
-                    Back to home
-                </Link>
-                <BrandLogo />
-                <Link to="/login?role=employer">Log in</Link>
+            <header className="reg-top reg-top-autosave">
+                <div className="reg-brand"><BrandLogo /></div>
+                <div className="reg-session-actions">
+                    <small>Your progress saves on this device</small>
+                    <Link className="btn ghost" to="/login?role=employer">Log in</Link>
+                </div>
             </header>
             <main>
                 <aside className="reg-aside">
-                    <span className="reg-kicker">
-                        YOUR NEXT TEAM STARTS HERE
-                    </span>
-                    <h1>
-                        Start simply.
-                        <br />
-                        Hire with confidence.
-                    </h1>
-                    <p>
-                        One account for your company’s hiring journey, with
-                        EXOWORK support at every step.
-                    </p>
-                    <div className="employer-signup-benefits">
-                        <div>
-                            <ShieldCheck />
-                            <span>
-                                <b>A trusted hiring network</b>
-                                <small>
-                                    Company verification before jobs go live.
-                                </small>
-                            </span>
-                        </div>
-                        <div>
-                            <Users />
-                            <span>
-                                <b>Candidates that fit your roles</b>
-                                <small>
-                                    Review candidates released by the placement
-                                    team.
-                                </small>
-                            </span>
-                        </div>
-                        <div>
-                            <BriefcaseBusiness />
-                            <span>
-                                <b>Follow every hiring milestone</b>
-                                <small>
-                                    Keep job requirements, interviews and
-                                    joining in one place.
-                                </small>
-                            </span>
-                        </div>
+                    <span className="reg-kicker">EMPLOYER REGISTRATION</span>
+                    <h1>Create your hiring account.</h1>
+                    <p>Add your account and company details to get started.</p>
+                    <div className="reg-progress">
+                        <div><b>{currentStep === 1 ? '0%' : '50%'}</b><span>Account setup</span></div>
+                        <i><em style={{width: currentStep === 1 ? '0%' : '50%'}} /></i>
                     </div>
+                    <nav aria-label="Registration steps">
+                        {['Your account', 'Your company'].map((name, index) => {
+                            const number = index + 1;
+                            const Icon = number < currentStep ? CheckCircle2 : number === 1 ? ShieldCheck : BriefcaseBusiness;
+                            return <button key={name} type="button" className={number < currentStep ? 'done' : number === currentStep ? 'active' : ''} aria-current={number === currentStep ? 'step' : undefined} disabled={busy || number > currentStep} onClick={() => number < currentStep && goStep(number)}>
+                                <span><Icon /></span><div><b>{name}</b><small>{number < currentStep ? 'Completed' : number === currentStep ? 'In progress' : 'Next step'}</small></div>
+                            </button>;
+                        })}
+                    </nav>
                     <div className="privacy-note">
                         <ShieldCheck />
                         <p>
@@ -651,14 +635,11 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                         </p>
                     </div>
                 </aside>
-                <section className="reg-form">{verifiedPhone&&<VerifiedNumber phone={verifiedPhone}/>}
+                <section className="reg-form">
                     <div className="reg-form-head">
-                        <span>EMPLOYER ACCOUNT</span>
-                        <h2>Let’s get your hiring started</h2>
-                        <p>
-                            Create your account now. Complete your company
-                            details when you’re ready.
-                        </p>
+                        <span>STEP {currentStep} OF 2</span>
+                        <h2 tabIndex={-1}>{currentStep === 1 ? 'Let’s create your account' : 'Tell us about your company'}</h2>
+                        <p>{currentStep === 1 ? 'Add your contact details and create secure access.' : 'Add your company name and location to start your hiring journey.'}</p>
                     </div>
                     <form
                         ref={validationRef}
@@ -671,18 +652,13 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                                 {message}
                             </p>
                         )}
+                        {currentStep === 1 && <>
                         <div className="employer-fields">
                             {field(
                                 "account_name",
                                 "Your full name",
                                 "text",
                                 "Enter your full name",
-                            )}
-                            {field(
-                                "legal_name",
-                                "Company name",
-                                "text",
-                                "Enter your company name",
                             )}
                             {field(
                                 "email",
@@ -710,9 +686,7 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                                 </button>
                             </div>
                         </div>
-                        {masterError && <p className="employer-error" role="alert">{masterError}</p>}
-                        <EmployerFields keys={["state", "district"]} data={data} set={set} errors={errors} master={master} districts={districts}/>
-                        <details className="employer-signup-optional" open={verifiedPhone||errors.phone ? true : undefined}>
+                        {!verifiedPhone && <details className="employer-signup-optional" open={errors.phone ? true : undefined}>
                             <summary>
                                 Add a contact mobile <span>(optional)</span>
                             </summary>
@@ -729,7 +703,19 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                                     false,
                                 )}
                             </div>
-                        </details>
+                        </details>}
+                        </>}
+                        {currentStep === 2 && <>
+                        <div className="employer-fields">
+                            {field(
+                                "legal_name",
+                                "Company name",
+                                "text",
+                                "Enter your company name",
+                            )}
+                        </div>
+                        {masterError && <p className="employer-error" role="alert">{masterError}</p>}
+                        <EmployerFields keys={["state", "district"]} data={data} set={set} errors={errors} master={master} districts={districts}/>
                         <label className="employer-consent" data-invalid={!!(errors.terms_accepted || errors.privacy_accepted)}>
                             <input
                                 type="checkbox"
@@ -767,6 +753,7 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                                 Please accept the terms and privacy policy.
                             </p>
                         )}
+                        </>}
                         <div hidden>
                             <input
                                 tabIndex={-1}
@@ -777,15 +764,18 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                                 }
                             />
                         </div>
+                        <div className="reg-footer employer-signup-footer">
+                        <button type="button" className="btn ghost" disabled={busy} onClick={() => currentStep === 2 ? goStep(1) : navigate('/')}><ArrowLeft size={16}/>Back</button>
                         <button
-                            className="btn primary block employer-create-account"
+                            className="btn primary employer-create-account"
                             disabled={busy}
                         >
                             {busy
                                 ? "Creating your account…"
-                                : "Create account & start hiring"}
+                                : currentStep === 1 ? "Continue" : "Create account"}
                             {!busy && <ArrowRight />}
                         </button>
+                        </div>
                         <p className="employer-signup-login">
                             Already have an account?{" "}
                             <Link to="/login?role=employer">Log in</Link>

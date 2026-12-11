@@ -1,7 +1,9 @@
+import LoadingSkeleton from '../../../components/LoadingSkeleton.jsx';
 import React from 'react';
 import {CircleAlert, LoaderCircle, RotateCw} from 'lucide-react';
 
 export default function AuthSettingsStatus({mode, error, onRetry}) {
+  if (!error) return <div className="login-form"><LoadingSkeleton compact label={`Loading ${mode} options`}/></div>;
   return (
     <div className="login-form">
       <section className="auth-settings-status">

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'dev_mode' => env('WHATSAPP_DEV_MODE', false),
     'http_cron_enabled' => env('WHATSAPP_HTTP_CRON_ENABLED', false),
     'provider' => env('WHATSAPP_PROVIDER', 'meta'),
     'gupshup_app_id' => env('GUPSHUP_APP_ID'),

@@ -35,3 +35,10 @@ import "./features/auth/components/auth-ui.css";
 
 // Keep the shared workspace foundation after module styles.
 import "./workspace-standards.css";
+
+// Shared date controls and candidate layout follow legacy auth overrides.
+import "./components/date-field.css";
+import "./pages/candidate/candidate-registration-layout.css";
+
+import './components/loading-skeleton.css';
+import "./pages/employer/employer-registration-layout.css";

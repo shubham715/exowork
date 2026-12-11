@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React,{useEffect,useState} from 'react';
 import axios from 'axios';
 import {useNavigate} from 'react-router-dom';
@@ -18,7 +19,7 @@ export default function Dashboard(){
  ]:[];
  const max=Math.max(1,...(data?.pipeline||[]).map(x=>x.value));
  return <><div className="dashboard-intro"><div><span>ADMIN COMMAND CENTER</span><h1>Placement operations overview</h1><p>Live training, hiring and placement records.</p></div><div className="intro-actions"><select aria-label="Dashboard reporting period" value={days} onChange={e=>setDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select><button className="btn ghost" onClick={()=>setRefresh(x=>x+1)}><RefreshCw/>Refresh</button><button className="btn ghost" onClick={()=>nav('/admin/crm?status=open')}><PhoneCall/>Open follow-ups</button></div></div>
- {error&&<p role="alert">{error} <button className="btn ghost" onClick={()=>setRefresh(x=>x+1)}>Retry</button></p>}{!data&&!error&&<p role="status">Loading dashboard records…</p>}
+ {error&&<p role="alert">{error} <button className="btn ghost" onClick={()=>setRefresh(x=>x+1)}>Retry</button></p>}{!data&&!error&&<LoadingSkeleton label="Loading dashboard records…"/>}
  {data&&<><p><small>Updated {new Date(data.updated_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</small></p><div className="command-stats">{summary.map(([label,value,meta,Icon,tone,to])=><button key={label} className="command-stat" onClick={()=>nav(to)}><span className={'stat-icon '+tone}><Icon/></span><div><label>{label}</label><strong>{value.toLocaleString()}</strong><small>{meta}</small></div><ChevronRight/></button>)}</div>
  <section className="dashboard-actions" aria-labelledby="dashboard-actions-title">
   <header className="dashboard-actions__heading"><div><span className="dashboard-actions__eyebrow">YOUR WORK QUEUES</span><h2 id="dashboard-actions-title">Pending requests & actions</h2><p>Review approvals and keep placements moving.</p></div><span className="dashboard-actions__live"><span/>Live updates</span></header>

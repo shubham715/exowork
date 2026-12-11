@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React,{useEffect,useMemo,useRef,useState}from'react';
 
 import{useNavigate}from'react-router-dom';
@@ -64,6 +65,8 @@ export default function CenterCandidates(){
 
   const importFileInput=useRef(null);
 
+  const inviteRequest=useRef(0);
+  const [inviteBatch,setInviteBatch]=useState('');
   const [inviteOpen,setInviteOpen]=useState(false),[inviteEmail,setInviteEmail]=useState(''),[inviteBusy,setInviteBusy]=useState(false),[inviteError,setInviteError]=useState(''),[inviteNotice,setInviteNotice]=useState('');
 
   const exportRows=()=>{window.location.href='/center-api/candidates/csv'};
@@ -78,9 +81,10 @@ export default function CenterCandidates(){
 
 
 
-  const shareInvite=async()=>{setInviteOpen(true);setInviteEmail('');setInviteNotice('');setInviteError('');setInviteUrl('');try{const r=await axios.get('/center-api/candidates/invite');setInviteUrl(r.data.url)}catch(e){setInviteError(e.response?.data?.message||'Could not generate invitation.')}};
+  const shareInvite=()=>{setInviteOpen(true);setInviteBatch('');setInviteEmail('');setInviteNotice('');setInviteError('');setInviteUrl('')};
+  const selectInviteBatch=async value=>{const request=++inviteRequest.current;setInviteBatch(value);setInviteUrl('');setInviteError('');setInviteNotice('');if(!value)return;try{const r=await axios.get('/center-api/candidates/invite',{params:{batch_id:value}});if(request===inviteRequest.current)setInviteUrl(r.data.url)}catch(e){if(request===inviteRequest.current)setInviteError(e.response?.data?.message||'Could not generate invitation.')}};
 
-  const sendInvite=async e=>{e.preventDefault();setInviteBusy(true);setInviteError('');setInviteNotice('');try{const r=await axios.post('/center-api/candidates/invite',{email:inviteEmail.trim()});setInviteNotice(r.data.message)}catch(e){setInviteError(e.response?.data?.errors?.email?.[0]||e.response?.data?.message||'Could not send invitation.')}finally{setInviteBusy(false)}};
+  const sendInvite=async e=>{e.preventDefault();setInviteBusy(true);setInviteError('');setInviteNotice('');try{const r=await axios.post('/center-api/candidates/invite',{email:inviteEmail.trim(),batch_id:inviteBatch});setInviteNotice(r.data.message)}catch(e){setInviteError(e.response?.data?.errors?.email?.[0]||e.response?.data?.message||'Could not send invitation.')}finally{setInviteBusy(false)}};
 
   const copyInvite=async()=>{setInviteError('');setInviteNotice('');try{await navigator.clipboard.writeText(inviteUrl);setInviteNotice('Link copied. Share it with your candidates.')}catch{setInviteError('Select and copy the invitation link below.')}};
 
@@ -118,7 +122,7 @@ export default function CenterCandidates(){
 
 
 
-      <div className="candidate-table table-scroll data-table"><table><thead><tr><th>Candidate</th><th>Contact & location</th><th>Training batch</th><th>Profile</th><th>Placement readiness</th><th>Actions</th></tr></thead><tbody>{!loading&&!error&&rows.slice((currentPage-1)*10,currentPage*10).map(c=>{const batch=batches.find(b=>b.code===c.batch),readiness=candidateReadiness(c);return <tr key={c.id}><td><div className="candidate-name"><span>{c.firstName?.[0]}{c.lastName?.[0]}</span><div><button className="cc-name-button table-record-link" onClick={()=>setDetail(c)}>{c.firstName} {c.lastName}</button><small>{c.id}</small></div></div></td><td><b>{mask(c.whatsapp)}</b><small>{c.district||'Location incomplete'} · {c.qualification||'Qualification incomplete'}</small></td><td><b>{c.batch||'No batch assigned'}</b><small>{batch?`${batch.jobRole} · ends ${formatDate(batch.endDate)}`:'Batch can be assigned later'}</small></td><td><b>{c.profile||calculateProfile(c)}%</b><div className="mini-progress"><i style={{width:`${c.profile||calculateProfile(c)}%`}}/></div><small>{c.consent?'Consent active':'Consent missing'}</small></td><td><Status tone={readiness.toLowerCase().replaceAll(' ','-')}>{readiness}</Status><small>{c.available}</small></td><td><button className="btn ghost" aria-label={`Edit ${c.firstName} ${c.lastName}`} onClick={()=>editCandidate(c)}>Edit</button></td></tr>})}</tbody></table>{loading?<div className="workspace-empty" role="status">Loading candidates…</div>:!error&&!rows.length&&<div className="workspace-empty"><Users/><h3>{candidates.length?'No matching candidates':'Your candidate directory starts here'}</h3><p>{candidates.length?'Try another search or filter.':'Register your first candidate to track training and placement readiness.'}</p><button className="btn primary" onClick={()=>candidates.length?(setQuery(''),setFilter('All'),setBatchFilter('')):nav('/center/candidates/new')}>{candidates.length?'Clear filters':'Register candidate'}</button></div>}</div>
+      <div className="candidate-table table-scroll data-table"><table><thead><tr><th>Candidate</th><th>Contact & location</th><th>Training batch</th><th>Profile</th><th>Placement readiness</th><th>Actions</th></tr></thead><tbody>{!loading&&!error&&rows.slice((currentPage-1)*10,currentPage*10).map(c=>{const batch=batches.find(b=>b.code===c.batch),readiness=candidateReadiness(c);return <tr key={c.id}><td><div className="candidate-name"><span>{c.firstName?.[0]}{c.lastName?.[0]}</span><div><button className="cc-name-button table-record-link" onClick={()=>setDetail(c)}>{c.firstName} {c.lastName}</button><small>{c.id}</small></div></div></td><td><b>{mask(c.whatsapp)}</b><small>{c.district||'Location incomplete'} · {c.qualification||'Qualification incomplete'}</small></td><td><b>{c.batch||'No batch assigned'}</b><small>{batch?`${batch.jobRole} · ends ${formatDate(batch.endDate)}`:'Batch can be assigned later'}</small></td><td><b>{c.profile||calculateProfile(c)}%</b><div className="mini-progress"><i style={{width:`${c.profile||calculateProfile(c)}%`}}/></div><small>{c.consent?'Consent active':'Consent missing'}</small></td><td><Status tone={readiness.toLowerCase().replaceAll(' ','-')}>{readiness}</Status><small>{c.available}</small></td><td><button className="btn ghost" aria-label={`Edit ${c.firstName} ${c.lastName}`} onClick={()=>editCandidate(c)}>Edit</button></td></tr>})}</tbody></table>{loading?<LoadingSkeleton label="Loading candidates…"/>:!error&&!rows.length&&<div className="workspace-empty"><Users/><h3>{candidates.length?'No matching candidates':'Your candidate directory starts here'}</h3><p>{candidates.length?'Try another search or filter.':'Register your first candidate to track training and placement readiness.'}</p><button className="btn primary" onClick={()=>candidates.length?(setQuery(''),setFilter('All'),setBatchFilter('')):nav('/center/candidates/new')}>{candidates.length?'Clear filters':'Register candidate'}</button></div>}</div>
 
 
 
@@ -162,13 +166,14 @@ export default function CenterCandidates(){
 
 
 
-    <Modal open={inviteOpen} onClose={()=>{if(!inviteBusy)setInviteOpen(false)}} title="Invite a candidate" sub="Send a registration invitation or share your center's link.">
+    <Modal open={inviteOpen} onClose={()=>{if(!inviteBusy)setInviteOpen(false)}} title="Invite a candidate" sub="Select a batch to create its registration invitation.">
 
-      <div className="cc-invite-summary"><span><Users/></span><div><b>A direct path to your training center</b><p>Candidates automatically join your center with ongoing training. They choose their batch during registration.</p></div></div>
+      <div className="cc-invite-summary"><span><Users/></span><div><b>A direct path to your training batch</b><p>Candidates automatically join the selected batch. Training details are assigned securely during registration.</p></div></div>
 
+      <label className="form-label" htmlFor="cc-invite-batch">Training batch<select id="cc-invite-batch" value={inviteBatch} disabled={inviteBusy} onChange={e=>selectInviteBatch(e.target.value)}><option value="">Select batch</option>{batches.filter(b=>b.status!=='cancelled').map(b=><option key={b.id} value={b.id}>{b.code}</option>)}</select></label>
       <form className="cc-invite-form" onSubmit={sendInvite}><label htmlFor="cc-invite-email">Candidate email address</label><div className="cc-email-field"><Mail/><input id="cc-invite-email" type="email" autoComplete="email" autoFocus required maxLength={255} placeholder="candidate@example.com" value={inviteEmail} disabled={inviteBusy} onChange={e=>{setInviteEmail(e.target.value);setInviteError('');setInviteNotice('')}}/></div><p>We'll email a registration invitation with your training center's name and a secure link.</p><button type="submit" className="btn primary cc-send-invite" disabled={inviteBusy||!inviteUrl||!inviteEmail.trim()}><Send/>{inviteBusy?'Sending invitation...':'Send email invitation'}</button></form>
 
-      <div className="cc-invite-divider"><span>or share a link</span></div><label className="cc-invite-link-label" htmlFor="cc-invite-url">Your center's registration link</label><div className="cc-invite-link"><input id="cc-invite-url" readOnly value={inviteUrl} placeholder="Preparing your link..." onFocus={e=>e.target.select()}/><button type="button" className="btn ghost" disabled={!inviteUrl} onClick={copyInvite}><Copy/>Copy link</button></div><p className="cc-invite-hint">Share by WhatsApp, SMS or any channel you prefer.</p>
+      <div className="cc-invite-divider"><span>or share a link</span></div><label className="cc-invite-link-label" htmlFor="cc-invite-url">Your batch registration link</label><div className="cc-invite-link"><input id="cc-invite-url" readOnly value={inviteUrl} placeholder="Preparing your link..." onFocus={e=>e.target.select()}/><button type="button" className="btn ghost" disabled={!inviteUrl} onClick={copyInvite}><Copy/>Copy link</button></div><p className="cc-invite-hint">Share by WhatsApp, SMS or any channel you prefer.</p>
 
       {inviteError&&<div className="cc-invite-feedback error" role="alert">{inviteError}</div>}{inviteNotice&&<div className="cc-invite-feedback success" role="status"><CheckCircle2/>{inviteNotice}</div>}
 

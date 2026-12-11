@@ -55,7 +55,7 @@ class PhoneAuthTest extends TestCase {
   $id=str_repeat('a',64);
   $request=\Illuminate\Http\Request::create('/auth/otp/verify','POST',['challenge_id'=>$id,'code'=>'123456']);
   $request->setLaravelSession(session()->driver());
-  Cache::put('otp:'.$id,['phone'=>'9876543211','role'=>'center','purpose'=>'login','hash'=>Hash::make('123456'),'session'=>hash('sha256',$request->session()->getId())],300);
+  Cache::put('otp:'.$id,['phone'=>'9876543211','role'=>'candidate','purpose'=>'login','hash'=>Hash::make('123456'),'session'=>hash('sha256',$request->session()->getId())],300);
   $response=app(\App\Http\Controllers\PhoneAuthController::class)->verify($request);
   $this->assertSame('/center/dashboard',$response->getData(true)['destination']);
   $this->assertAuthenticatedAs($user);

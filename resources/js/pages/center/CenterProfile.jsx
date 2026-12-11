@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import SelectOther from '../../components/SelectOther.jsx';
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
@@ -124,7 +125,7 @@ export default function CenterProfile({ onboarding = false }) {
       <h1>{onboarding ? 'Complete your center registration' : 'Center profile and verification'}</h1>
       <p>{onboarding ? 'One short profile for your coaching center, training institute or individual practice. Add your students as candidates after course completion.' : 'Keep your contact and location details accurate.'}</p>
     </div>
-    {loading ? <div className="center-profile-loading">Loading center profile…</div> : !center
+    {loading ? <LoadingSkeleton label="Loading center profile…"/> : !center
       ? <div className="center-profile-loading" role="alert">{message}</div>
       : <div className="center-profile-layout">
         <form className="center-profile-form" onSubmit={save}>

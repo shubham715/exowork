@@ -167,3 +167,8 @@
   .candidate-register .reg-footer{padding:12px 14px}
   .candidate-register .reg-footer .btn{min-height:42px;padding:9px 11px;font-size:12px}
 }
+
+.candidate-register .preferred-districts{display:grid;gap:12px}
+.candidate-register .preferred-districts label{display:grid;gap:7px}
+.candidate-register .preferred-districts label:has(input[type="checkbox"]){display:flex;align-items:center;gap:8px}
+.candidate-register .preferred-districts input[type="checkbox"]{width:17px;height:17px;min-height:17px;padding:0;margin:0;box-shadow:none;accent-color:var(--color-primary-600)}

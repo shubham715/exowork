@@ -1,0 +1,230 @@
+/* resources/js/pages/candidate/location-step.css */
+.candidate-register.auth-registration .location-step {
+  gap: 14px 16px;
+  padding-top: 22px;
+  padding-bottom: 22px;
+}
+.location-step .wide {
+  grid-column: 1/-1;
+}
+.location-step h3 {
+  margin: 0;
+  color: #19243b;
+  font: 600 15px/1.4 Manrope, sans-serif;
+}
+.location-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 0;
+}
+.location-search-label,
+.location-work-districts > label {
+  display: block;
+  margin: 10px 0 7px;
+  color: #344054;
+  font-size: 14px;
+  font-weight: 500;
+}
+.location-search-label[hidden] {
+  display: none;
+}
+.location-search gmp-place-autocomplete {
+  width: 100%;
+  color-scheme: light;
+  border-radius: 8px;
+}
+.location-search-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+}
+.candidate-register .location-text-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary-600);
+  font: 500 13px/1.4 "DM Sans", sans-serif;
+  cursor: pointer;
+}
+.location-text-action:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+.location-search small,
+.location-step .location-status,
+.location-work-hint {
+  display: block;
+  margin: 4px 0 0;
+  color: #667085;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.location-selected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e4e7ec;
+  border-radius: 8px;
+  background: #fff;
+  color: #667085;
+}
+.location-selected > div {
+  flex: 1;
+  min-width: 0;
+}
+.location-selected b {
+  display: block;
+  color: #19243b;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.location-selected span {
+  display: block;
+  color: #667085;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.location-preferences {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px 16px;
+  border-top: 1px solid #e4e7ec;
+  padding-top: 16px;
+  margin-top: 2px;
+}
+.location-preferences > h3 {
+  grid-column: 1/-1;
+}
+.location-work-districts {
+  min-width: 0;
+}
+.location-work-districts > label {
+  margin-top: 0;
+}
+.location-step em {
+  color: var(--color-danger);
+  font-style: normal;
+}
+.candidate-register.auth-registration .location-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: #475467;
+  line-height: 1.5;
+}
+.candidate-register .location-check input {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-primary-600);
+  flex-shrink: 0;
+}
+.candidate-register.auth-registration .location-check > span {
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  color: #475467 !important;
+}
+.location-district-select .reg-select__multi-value {
+  max-width: 100%;
+  background: #edf1ff;
+  border-radius: 5px;
+}
+.location-district-select .reg-select__multi-value__label {
+  white-space: normal;
+  font-size: 12px;
+}
+.location-district-select .reg-select__multi-value__remove {
+  min-width: 26px;
+}
+.candidate-register.auth-registration .location-district-select .reg-select__value-container {
+  padding: 4px 12px;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+.location-district-select :is(.reg-select__input-container, .reg-select__placeholder) {
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.candidate-register.auth-registration .reg-fields .location-district-select input {
+  height: 20px !important;
+  min-height: 20px !important;
+  max-height: 20px !important;
+  line-height: 20px !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+}
+.location-district-select .reg-select__dropdown-indicator {
+  padding: 8px;
+}
+@media (max-width: 600px) {
+  .candidate-register.auth-registration .location-step {
+    padding: 16px;
+    gap: 14px;
+  }
+  .location-preferences {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding-top: 14px;
+  }
+  .location-search-label,
+  .location-work-districts > label {
+    font-size: 13px;
+  }
+}
+.location-home-select .location-search-glyph {
+  margin: 0 12px;
+  color: #667085;
+  flex-shrink: 0;
+}
+.location-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.location-suggestion > span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: #f4f6fa;
+  color: #667085;
+  flex-shrink: 0;
+}
+.location-suggestion b {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.location-suggestion small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: .8;
+  margin-top: 2px;
+  color: inherit;
+}

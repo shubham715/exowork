@@ -49,3 +49,8 @@
   }
   .ex-home .ex-hero-description-wrap.is-expanded .ex-hero-read-more {position:static;background:none;margin-top:4px;}
 }
+.ex-home .ex-hero .ex-hero-mobile-actions{display:none}
+@media(max-width:720px){
+  .ex-home .ex-hero .ex-hero-desktop-actions{display:none}
+  .ex-home .ex-hero .ex-hero-mobile-actions{display:flex}
+}

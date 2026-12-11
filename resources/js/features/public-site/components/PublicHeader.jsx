@@ -5,9 +5,9 @@ import BrandLogo from "../../../components/BrandLogo.jsx";
 import "./public-header.css";
 
 const NAVIGATION = [["/jobs", "Find jobs"], ["journey", "How it works"], ["contact", "Contact"]];
-const PortalButtons = () => <><Link className="ex-portal employer" to="/login?role=employer">Employer<span className="ex-login-suffix"> Login</span></Link><Link className="ex-portal partner" to="/login?role=center">Training Partner</Link><Link className="ex-portal candidate" to="/login?role=candidate">Candidate<span className="ex-login-suffix"> Login</span></Link></>;
+const PortalButtons = ({candidateLogin}) => <><Link className="ex-portal employer" to="/login?role=employer">Employer<span className="ex-login-suffix"> Login</span></Link><Link className="ex-portal partner" to="/login?role=center">Training Partner</Link><Link className="ex-portal candidate" to={candidateLogin}>Candidate<span className="ex-login-suffix"> Login</span></Link></>;
 
-export default function PublicHeader() {
+export default function PublicHeader({candidateLogin = '/login?role=candidate'}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
 
@@ -47,11 +47,11 @@ export default function PublicHeader() {
             <a href={location.pathname === "/" ? `#${id}` : `/#${id}`} onClick={() => setMenuOpen(false)} key={id}>{label}</a>
           ))}
           <div className="ex-drawer-actions">
-            <PortalButtons />
+            <PortalButtons candidateLogin={candidateLogin} />
           </div>
         </nav>
         <div className="ex-nav-actions">
-          <PortalButtons />
+          <PortalButtons candidateLogin={candidateLogin} />
         </div>
         <button
           type="button"

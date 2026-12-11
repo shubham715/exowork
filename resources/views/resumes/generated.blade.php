@@ -29,7 +29,14 @@
 @if($skills)<section class="cv-section"><h2>Skills</h2><ul class="cv-skill-list">@foreach($skills as $skill)<li>{{ $skill }}</li>@endforeach</ul></section>@endif
 @foreach(['work' => 'Work experience', 'internship' => 'Internships', 'education' => 'Education', 'training' => 'Training'] as $type => $heading)
 @if($type === 'education')
-@if($candidate->qualification)<section class="cv-section"><h2>Education</h2><div class="cv-entry"><h3>{{ $candidate->qualification }}</h3></div></section>@endif
+@if($candidate->qualification)<section class="cv-section"><h2>Education</h2><div class="cv-entry">@php($education = $candidate->education_details ?? [])
+<h3>{{ $education['course'] ?? $candidate->qualification }}@if(!empty($education['specialization'])) — {{ $education['specialization'] }}@endif</h3>
+@if(!empty($education['institution']))<p>{{ $education['institution'] }}</p>@endif
+@php($educationMeta = array_filter([!empty($education['course']) ? $candidate->qualification : null, $education['board'] ?? null, $education['stream'] ?? null]))
+@if($educationMeta)<p>{{ implode(' · ', $educationMeta) }}</p>@endif
+@if(!empty($education['completionYear']))<p>Completion (or expected): {{ implode(' ', array_filter([$education['completionMonth'] ?? '', $education['completionYear']])) }}</p>@endif
+@if(!empty($education['medium']))<p>Medium: {{ $education['medium'] }}</p>@endif
+</div></section>@endif
 @else
 @php($items = array_filter($entries, fn ($entry) => $entry['type'] === $type))
 @if($items)<section class="cv-section"><h2>{{ $heading }}</h2>

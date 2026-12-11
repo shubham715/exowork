@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useParams } from 'react-router-dom';
@@ -21,7 +22,7 @@ export default function CandidateDetail() {
     return <div className="candidate-detail">
         <Link className="cd-back" to="/admin/candidates"><ArrowLeft size={16} />Back to candidates</Link>
         <PageHead title="Candidate profile" sub="Review registration details and work preferences." />
-        {error ? <div className="cd-state" role="alert">{error}<button className="btn ghost" onClick={() => setRefresh(x => x + 1)}>Retry</button></div> : !candidate ? <div className="cd-state" role="status">Loading candidate profile…</div> : <>
+        {error ? <div className="cd-state" role="alert">{error}<button className="btn ghost" onClick={() => setRefresh(x => x + 1)}>Retry</button></div> : !candidate ? <LoadingSkeleton label="Loading candidate profile…"/> : <>
             <section className="cd-hero">
                 <CandidateAvatar candidate={candidate} className="cd-avatar" />
                 <div className="cd-identity"><div className="cd-badges"><Status tone={candidate.availability === 'Yes' ? 'active' : 'pending'}>{availability(candidate.availability)}</Status><Status tone={candidate.profile_status === 'active' ? 'active' : 'rejected'}>{candidate.profile_status === 'active' ? 'Active profile' : 'Inactive profile'}</Status></div><h2>{candidate.first_name} {candidate.last_name}</h2><p>{candidate.candidate_code}</p><span><MapPin size={15} />{[candidate.district, candidate.state].filter(Boolean).join(', ') || 'Location not provided'}</span></div>

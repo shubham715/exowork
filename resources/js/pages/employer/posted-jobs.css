@@ -54,7 +54,7 @@
 .posted-job-dates > span { display: flex; gap: 5px; align-items: center; }
 .posted-job-dates b { color: #b27a24; font-size: 10px; background: #fff2d9; padding: 3px 6px; border-radius: 4px; margin-left: 4px; }
 .posted-job-dates .expired { color: #b16d46; }
-.posted-job-cta { display: flex; gap: 9px; flex-shrink: 0; }
+.posted-job-cta { display: flex; flex-wrap: wrap; gap: 9px; flex-shrink: 0; }
 .posted-job-cta .btn { font-size: 12px; min-height: 34px; padding: 8px 12px; }
 .posted-empty { text-align: center; padding: 50px 20px; background: #fff; border: 1px solid #e5eaf1; border-radius: 12px; color: #7d8ba0; }
 .posted-empty h3 { color: #344054; font-size: 18px; margin: 16px 0 8px; }

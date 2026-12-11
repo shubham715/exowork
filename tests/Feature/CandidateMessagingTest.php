@@ -190,6 +190,20 @@ class CandidateMessagingTest extends TestCase
         return DB::table('job_posts')->insertGetId(['employer_id' => $employer, 'title' => 'Sample Industries - Warehouse Assistant', 'state' => 'Rajasthan', 'district' => 'Jaipur', 'salary_min' => 18000, 'salary_max' => 22000, 'status' => 'active', 'application_deadline' => now()->addMonth()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
     }
 
+    public function test_whatsapp_sample_uses_candidate_and_job_details_without_creating_a_batch(): void
+    {
+        $job = $this->selectedJob();
+        $template = $this->systemTemplate('job_opportunity');
+        $this->candidate->update(['whatsapp_consent' => false]);
+        $sample = $this->postJson('/admin-api/candidate-notifications/sample', [
+            'channel' => 'whatsapp', 'ids' => [$this->candidate->id], 'job_id' => $job, ...$template,
+        ])->assertOk()->assertJsonPath('name', 'Asha Sharma')->assertJsonPath('error', 'No recorded whatsapp consent.')->assertJsonMissingPath('recipient');
+        $this->assertStringContainsString('Warehouse Assistant', $sample->json('body'));
+        $this->assertStringContainsString('Asha Sharma', $sample->json('body'));
+        $this->assertDatabaseCount('candidate_message_batches', 0);
+        $this->assertDatabaseCount('whatsapp_messages', 0);
+    }
+
     public function test_job_template_requires_job_and_fills_all_five_values_from_real_records(): void
     {
         $job = $this->selectedJob();
@@ -212,7 +226,7 @@ class CandidateMessagingTest extends TestCase
                 continue;
             }
             $plan = $resolver->describe(['name' => $spec['name'], 'language' => $spec['language'], 'body' => $spec['body'], 'parameter_count' => count($spec['labels'])]);
-            $this->assertSame($spec['key'] === 'center_placement_update' ? 'unsupported' : 'automatic', $plan['context_mode'], $spec['key']);
+            $this->assertSame(in_array($spec['key'], ['center_placement_update', 'interview_invitation'], true) ? 'unsupported' : 'automatic', $plan['context_mode'], $spec['key']);
             $this->assertCount(count($spec['labels']), $plan['labels']);
         }
     }

@@ -11,8 +11,8 @@ class CandidateResume
     public function settings(Candidate $candidate): array
     {
         $entries = [];
-        if (filled($candidate->experience_details)) {
-            $entries[] = ['type' => 'work', 'details' => $candidate->experience_details];
+        if (filled($candidate->experience_details) || filled($candidate->recent_company) || filled($candidate->work_started_month)) {
+            $entries[] = ['type' => 'work', 'organization' => $candidate->recent_company, 'start' => $candidate->work_started_month, 'details' => $candidate->experience_details];
         }
         if (filled($candidate->training_course) || filled($candidate->training_center) || filled($candidate->training_partner)) {
             $entries[] = ['type' => 'training', 'role' => $candidate->training_course,

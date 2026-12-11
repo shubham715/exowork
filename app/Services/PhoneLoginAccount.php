@@ -6,6 +6,14 @@ use Illuminate\Support\Facades\DB;
 
 class PhoneLoginAccount
 {
+    public function resolveRole(string $phone, string $preferred): ?string
+    {
+        foreach (array_unique([$preferred, 'candidate', 'employer', 'center']) as $role) {
+            if ($this->error($phone, $role) === null) return $role;
+        }
+        return null;
+    }
+
     public function error(string $phone, string $role): ?array
     {
         $candidate = Candidate::where('whatsapp', $phone)->first();

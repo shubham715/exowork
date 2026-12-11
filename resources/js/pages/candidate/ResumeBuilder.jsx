@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React,{useEffect,useRef,useState}from'react';
 import axios from'axios';
 import{Download,Printer,Camera,Save,CheckCircle2,FileText,ArrowUpRight,Plus,Trash2,ChevronUp,ChevronDown,Pencil,BriefcaseBusiness,GraduationCap}from'lucide-react';
@@ -14,7 +15,7 @@ const blankEntry=(type='work')=>({id:crypto.randomUUID(),type,role:'',organizati
 const hasEntryContent=entry=>['role','organization','location','details','start','end'].some(key=>text(entry[key]));
 const profileEntries=candidate=>{
   const entries=[];
-  if(text(candidate.experience_details))entries.push({...blankEntry('work'),role:'',details:text(candidate.experience_details)});
+  if([candidate.experience_details,candidate.recent_company,candidate.work_started_month].some(text))entries.push({...blankEntry('work'),role:'',organization:text(candidate.recent_company),start:text(candidate.work_started_month),details:text(candidate.experience_details)});
   if([candidate.training_course,candidate.training_center,candidate.training_partner].some(text))entries.push({...blankEntry('training'),role:text(candidate.training_course),organization:[candidate.training_center,candidate.training_partner].map(text).filter((x,i,a)=>x&&a.indexOf(x)===i).join(' | '),end:text(candidate.batch_end_date).slice(0,7),details:text(candidate.training_status)});
   return entries;
 };
@@ -102,7 +103,7 @@ export default function ResumeBuilder(){
     }catch{toast('PDF could not be downloaded. Please try again.');}
     finally{setPrinting(false);}
   };
-  if(loading)return <p role="status">Loading your resume details...</p>;
+  if(loading)return <LoadingSkeleton label="Loading your resume details..."/>;
   if(error)return <div role="alert"><p>{error}</p><button className="btn ghost" onClick={loadProfile}>Try again</button></div>;
   const skills=splitSkills(skillsText);
   const checks=[['Contact',Boolean(text(profile.whatsapp)||text(profile.email))],['Education',Boolean(text(profile.qualification))],['Skills',skills.length>0],['Summary',Boolean(text(summary))]];

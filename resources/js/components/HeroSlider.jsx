@@ -34,7 +34,8 @@ export default function HeroSlider() {
     <div className="ex-wrap ex-hero-grid">
       <div className="ex-slider-copy">
         <div className="ex-slide-copy-stack" aria-live={paused?'polite':'off'}>{slides.map((slide,i)=><div className={'ex-slide-copy '+(i===index?'is-active':'')} key={slide.id} aria-hidden={i!==index} role="group" aria-roledescription="slide" aria-label={`${i+1} of ${slides.length}`}><h1>{slide.title}</h1><HeroDescription html={slide.subtitle} active={i===index} onExpand={()=>setPaused(true)}/></div>)}</div>
-        <div className="ex-actions"><a className="ex-btn grad" href="/register/candidate">Join EXOWORK</a><a className="ex-btn ghost" href="#pipeline">See how it works</a></div>
+        <div className="ex-actions ex-hero-desktop-actions"><a className="ex-btn grad" href="/register/candidate">Join EXOWORK</a><a className="ex-btn ghost" href="#pipeline">See how it works</a></div>
+        <div className="ex-actions ex-hero-mobile-actions"><a className="ex-btn grad" href="/login?role=candidate">Candidate Login</a></div>
         {slides.length>1&&<div className="ex-hero-pagination" role="group" aria-label="Choose a highlight">{slides.map((slide,i)=><button type="button" className={index===i?'is-active':''} aria-label={`Go to slide ${i+1}: ${slide.title}`} aria-current={index===i?'true':undefined} onClick={()=>{setPaused(true);setIndex(i);}} key={slide.id}><span/></button>)}</div>}
       </div>
       <div className="ex-hero-image ex-slide-image-stack">{slides.map((slide,i)=><img key={slide.id} className={i===index?'is-active':''} src={slide.image_url} alt={i===index?slide.title:''} aria-hidden={i!==index}/>)}</div>

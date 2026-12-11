@@ -6,9 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class CandidateDraft extends Model
 {
-    protected $fillable = ['token_hash', 'payload', 'last_step', 'registration_source', 'expires_at'];
+    protected $fillable = ['token_hash', 'phone_hash', 'photo_path', 'payload', 'last_step', 'registration_source', 'expires_at'];
 
-    protected $hidden = ['token_hash', 'payload'];
+    protected $hidden = ['token_hash', 'phone_hash', 'photo_path', 'payload'];
 
     protected function casts(): array
     {

@@ -45,7 +45,7 @@ class CenterWorkspaceController extends Controller
         });
         $jobs = DB::table('job_posts as j')->leftJoin('employers as e', 'e.id', '=', 'j.employer_id')->where('j.status', 'published')->whereNull('j.deleted_at')->where('j.openings', '>', 0)->orderByDesc('j.published_at')->get(['j.*', 'e.name as employer_name'])->map(function ($job) use ($candidates) {
             $matches = (clone $candidates)->where('availability', 'Yes')->where('training_status', 'Completed');
-            if ($job->industry) $matches->whereRaw('lower(preferred_industry) = ?', [mb_strtolower($job->industry)]);
+            if ($job->industry) $matches->where(fn ($q) => $q->whereRaw('lower(preferred_industry) = ?', [mb_strtolower($job->industry)])->orWhereRaw('lower(preferred_industry) = ?', ['all industries']));
             $job->candidate_fit_count = $matches->count(); return $job;
         })->filter(fn ($j) => $j->candidate_fit_count > 0)->values();
         $interviewsForDisplay = $interviews->map(function ($interview) {

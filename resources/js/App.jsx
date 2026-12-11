@@ -16,6 +16,7 @@ import React,{createContext,useContext,useState}from'react';
 import{Routes,Route,Navigate}from'react-router-dom';
 import Landing from'./pages/public/Landing.jsx';
 import PublicJobs from './pages/public/PublicJobs.jsx';
+import SharedJob from './pages/public/SharedJob.jsx';
 import Login from'./pages/auth/Login.jsx';
 import AdminLogin from'./pages/auth/AdminLogin.jsx';
 import CandidateRegistration from'./pages/candidate/CandidateRegistrationV2.jsx';
@@ -58,6 +59,7 @@ const roleRoutes={employer:['onboarding','company','jobs','jobs/new','talent','i
 
 export default function App(){return <Toasts><Routes>
   <Route path="/jobs" element={<PublicJobs/>}/>
+  <Route path="/jobs/:id" element={<SharedJob/>}/>
   <Route path="/how-it-works" element={<HowItWorks/>}/>
   <Route path="/register" element={<Login signup/>}/>
   <Route path="/" element={<Landing/>}/><Route path="/login" element={<Login/>}/><Route path="/admin225" element={<AdminLogin/>}/><Route path="/forgot-password/employer" element={<EmployerPassword/>}/><Route path="/reset-password/:token" element={<EmployerPassword/>}/><Route path="/register/employer" element={<RegistrationGate role="employer"><EmployerRegistration/></RegistrationGate>}/><Route path="/register/candidate" element={<RegistrationGate role="candidate"><CandidateRegistration mode="public"/></RegistrationGate>}/><Route path="/register/training-center" element={<RegistrationGate role="center"><TrainingCenterRegistration/></RegistrationGate>}/><Route path="/center/onboarding" element={<CenterOnboarding/>}/>

@@ -36,5 +36,12 @@ class AuthVerification
     public function consume(Request $request): void
     {
         Cache::forget('registration-proof:'.hash('sha256', (string)$request->input('verification_token')));
+        if ($request->hasSession()) {
+            foreach (['candidate', 'employer', 'center'] as $role) {
+                if ($request->session()->get('registration_verifications.'.$role) === $request->input('verification_token')) {
+                    $request->session()->forget('registration_verifications.'.$role);
+                }
+            }
+        }
     }
 }

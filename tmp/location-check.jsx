@@ -1,0 +1,6 @@
+import React,{useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import axios from 'axios';
+import LocationStep from '../resources/js/pages/candidate/LocationStep.jsx';
+axios.get=async()=>({data:{districts:[{name:'Jaipur',state:'Rajasthan'},{name:'Ajmer',state:'Rajasthan'}]}});
+function Preview(){const [data,setData]=useState({state:'Rajasthan',district:'Jaipur',currentLocation:new URLSearchParams(location.search).has('welcome')?'':'Sanganer, Jaipur, Rajasthan, India',latitude:'26.9',longitude:'75.8',preferredLocations:'Jaipur, Rajasthan;Ajmer, Rajasthan',sameAddress:true,locationConsent:true,relocation:new URLSearchParams(location.search).get('scope')||'No'});const [errors,setErrors]=useState({});return <div className="candidate-register auth-registration"><section className="reg-form" style={{maxWidth:800,margin:'24px auto'}}><div className="reg-form-head"><span>SYNTHETIC UI PREVIEW</span><h2>Location</h2><p>Set your location and preferred districts.</p></div><LocationStep data={data} setData={setData} errors={errors} setErrors={setErrors} masters={{states:[{name:'Rajasthan',slug:'rajasthan'}]}} districts={[{name:'Jaipur'}]}/></section></div>};createRoot(document.getElementById('root')).render(<Preview/>);

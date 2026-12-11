@@ -17,3 +17,115 @@
 .cn-job-picker{padding:18px;border:1px solid #dfe8e2;background:#f8fcf9;border-radius:10px;margin:18px 0}.cn-job-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.cn-job-picker h4{font-size:13px;color:#305d48;margin:0;font-weight:600}.cn-job-picker-heading>span{font-size:10px;color:#7c9b89;background:#ecf5ef;padding:4px 7px;border-radius:5px}.cn-job-picker>p{font-size:11px;color:#8b9c92;line-height:1.8;margin:9px 0 16px}.cn-job-picker>.field-label{margin-top:13px!important}.cn-job-picker>small{display:block;font-size:11px;color:#9b8766;margin-top:12px;line-height:1.7}.cn-job-values{display:grid;grid-template-columns:1fr 1fr;gap:15px 20px;border-top:1px solid #dfeae3;padding-top:16px;margin:18px 0 0}.cn-job-values div:last-child{grid-column:1/-1}.cn-job-values dt{font-size:10px;color:#8fa095;margin-bottom:5px}.cn-job-values dd{font-size:12px;color:#486655;margin:0;line-height:1.7;overflow-wrap:anywhere}.cn-job-preview-context{display:flex;flex-direction:column;gap:5px;font-size:12px;border-left:3px solid #18865c;padding:8px 12px;margin-bottom:20px;background:#f8fbf9}.cn-job-preview-context strong{font-weight:600;color:#426453}.cn-job-preview-context span{font-size:11px;color:#8b9b92}@media(max-width:600px){.cn-job-picker{padding:14px}.cn-job-picker-heading{flex-wrap:wrap}.cn-job-values{grid-template-columns:1fr}.cn-job-values div:last-child{grid-column:auto}}
 
 .cn-auto-context{border:1px solid #dfe7f5;background:#f8faff;border-radius:9px;padding:16px;margin:18px 0}.cn-auto-context>div:first-child{display:flex;align-items:center;gap:8px;color:#6684b8}.cn-auto-context h4{font-size:12px;font-weight:600;color:#4c648f;margin:0}.cn-auto-context p{font-size:11px;line-height:1.8;color:#8492a8;margin:9px 0}.cn-auto-labels{display:flex;flex-wrap:wrap;gap:6px}.cn-auto-labels span{font-size:10px;background:#fff;border:1px solid #e0e7f3;color:#7b8da9;border-radius:5px;padding:4px 7px}.cn-auto-context small{display:block;font-size:10px;color:#9aa6b8;line-height:1.7;margin-top:11px}.cn-composer .cn-context-input{margin:16px 0!important}
+.modal.ui-modal.cn-composer.is-whatsapp {
+    width: min(800px, 100%);
+}
+.cn-job-picker {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 8px 16px;
+}
+.cn-job-picker > :not(label) {
+    grid-column: 1 / -1;
+}
+.cn-job-picker > .field-label {
+    min-width: 0;
+}
+.cn-template-group,
+.cn-template-picker {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    margin: 0 0 16px;
+}
+.cn-template-group legend,
+.cn-template-picker legend {
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+.cn-template-group label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 8px;
+    margin-inline-end: 16px;
+}
+.cn-template-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 255px;
+    overflow: auto;
+    padding: 3px;
+}
+.cn-template-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--color-border, #d0d5dd);
+    border-radius: 8px;
+    cursor: pointer;
+}
+.cn-template-option:has(input:checked) {
+    background: var(--color-primary-050);
+    border-color: var(--color-primary-600);
+}
+.cn-template-option input {
+    flex: none;
+    margin-top: 3px;
+}
+.cn-template-option > span {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+    overflow-wrap: anywhere;
+}
+.cn-template-option small,
+.cn-template-excerpt {
+    color: var(--color-muted, #667085);
+}
+.cn-message-examples {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+    margin: 16px 0;
+}
+.cn-message-examples .cn-template-body {
+    margin: 0;
+}
+.cn-message-examples .cn-candidate-sample {
+    background: var(--color-primary-050);
+}
+.cn-template-excerpt {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+.cn-composer .cn-template-body h4,
+.cn-sample-heading {
+    margin: 0 0 8px;
+    color: var(--color-heading);
+}
+.cn-composer .cn-template-body p {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+.cn-variable-settings,
+.cn-skipped-recipients {
+    margin: 16px 0;
+}
+.cn-variable-settings summary,
+.cn-skipped-recipients summary {
+    cursor: pointer;
+}
+@media (max-width: 600px) {
+    .cn-job-picker,
+    .cn-template-options,
+    .cn-message-examples {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

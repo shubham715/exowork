@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useParams } from 'react-router-dom';
@@ -216,7 +217,7 @@ function CandidateBrowse({ id }) {
                         ? <button className="btn primary" disabled={busy || loading} onClick={() => unlock(selection.map(c => c.id))}>{unlocking.length ? <><LoaderCircle className="browse-spin" size={15}/>Unlocking…</> : <><LockKeyhole size={15}/>Unlock selected ({selectedLocked} {selectedLocked === 1 ? 'credit' : 'credits'})</>}</button>
                         : <button className="btn primary" disabled={busy || loading} onClick={download}><Download size={15}/>Export CSV</button>}</>}
                 </div>}
-                {loading && !data && <p role="status">Loading candidates…</p>}
+                {loading && !data && <LoadingSkeleton label="Loading candidates…"/>}
                 {data && <>
                     {!loading && !candidates.length && <div className="posted-empty"><UsersRound size={30}/><h3>No candidates found</h3><p>{Object.values(filters).some(Boolean) ? 'Try changing your filters.' : filters.scope === 'matching' ? 'No recorded matches yet. Switch to All candidates to browse the pool.' : 'Active candidate profiles will appear here.'}</p></div>}
                     <div className="candidate-review-list">{candidates.map(c => {

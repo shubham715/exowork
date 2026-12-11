@@ -9,6 +9,20 @@ class CandidateMasterData
 {
     public static function resolve(array $data): array
     {
+        if (array_key_exists('skill_option_ids', $data)) {
+            $skillIds = array_values(array_unique(array_map('intval', $data['skill_option_ids'])));
+            $skills = DB::table('master_options')->where('type', 'skill')->where('is_active', true)
+                ->whereIn('id', $skillIds)->orderBy('sort_order')->orderBy('name')->get(['id', 'name']);
+            if (! $skillIds || $skills->count() !== count($skillIds)) {
+                throw ValidationException::withMessages(['skill_option_ids' => 'Select active candidate skills from the list.']);
+            }
+            if (isset($data['industry_option_id']) && ! DB::table('master_options')->where('id', $data['industry_option_id'])->where('type', 'industry')->where('slug', 'all-industries')->where('is_active', true)->exists()) {
+                $linked = DB::table('industry_skills')->where('industry_option_id',$data['industry_option_id'])->whereIn('skill_option_id',$skillIds)->count();
+                if ($linked !== count($skillIds)) throw ValidationException::withMessages(['skill_option_ids'=>'Select skills belonging to your chosen industry.']);
+            }
+            $data['skills'] = $skills->pluck('name')->implode(', ');
+            unset($data['skill_option_ids']);
+        }
         foreach (['state', 'district'] as $field) {
             if (isset($data[$field])) $data[$field] = preg_replace('/\s+/u', ' ', trim($data[$field]));
         }

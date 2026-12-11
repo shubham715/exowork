@@ -14,6 +14,9 @@ Route::get('/auth/impersonation', [\App\Http\Controllers\ImpersonationController
 Route::post('/auth/impersonation/start', [\App\Http\Controllers\ImpersonationController::class, 'start'])->middleware(['auth:web', 'throttle:10,1'])->block();
 Route::post('/auth/impersonation/stop', [\App\Http\Controllers\ImpersonationController::class, 'stop'])->middleware('throttle:20,1')->block();
 
+Route::match(['get', 'post', 'delete'], '/auth/candidate-progress/photo', [\App\Http\Controllers\Api\CandidateDraftController::class, 'photo'])->middleware('throttle:90,1,candidate-photo:')->block();
+Route::match(['get', 'put', 'delete'], '/auth/candidate-progress', [\App\Http\Controllers\Api\CandidateDraftController::class, 'progress'])->middleware('throttle:90,1,candidate-progress:')->block();
+
 Route::get('/auth/csrf-token', function () {
     return response()->json(['csrf_token' => csrf_token()])
         ->header('Cache-Control', 'no-store, private');
@@ -25,9 +28,10 @@ Route::post('/auth/employer/password/reset', [\App\Http\Controllers\EmployerPass
 Route::post('/auth/register/employer', [\App\Http\Controllers\EmployerWorkspaceController::class, 'register'])->middleware('throttle:5,1');
 
 Route::get('/auth/settings', [\App\Http\Controllers\PhoneAuthController::class, 'settings']);
-Route::post('/auth/otp/send', [\App\Http\Controllers\PhoneAuthController::class, 'send'])->middleware('throttle:5,1');
-Route::post('/auth/otp/verify', [\App\Http\Controllers\PhoneAuthController::class, 'verify'])->middleware('throttle:15,1');
-Route::post('/auth/otp/status', [\App\Http\Controllers\PhoneAuthController::class, 'status'])->middleware('throttle:120,1');
+Route::get('/auth/registration-session', [\App\Http\Controllers\PhoneAuthController::class, 'registrationSession'])->middleware('throttle:60,1,registration-session:');
+Route::post('/auth/otp/send', [\App\Http\Controllers\PhoneAuthController::class, 'send'])->middleware('throttle:5,1,otp-send:');
+Route::post('/auth/otp/verify', [\App\Http\Controllers\PhoneAuthController::class, 'verify'])->middleware('throttle:15,1,otp-verify:');
+Route::post('/auth/otp/status', [\App\Http\Controllers\PhoneAuthController::class, 'status'])->middleware('throttle:120,1,otp-status:');
 Route::match(['get','put'], '/admin-api/authentication', [\App\Http\Controllers\PhoneAuthController::class, 'admin'])->middleware('auth:web');
 
 Route::post('/auth/login', [AuthSessionController::class, 'store'])->middleware('throttle:10,1');
@@ -101,6 +105,7 @@ Route::middleware('auth:web')->group(function () {
     Route::get('/admin-api/candidate-notifications/jobs', [\App\Http\Controllers\AdminCandidateMessagingController::class, 'jobs']);
     Route::get('/admin-api/candidate-notifications/context', [\App\Http\Controllers\AdminCandidateMessagingController::class, 'context'])->middleware('throttle:30,1');
     Route::post('/admin-api/candidate-notifications/preview', [\App\Http\Controllers\AdminCandidateMessagingController::class, 'preview'])->middleware('throttle:20,1');
+    Route::post('/admin-api/candidate-notifications/sample', [\App\Http\Controllers\AdminCandidateMessagingController::class, 'sample'])->middleware('throttle:30,1');
     Route::post('/admin-api/candidate-notifications/{id}/send', [\App\Http\Controllers\AdminCandidateMessagingController::class, 'send'])->whereUuid('id')->middleware('throttle:10,1');
     Route::post('/admin-api/candidate-notifications/{id}/process', [\App\Http\Controllers\AdminCandidateMessagingController::class, 'process'])->whereUuid('id')->middleware('throttle:120,1');
     Route::get('/admin-api/candidate-notifications/{id}', [\App\Http\Controllers\AdminCandidateMessagingController::class, 'status'])->whereUuid('id');
@@ -130,6 +135,7 @@ Route::middleware('auth:web')->group(function () {
     Route::post('/employer-api/jobs', [\App\Http\Controllers\EmployerWorkspaceController::class, 'saveJob']);
     Route::put('/employer-api/jobs/{id}', [\App\Http\Controllers\EmployerWorkspaceController::class, 'saveJob']);
     Route::get('/employer-api/jobs/{id}/stats', [\App\Http\Controllers\JobEngagementController::class, 'stats'])->whereNumber('id');
+    Route::post('/employer-api/jobs/{id}/share', [\App\Http\Controllers\JobEngagementController::class, 'share'])->whereNumber('id')->middleware('throttle:5,10,employer-job-share:');
     Route::get('/employer-api/jobs/{id}/candidates', [\App\Http\Controllers\JobCandidateController::class, 'index'])->whereNumber('id');
     Route::post('/employer-api/jobs/{id}/candidates/unlock', [\App\Http\Controllers\JobCandidateController::class, 'unlock'])->whereNumber('id');
     Route::post('/employer-api/jobs/{id}/candidates/export', [\App\Http\Controllers\JobCandidateController::class, 'export'])->whereNumber('id');
@@ -173,6 +179,8 @@ Route::middleware('auth:web')->group(function () {
     Route::post('/center-api/candidates/invite', [CenterCandidateController::class, 'sendInvite'])->middleware('throttle:10,1');
     Route::match(['get', 'patch'], '/center-api/candidates/{code}/edit', [CenterCandidateController::class, 'edit']);
     Route::get('/admin-api/master-data', [AdminMasterDataController::class, 'index']);
+    Route::get('/admin-api/industry-skills', [\App\Http\Controllers\IndustrySkillsController::class, 'index']);
+    Route::put('/admin-api/industry-skills/{industry}', [\App\Http\Controllers\IndustrySkillsController::class, 'update']);
     Route::post('/admin-api/master-data/{type}', [AdminMasterDataController::class, 'store']);
     Route::patch('/admin-api/master-data/{type}/{id}', [AdminMasterDataController::class, 'update']);
     Route::get('/admin-api/batches', [AdminTrainingCenterController::class, 'batches']);
@@ -185,12 +193,14 @@ Route::middleware('auth:web')->group(function () {
 Route::middleware('auth:candidate')->group(function () {
     Route::get('/candidate-api/dashboard', [\App\Http\Controllers\CandidateDashboardController::class, 'show']);
     Route::post('/candidate-api/jobs/{id}/apply', [\App\Http\Controllers\JobEngagementController::class, 'apply'])->whereNumber('id')->middleware('throttle:30,1');
+    Route::post('/candidate-api/jobs/{id}/share', [\App\Http\Controllers\JobEngagementController::class, 'share'])->whereNumber('id')->middleware('throttle:5,10,candidate-job-share:');
     Route::get('/candidate-api/opportunities', [\App\Http\Controllers\JobEngagementController::class, 'opportunities']);
     Route::post('/candidate-api/jobs/{id}/events', [\App\Http\Controllers\JobEngagementController::class, 'record'])->whereNumber('id')->middleware('throttle:120,1');
     Route::get('/candidate-api/profile', [CandidateSessionController::class, 'show']);
     Route::post('/candidate-api/resume/preview', [\App\Http\Controllers\CandidateResumeController::class, 'preview']);
     Route::put('/candidate-api/resume', [\App\Http\Controllers\CandidateResumeController::class, 'save']);
     Route::post('/candidate-api/resume/download', [\App\Http\Controllers\CandidateResumeController::class, 'download']);
+    Route::get('/candidate-api/profile/photo', [CandidateProfileController::class, 'photo']);
     Route::get('/candidate-api/profile/details', [CandidateProfileController::class, 'show']);
     Route::patch('/candidate-api/profile', [CandidateProfileController::class, 'update']);
 });
@@ -215,6 +225,8 @@ Route::get('/admin-api/enquiries', [\App\Http\Controllers\WebsiteEnquiryControll
 Route::get('/public-api/company-logos', [\App\Http\Controllers\HomepageDiscoveryController::class, 'logos']);
 Route::get('/public-api/company-logos/{id}/image', [\App\Http\Controllers\HomepageDiscoveryController::class, 'image'])->whereNumber('id');
 Route::get('/public-api/jobs', [\App\Http\Controllers\HomepageDiscoveryController::class, 'jobs'])->middleware('throttle:120,1');
+Route::get('/public-api/jobs/{id}', [\App\Http\Controllers\JobEngagementController::class, 'publicJob'])->whereNumber('id')->middleware('throttle:120,1');
+Route::view('/jobs/{id}', 'app')->whereNumber('id')->name('jobs.public');
 Route::get('/public-api/hero-slides', [\App\Http\Controllers\HeroSlideController::class, 'index']);
 Route::get('/public-api/hero-slides/{id}/image', [\App\Http\Controllers\HeroSlideController::class, 'image'])->whereNumber('id')->name('hero-slide.image');
 

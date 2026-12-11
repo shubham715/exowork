@@ -18,12 +18,13 @@ Route::get('/health', function () {
 });
 
 Route::get('/master-data', [MasterDataController::class, 'index']);
+Route::get('/master-data/district-options', [MasterDataController::class, 'districtOptions']);
 Route::get('/master-data/states/{slug}/districts', [MasterDataController::class, 'districts']);
 
-Route::post('/candidates', [CandidateRegistrationController::class, 'store'])
-    ->middleware('throttle:10,1');
+Route::post('/candidates', [CandidateRegistrationController::class, 'store'])->middleware('web')
+    ->middleware('throttle:10,1,candidate-submit:');
 
-Route::prefix('candidate-drafts')->middleware('throttle:30,1')->group(function () {
+Route::prefix('candidate-drafts')->middleware('throttle:30,1,candidate-drafts:')->group(function () {
     Route::post('/', [CandidateDraftController::class, 'store']);
     Route::get('/{token}', [CandidateDraftController::class, 'show']);
     Route::delete('/{token}', [CandidateDraftController::class, 'destroy']);
@@ -31,5 +32,5 @@ Route::prefix('candidate-drafts')->middleware('throttle:30,1')->group(function (
 
 Route::get('/candidate-invite', function (\Illuminate\Http\Request $request) {
     $center = \App\Services\CenterInvite::resolve((string) $request->query('token'));
-    return response()->json(['center' => $center, 'batches' => \Illuminate\Support\Facades\DB::table('training_batches')->where('training_center_id', $center->id)->get(['id', 'code', 'ends_on'])]);
-})->middleware('throttle:30,1');
+    return response()->json(['valid' => true]);
+})->middleware('throttle:30,1,candidate-invite:');

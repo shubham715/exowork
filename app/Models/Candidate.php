@@ -27,6 +27,7 @@ class Candidate extends Authenticatable
             'preferred_locations' => 'array',
             'languages' => 'array',
             'resume_settings' => 'array',
+            'education_details' => 'array',
             'batch_end_date' => 'date',
             'date_of_birth' => 'date',
             'location_consent' => 'boolean',

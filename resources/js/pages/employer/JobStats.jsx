@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Modal } from '../../components/UI.jsx';
@@ -16,7 +17,7 @@ export default function JobStats({ job, onClose }) {
     const points = key => rows.map((r, i) => `${45 + i * 610 / Math.max(1, rows.length - 1)},${210 - r[key] / maximum * 175}`).join(' ');
     return <Modal open onClose={onClose} title="Job performance" sub={job.title} className="job-stats-dialog">
         <label className="field-label">Date range<select value={range} onChange={e => setRange(Number(e.target.value))}>{[7, 30, 90].map(n => <option key={n} value={n}>Last {n} days</option>)}</select></label>
-        {error && <p role="alert">{error}</p>}{!rows && !error && <p role="status">Loading daily statistics…</p>}
+        {error && <p role="alert">{error}</p>}{!rows && !error && <LoadingSkeleton label="Loading daily statistics…"/>}
         {rows && <><div className="job-stats-totals"><div><strong>{impressions}</strong><span>Impressions</span></div><div><strong>{clicks}</strong><span>Clicks</span></div><div><strong>{impressions ? (clicks / impressions * 100).toFixed(1) : '0'}%</strong><span>Click-through rate</span></div></div>
             <div className="job-chart-legend"><span>● Impressions</span><span>● Clicks</span></div>
             <svg className="job-stats-chart" viewBox="0 0 700 250" role="img" aria-label={`Daily chart: ${impressions} impressions and ${clicks} clicks. Exact counts are in the table below.`}>

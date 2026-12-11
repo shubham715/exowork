@@ -4,7 +4,7 @@ use App\Models\User;
 use Database\Seeders\PlatformRolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\{DB,Hash,Storage};
+use Illuminate\Support\Facades\{DB,Hash,Mail,Storage};
 use Tests\TestCase;
 class EmployerWorkspaceTest extends TestCase {
  use RefreshDatabase;
@@ -13,6 +13,49 @@ class EmployerWorkspaceTest extends TestCase {
  private function payload(): array {return ['account_name'=>'Asha Rao','name'=>'Acme','legal_name'=>'Acme Industries Ltd','industry'=>'Manufacturing','website'=>'https://example.com','description'=>'Manufacturing components.','gstin'=>'27ABCDE1234F1Z5','state'=>'Maharashtra','district'=>'Pune','address'=>'Factory Road 12','pincode'=>'411001','contact_name'=>'Asha Rao','contact_designation'=>'HR Manager','contact_phone'=>'9876543210 ext 12','contact_department'=>'Human Resources','email'=>'owner@example.com','phone'=>'9876543210','password'=>'SecurePass123','password_confirmation'=>'SecurePass123','terms_accepted'=>true,'privacy_accepted'=>true,'document'=>UploadedFile::fake()->create('gst-proof.pdf',50,'application/pdf')];}
  private function register(): void {$this->seed(PlatformRolesSeeder::class);Storage::fake('local');$this->post('/auth/register/employer',$this->payload(),['Accept'=>'application/json'])->assertCreated();}
  private function job(): array{return ['title'=>'Machine Operator','department'=>'Production','industry'=>'Manufacturing','job_type'=>'Full-Time','workplace_type'=>'On-site','state'=>'Maharashtra','district'=>'Pune','location'=>'Factory Road 12','openings'=>5,'description'=>'Operate machines.','responsibilities'=>'Safety and quality checks.','skills'=>'Machine operation','education'=>'ITI','experience'=>'Fresher','salary_type'=>'Fixed','salary_min'=>15000,'salary_max'=>20000,'benefits'=>'PF, ESIC','screening_questions'=>'When can you start?','application_deadline'=>now()->addDays(30)->toDateString(),'status'=>'draft'];}
+ public function test_open_job_can_be_shared_and_public_details_follow_the_signed_in_role(): void
+ {
+  $this->register();
+  DB::table('employers')->update(['status'=>'verified']);
+  $this->postJson('/employer-api/jobs', [...$this->job(), 'status'=>'active'])->assertOk();
+  $id = DB::table('job_posts')->value('id');
+  $recipients = ['one@example.test', 'two@example.test'];
+  $this->getJson("/public-api/jobs/$id")->assertOk()->assertJsonPath('viewer', 'other')
+      ->assertJsonMissingPath('job.screening_questions');
+  $this->postJson("/candidate-api/jobs/$id/apply", ['answers'=>[]])->assertUnauthorized();
+  $this->postJson("/employer-api/jobs/$id/share", ['emails'=>['invalid']])
+      ->assertUnprocessable()->assertJsonValidationErrors('emails.0');
+  $this->postJson("/employer-api/jobs/$id/share", ['emails'=>$recipients])->assertNoContent();
+
+  $messages = Mail::mailer('array')->getSymfonyTransport()->messages();
+  $message = $messages->last()->getOriginalMessage();
+  $this->assertSame($recipients, array_map(fn ($address) => $address->getAddress(), $message->getBcc()));
+  $this->assertSame([], $message->getTo());
+  $this->assertStringContainsString(route('jobs.public', ['id'=>$id]), $message->getTextBody());
+  $this->assertStringContainsString('Operate machines.', $message->getTextBody());
+
+  config(['mail.default'=>'log']);
+  $this->postJson("/employer-api/jobs/$id/share", ['emails'=>$recipients])->assertServiceUnavailable();
+  config(['mail.default'=>'array']);
+
+  $this->postJson('/auth/logout')->assertOk();
+  $this->get("/jobs/$id")->assertOk()->assertViewIs('app');
+  $this->getJson("/public-api/jobs/$id")->assertOk()->assertJsonPath('viewer', 'guest')
+      ->assertJsonPath('job.title', 'Machine Operator')->assertJsonMissingPath('job.employer_id');
+  $this->postJson("/candidate-api/jobs/$id/share", ['emails'=>$recipients])->assertUnauthorized();
+
+  $this->actingAs($this->eligibleCandidate(), 'candidate');
+  $this->getJson("/public-api/jobs/$id")->assertOk()->assertJsonPath('viewer', 'candidate')
+      ->assertJsonPath('job.applied', false)->assertJsonPath('job.screening_questions.0.question', 'When can you start?');
+  $this->postJson("/candidate-api/jobs/$id/share", ['emails'=>$recipients])->assertNoContent();
+  $this->postJson("/candidate-api/jobs/$id/apply", ['answers'=>['Next week']])->assertCreated();
+  $this->getJson("/public-api/jobs/$id")->assertJsonPath('job.applied', true);
+
+  DB::table('job_posts')->where('id', $id)->update(['status'=>'paused']);
+  $this->getJson("/public-api/jobs/$id")->assertNotFound();
+  $this->postJson("/candidate-api/jobs/$id/share", ['emails'=>$recipients])->assertNotFound();
+ }
+
  public function test_screening_questions_and_application_answers_are_validated_and_preserved(): void {
   $this->register();DB::table('employers')->update(['status'=>'verified']);
   $job=$this->job();$job['status']='active';$job['screening_questions']=[['question'=>'Can you work shifts?','required'=>true,'type'=>'yes_no'],['question'=>'Years of experience?','required'=>false,'type'=>'number']];
@@ -85,10 +128,13 @@ class EmployerWorkspaceTest extends TestCase {
  }
  public function test_organization_boundaries_and_no_unreleased_candidates(): void {
   $this->register();$this->postJson('/employer-api/jobs',$this->job())->assertOk();$owner=User::firstOrFail();
+  DB::table('employers')->update(['status'=>'verified']);
+  DB::table('job_posts')->update(['status'=>'active']);
   $other=User::factory()->create();DB::table('user_roles')->insert(['user_id'=>$other->id,'role_id'=>DB::table('roles')->where('key','employer')->value('id')]);
   $otherEmployer=DB::table('employers')->insertGetId(['name'=>'Other','code'=>'OTHER','status'=>'pending','created_at'=>now(),'updated_at'=>now()]);DB::table('organization_memberships')->insert(['user_id'=>$other->id,'employer_id'=>$otherEmployer,'membership_role'=>'owner','status'=>'active','created_at'=>now(),'updated_at'=>now()]);
   $job=DB::table('job_posts')->value('id');$this->actingAs($other)->getJson('/employer-api/workspace')->assertOk()->assertJsonCount(0,'jobs')->assertJsonCount(0,'interviews');
   $this->putJson("/employer-api/jobs/$job",$this->job())->assertNotFound();$this->get('/employer-api/document')->assertNotFound();$this->getJson('/admin-api/employers')->assertForbidden();
+  $this->postJson("/employer-api/jobs/$job/share", ['emails'=>['one@example.test']])->assertNotFound();
   $this->actingAs($owner)->getJson('/employer-api/workspace')->assertJsonCount(1,'jobs');
   $center=User::factory()->create();$this->actingAs($center)->getJson('/employer-api/identity')->assertForbidden();
  }

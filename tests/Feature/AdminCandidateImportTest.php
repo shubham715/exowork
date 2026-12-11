@@ -47,6 +47,7 @@ class AdminCandidateImportTest extends TestCase
         $this->assertSame('KB2', $c->import_data['values']['Students KB Code [2]']);
         $this->assertStringNotContainsString('Parent', DB::table('candidates')->value('import_data'));
         $this->assertFalse($c->whatsapp_consent);
+        $this->assertSame('active', $c->profile_status);
         $this->assertNull($c->terms_accepted_at);
         $this->assertNull($c->expected_monthly_salary);
         $this->getJson('/admin-api/candidates')->assertOk()->assertJsonMissingPath('data.0.import_data')->assertJsonPath('data.0.created_by_user_id', $user->id);
@@ -59,6 +60,24 @@ class AdminCandidateImportTest extends TestCase
         $this->assertDatabaseCount('candidates', 1);
         $upload = $this->upload("first_name,whatsapp\nAnother,9876543211\n");
         $this->postJson('/admin-api/candidates/import/preview', ['token' => $upload['token'], 'mapping' => $upload['mapping']])->assertOk()->assertJsonPath('invalid', 1);
+    }
+
+    public function test_confirmed_import_records_whatsapp_consent_and_preserves_opt_outs(): void
+    {
+        $user = $this->admin();
+        config(['whatsapp.default_country_code' => '91']);
+        DB::table('whatsapp_opt_outs')->insert(['recipient' => '919876543212', 'created_at' => now(), 'updated_at' => now()]);
+        $upload = $this->upload("first_name,whatsapp\nAsha,9876543211\nAnita,9876543212\n");
+        $payload = ['token' => $upload['token'], 'mapping' => $upload['mapping']];
+        $this->postJson('/admin-api/candidates/import/preview', $payload)->assertOk();
+        $this->postJson('/admin-api/candidates/import/confirm', $payload + ['whatsapp_opt_in_confirmed' => true])->assertOk();
+
+        $candidates = Candidate::orderBy('id')->get();
+        $this->assertSame(['active', 'active'], $candidates->pluck('profile_status')->all());
+        $this->assertSame([true, false], $candidates->pluck('whatsapp_consent')->all());
+        $this->assertDatabaseHas('candidate_consents', ['candidate_id' => $candidates[0]->id, 'purpose' => 'whatsapp', 'granted' => true, 'source' => 'admin_import', 'recorded_by_user_id' => $user->id]);
+        $this->assertDatabaseCount('candidate_consents', 1);
+        $this->assertDatabaseHas('whatsapp_opt_outs', ['recipient' => '919876543212']);
     }
 
     public function test_invalid_rows_duplicate_mapping_and_permissions_block_save(): void

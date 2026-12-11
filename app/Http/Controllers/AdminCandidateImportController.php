@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Candidate;
 use App\Services\CandidateImportNormalizer;
+use App\Services\WhatsAppCloud;
 use App\Services\CandidateSpreadsheet;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -149,7 +150,7 @@ class AdminCandidateImportController extends Controller
                     }
                 }
             }
-            // Missing historical information stays unrecorded; consent and login credentials are never imported.
+            // Missing historical information stays unrecorded.
             $data += ['last_name' => '', 'gender' => '', 'qualification' => '', 'state' => '', 'district' => '', 'current_location' => '', 'permanent_location' => '', 'relocation_preference' => '', 'skills' => '', 'experience_type' => '', 'preferred_industry' => '', 'training_status' => '', 'availability' => 'No'];
             foreach (['age', 'expected_monthly_salary', 'batch_end_date'] as $field) {
                 if (($data[$field] ?? '') === '') {
@@ -208,7 +209,7 @@ class AdminCandidateImportController extends Controller
     public function confirm(Request $request)
     {
         [$stage, $table, $mapping] = $this->staged($request);
-        $request->validate(['skip_invalid' => ['sometimes', 'boolean']]);
+        $request->validate(['skip_invalid' => ['sometimes', 'boolean'], 'whatsapp_opt_in_confirmed' => ['sometimes', 'boolean']]);
         abort_unless(hash_equals($stage['mapping_hash'] ?? '', hash('sha256', json_encode($mapping))), 422, 'Preview these mappings before saving.');
         $imported = 0;
         $skipped = 0;
@@ -222,12 +223,23 @@ class AdminCandidateImportController extends Controller
                 $skipped = count($report) - count($validRows);
                 abort_if($skipped && ! $request->boolean('skip_invalid'), 422, 'No candidates saved. Choose to skip invalid rows or correct them and preview again.');
                 abort_unless(count($validRows), 422, 'No valid candidates to import. Correct your file and preview again.');
+                $recordConsent = $request->boolean('whatsapp_opt_in_confirmed');
+                $cloud = app(WhatsAppCloud::class);
+                $now = now();
                 foreach ($rows as $index => $row) {
                     if (count($report[$index]['errors'])) {
                         continue;
                     }
-                    $candidate = Candidate::create($row['data'] + ['created_by_user_id' => $request->user()->id, 'registration_source' => 'admin_import', 'import_source' => $stage['source'], 'import_data' => $row['source']]);
+                    $consent = $recordConsent && ! DB::table('whatsapp_opt_outs')->where('recipient', $cloud->recipient($row['data']['whatsapp']))->exists();
+                    $candidate = Candidate::create($row['data'] + ['created_by_user_id' => $request->user()->id, 'registration_source' => 'admin_import', 'import_source' => $stage['source'], 'import_data' => $row['source'], 'profile_status' => 'active', 'whatsapp_consent' => $consent]);
                     $candidate->forceFill(['candidate_code' => 'EXO-CAN-'.str_pad((string) $candidate->id, 6, '0', STR_PAD_LEFT)])->save();
+                    if ($consent) {
+                        DB::table('candidate_consents')->insert([
+                            'candidate_id' => $candidate->id, 'purpose' => 'whatsapp', 'granted' => true,
+                            'notice_version' => '1.0', 'source' => 'admin_import', 'recorded_by_user_id' => $request->user()->id,
+                            'ip_address' => $request->ip(), 'recorded_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+                        ]);
+                    }
                     DB::table('audit_logs')->insert(['actor_user_id' => $request->user()->id, 'action' => 'admin.candidate_imported', 'subject_type' => 'candidate', 'subject_id' => $candidate->id, 'changes' => json_encode(['source' => $stage['source'], 'row' => $row['source']['row']]), 'ip_address' => $request->ip(), 'created_at' => now()]);
                     $imported++;
                 }
