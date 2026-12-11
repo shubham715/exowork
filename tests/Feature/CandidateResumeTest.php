@@ -4,6 +4,7 @@ namespace Tests\Feature;
 use App\Models\Candidate;
 use App\Services\CandidateResume;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CandidateResumeTest extends TestCase
@@ -53,6 +54,29 @@ class CandidateResumeTest extends TestCase
         $this->actingAs($candidate, 'candidate')->postJson('/candidate-api/resume/preview', $settings)->assertOk()
             ->assertSee('&lt;script&gt;', false)->assertDontSee('<script>', false);
         $this->assertNull($candidate->fresh()->resume_settings);
+    }
+
+    public function test_resume_download_with_a_png_photo(): void
+    {
+        Storage::fake('local');
+        $path = 'candidate-documents/photo/portrait.png';
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAFUlEQVQImWOUy5sWx4AEmBjQAGEBAGMgAYi++QCPAAAAAElFTkSuQmCC');
+        Storage::disk('local')->put($path, $png);
+        $candidate = $this->candidate();
+        $candidate->forceFill(['photo_path' => $path, 'photo_consent' => true])->save();
+        $settings = array_replace($this->settings(), ['photo' => true]);
+
+        $this->actingAs($candidate, 'candidate')->postJson('/candidate-api/resume/preview', $settings)
+            ->assertOk()->assertSee('data:image/png;base64,');
+        $pdf = $this->postJson('/candidate-api/resume/download', $settings)->assertOk()
+            ->assertDownload('candidate-'.$candidate->id.'-resume.pdf')->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+        $this->assertSame(
+            function_exists('imagecreatefrompng') && function_exists('imagepng'),
+            (bool) preg_match('~/Subtype\s*/Image~', $pdf->getContent()),
+        );
+        $this->assertTrue($candidate->fresh()->resume_settings['photo']);
     }
 
     public function test_resume_settings_are_validated_and_require_candidate_authentication(): void

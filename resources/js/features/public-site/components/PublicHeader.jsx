@@ -5,7 +5,13 @@ import BrandLogo from "../../../components/BrandLogo.jsx";
 import "./public-header.css";
 
 const NAVIGATION = [["/jobs", "Find jobs"], ["journey", "How it works"], ["contact", "Contact"]];
-const PortalButtons = ({candidateLogin}) => <><Link className="ex-portal employer" to="/login?role=employer">Employer<span className="ex-login-suffix"> Login</span></Link><Link className="ex-portal partner" to="/login?role=center">Training Partner</Link><Link className="ex-portal candidate" to={candidateLogin}>Candidate<span className="ex-login-suffix"> Login</span></Link></>;
+const PortalButtons = ({candidateLogin}) => (
+  <>
+    <Link className="ex-portal employer" to="/login?role=employer">Employer Login</Link>
+    <Link className="ex-portal partner" to="/login?role=center">Training Partner</Link>
+    <Link className="ex-portal candidate" to={candidateLogin}>Candidate Login</Link>
+  </>
+);
 
 export default function PublicHeader({candidateLogin = '/login?role=candidate'}) {
   const [menuOpen, setMenuOpen] = useState(false);

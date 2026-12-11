@@ -24,10 +24,10 @@
   .ex-nav .ex-menu {flex-basis:44px;width:44px;border-radius:11px;}
 }
 
-@media(max-width:600px){.ex-nav .ex-login-suffix{display:inline}.ex-nav .ex-nav-actions .ex-portal{min-height:44px;padding:10px 12px}.ex-nav .ex-nav-inner{width:100%;max-width:100%;padding-inline:20px;gap:10px}.ex-nav .ex-menu svg{width:20px;height:20px}}
+@media(max-width:600px){.ex-nav .ex-nav-actions .ex-portal{min-height:44px;padding:10px 12px}.ex-nav .ex-nav-inner{width:100%;max-width:100%;padding-inline:20px;gap:10px}.ex-nav .ex-menu svg{width:20px;height:20px}}
 @media(max-width:350px){.ex-nav .ex-nav-inner{padding-inline:14px;gap:8px}.ex-nav .ex-nav-actions .ex-portal{padding-inline:9px}}
 
-@media(max-width:600px){.ex-nav .ex-nav-actions .ex-portal{flex-direction:row;gap:0;text-align:center;white-space:nowrap;line-height:1.2}.ex-nav .ex-login-suffix{display:inline;white-space:pre;font-size:inherit;font-weight:inherit}.ex-nav .ex-nav-actions{min-width:0}}
+@media(max-width:600px){.ex-nav .ex-nav-actions .ex-portal{flex-direction:row;gap:0;text-align:center;white-space:nowrap;line-height:1.2}.ex-nav .ex-nav-actions{min-width:0}}
 
 @media(min-width:381px) and (max-width:600px){.ex-nav .ex-nav-inner{padding-inline:16px;gap:8px}.ex-nav .ex-nav-actions .ex-portal{padding-inline:10px;font-size:12px!important}.ex-nav .ex-brand{flex-basis:60px}.ex-nav .ex-brand .exowork-logo{width:60px}.ex-nav .ex-menu{margin-left:0}}
 @media(max-width:380px){.ex-nav .ex-nav-inner{padding-inline:12px;gap:6px}.ex-nav .ex-nav-actions{gap:5px}.ex-nav .ex-nav-actions .ex-portal{padding-inline:7px;font-size:11px!important}.ex-nav .ex-menu{margin-left:0}}

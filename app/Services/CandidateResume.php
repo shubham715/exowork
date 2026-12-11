@@ -23,7 +23,7 @@ class CandidateResume
             'template' => 'professional', 'accent' => '#233c50', 'photo' => (bool) $candidate->photo_consent, 'entries' => $entries];
     }
 
-    public function html(Candidate $candidate, ?array $settings = null): string
+    public function html(Candidate $candidate, ?array $settings = null, bool $forPdf = false): string
     {
         $settings ??= $this->settings($candidate);
         $photo = null;
@@ -31,7 +31,8 @@ class CandidateResume
             foreach (['local', 'public'] as $disk) {
                 if (Storage::disk($disk)->exists($candidate->photo_path)) {
                     $mime = Storage::disk($disk)->mimeType($candidate->photo_path);
-                    if (in_array($mime, ['image/jpeg', 'image/png', 'image/gif'])) {
+                    if (in_array($mime, ['image/jpeg', 'image/png', 'image/gif'], true)
+                        && (!$forPdf || $this->canRenderPdfPhoto($mime))) {
                         $photo = 'data:'.$mime.';base64,'.base64_encode(Storage::disk($disk)->get($candidate->photo_path));
                     }
                     break;
@@ -39,6 +40,15 @@ class CandidateResume
             }
         }
         return view('resumes.generated', compact('candidate', 'settings', 'photo'))->render();
+    }
+
+    private function canRenderPdfPhoto(string $mime): bool
+    {
+        // Dompdf embeds JPEG directly and uses GD for PNG and GIF.
+        return $mime === 'image/jpeg' || (
+            function_exists('imagecreatefrompng') && function_exists('imagepng')
+            && ($mime !== 'image/gif' || function_exists('imagecreatefromgif'))
+        );
     }
 
     public function download(Candidate $candidate)
@@ -51,7 +61,7 @@ class CandidateResume
         $options->set('chroot', resource_path('views/resumes'));
         $options->set('fontCache', storage_path('framework/cache'));
         $pdf = new Dompdf($options);
-        $pdf->loadHtml($this->html($candidate), 'UTF-8');
+        $pdf->loadHtml($this->html($candidate, forPdf: true), 'UTF-8');
         $pdf->setPaper('A4');
         $pdf->render();
         return response($pdf->output())->withHeaders([
