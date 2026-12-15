@@ -3,16 +3,21 @@ function locationKey(name) {
         .replace(/\s+district$/, '').replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 }
 
-export function districtForGooglePlace(components, districts) {
-    const part = type => components.find(component => component.types.includes(type));
-    if (part('country')?.shortText?.toUpperCase() !== 'IN') return null;
+const addressPart = (components, type) => components.find(component => component.types.includes(type));
 
-    const state = locationKey(part('administrative_area_level_1')?.longText);
+export function stateForGooglePlace(components, states) {
+    if (addressPart(components, 'country')?.shortText?.toUpperCase() !== 'IN') return null;
+    const state = locationKey(addressPart(components, 'administrative_area_level_1')?.longText);
+    return state ? states.find(name => locationKey(name) === state) ?? null : null;
+}
+
+export function districtForGooglePlace(components, districts) {
+    const state = stateForGooglePlace(components, districts.map(option => option.state));
     if (!state) return null;
 
-    const inState = districts.filter(option => locationKey(option.state) === state);
+    const inState = districts.filter(option => locationKey(option.state) === locationKey(state));
     for (const type of ['administrative_area_level_3', 'administrative_area_level_2', 'locality']) {
-        const district = locationKey(part(type)?.longText);
+        const district = locationKey(addressPart(components, type)?.longText);
         const match = inState.find(option => locationKey(option.district) === district);
         if (match) return match;
     }

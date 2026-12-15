@@ -6,7 +6,7 @@ import { ArrowLeft, Bookmark, BriefcaseBusiness, ChevronRight, Coins, Download, 
 import { WorkspaceAction, WorkspaceHeader, WorkspaceBreadcrumb } from '../../components/WorkspaceUI.jsx';
 import { Modal, Status } from '../../components/UI.jsx';
 import { csrf } from './EmployerRegistration.jsx';
-import DistrictPlaceSearch from './DistrictPlaceSearch.jsx';
+import CandidateLocationFilter from './CandidateLocationFilter.jsx';
 import './employer.css';
 import './posted-jobs.css';
 import './candidate-browse.css';
@@ -15,7 +15,6 @@ const facets = [
     ['qualification', 'Education'],
     ['experience_type', 'Experience'], ['availability', 'Availability'],
 ];
-const districtValue = (state, district) => JSON.stringify([state, district]);
 const errorMessage = error => {
     if (!error.response) return 'Could not reach the server. Check your connection and try again.';
     if (error.response.status >= 500) return 'The server could not complete this action. Please try again.';
@@ -43,12 +42,12 @@ function CandidateBrowse({ id }) {
     const [notice, setNotice] = useState('');
     const [creditDialog, setCreditDialog] = useState(null);
     const [filtersOpen, setFiltersOpen] = useState(false);
+    const [filterReset, setFilterReset] = useState(0);
     const [showJob, setShowJob] = useState(false);
     const [profile, setProfile] = useState(null);
     const [reject, setReject] = useState(null);
     const candidates = data?.candidates ?? [];
-    const districts = data?.district_options ?? [];
-    const districtChoices = districts.filter(place => !filters.state || place.state.toLowerCase() === filters.state.toLowerCase());
+    const hasFilters = !!filters.locations?.length || ['search', 'area', ...facets.map(([key]) => key)].some(key => filters[key]);
     const selection = candidates.filter(candidate => selected.includes(candidate.id));
     const selectedLocked = selection.filter(candidate => !candidate.unlocked).length;
     const lastPage = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.per_page ?? 20)));
@@ -183,37 +182,19 @@ function CandidateBrowse({ id }) {
             {data && <aside className={`browse-filters ${filtersOpen ? 'is-open' : ''}`} aria-label="Candidate filters">
                 <div className="browse-filter-head">
                     <span><SlidersHorizontal size={16}/> Filters</span>
-                    <button className="browse-filter-reset" disabled={busy || !Object.keys(filters).some(key => !['sort', 'scope'].includes(key) && filters[key])} onClick={() => updateFilters({ sort: filters.sort, scope: filters.scope || 'all' })}>Reset</button>
+                    <button className="browse-filter-reset" disabled={busy || !hasFilters} onClick={() => {
+                        updateFilters({ sort: filters.sort, scope: filters.scope });
+                        setFilterReset(version => version + 1);
+                    }}>Reset</button>
                     <button className="browse-filter-toggle" onClick={() => setFiltersOpen(value => !value)} aria-controls="browse-filter-fields" aria-expanded={filtersOpen}>{filtersOpen ? 'Hide' : 'Show'}</button>
                 </div>
                 <div className="browse-filter-fields" id="browse-filter-fields">
                     <label className="browse-search">Search<span><Search size={15}/><input disabled={busy} placeholder="Name or skill" value={filters.search ?? ''} onChange={e => updateFilters({ ...filters, search: e.target.value })}/></span></label>
                     <fieldset><legend>Location</legend>
-                        <label>State
-                            <select disabled={busy} value={filters.state ?? ''} onChange={event => updateFilters({ ...filters, state: event.target.value, district: '' })}>
-                                <option value="">All states</option>
-                                {[...new Set([...data.filter_options.state, filters.state].map(state => state?.trim()).filter(Boolean))]
-                                    .map(state => <option key={state} value={state}>{state}</option>)}
-                            </select>
-                        </label>
-                        <label>District
-                            <select value={filters.district ? districtValue(filters.state ?? '', filters.district) : ''} disabled={busy}
-                                onChange={event => {
-                                    if (!event.target.value) return updateFilters({ ...filters, district: '' });
-                                    const [state, district] = JSON.parse(event.target.value);
-                                    updateFilters({ ...filters, state, district });
-                                }}>
-                                <option value="">All districts</option>
-                                {filters.district && !districtChoices.some(place => place.state === (filters.state ?? '') && place.district === filters.district)
-                                    && <option value={districtValue(filters.state ?? '', filters.district)}>{filters.district}</option>}
-                                {districtChoices.map(({ state, district }) => <option key={districtValue(state, district)} value={districtValue(state, district)}>
-                                    {filters.state ? district : [district, state].filter(Boolean).join(', ')}
-                                </option>)}
-                            </select>
-                        </label>
-                        <DistrictPlaceSearch key={JSON.stringify([filters.scope, filters.state, filters.district])} districts={districts}
-                            disabled={busy || loading} onSelect={place => updateFilters({ ...filters, ...place })}/>
-                        <label>Area<input disabled={busy} placeholder="Current locality" value={filters.area ?? ''} onChange={e => updateFilters({ ...filters, area: e.target.value })}/></label>
+                        <CandidateLocationFilter key={`${filters.scope}-${filterReset}`} districts={data.district_options ?? []}
+                            states={data.location_states ?? []} value={filters.locations ?? []} disabled={busy}
+                            onChange={locations => updateFilters(current => ({ ...current, locations }))}/>
+                        <label>Locality<input disabled={busy} placeholder="Current area" value={filters.area ?? ''} onChange={e => updateFilters({ ...filters, area: e.target.value })}/></label>
                     </fieldset>
                     <fieldset><legend>Background</legend>{facets.map(([key, label]) => filterSelect(key, label))}</fieldset>
                 </div>
@@ -233,7 +214,7 @@ function CandidateBrowse({ id }) {
                 </div>}
                 {loading && !data && <LoadingSkeleton label="Loading candidates…"/>}
                 {data && <>
-                    {!loading && !candidates.length && <div className="posted-empty"><UsersRound size={30}/><h3>No candidates found</h3><p>{Object.values(filters).some(Boolean) ? 'Try changing your filters.' : filters.scope === 'matching' ? 'No recorded matches yet. Switch to All candidates to browse the pool.' : 'Active candidate profiles will appear here.'}</p></div>}
+                    {!loading && !candidates.length && <div className="posted-empty"><UsersRound size={30}/><h3>No candidates found</h3><p>{hasFilters ? 'Try changing your filters.' : filters.scope === 'matching' ? 'No recorded matches yet. Switch to All candidates to browse the pool.' : 'Active candidate profiles will appear here.'}</p></div>}
                     <div className="candidate-review-list">{candidates.map(c => {
                         const name = [c.first_name, c.last_name].filter(Boolean).join(' ');
                         const location = [c.district, c.state].filter(Boolean).join(', ');

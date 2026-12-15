@@ -46,7 +46,16 @@ class JobCandidateController extends Controller
     {
         $job = $this->job($request, $id);
         $rules = array_fill_keys([...self::FILTERS, 'area', 'search'], 'nullable|string|max:150');
-        $filters = $request->validate([...$rules, 'page' => 'nullable|integer|min:1|max:1000000', 'sort' => 'nullable|in:newest,name', 'scope' => 'nullable|in:all,matching']);
+        $filters = $request->validate([
+            ...$rules,
+            'locations' => 'nullable|array|list|max:20',
+            'locations.*' => 'required|array:state,district',
+            'locations.*.state' => 'required_without:locations.*.district|nullable|string|max:80',
+            'locations.*.district' => 'required_without:locations.*.state|nullable|string|max:80',
+            'page' => 'nullable|integer|min:1|max:1000000',
+            'sort' => 'nullable|in:newest,name',
+            'scope' => 'nullable|in:all,matching',
+        ]);
         $pool = $this->profiles($job)->orderByDesc('id')->get();
         $pool->each(fn ($candidate) => $candidate->setAttribute('job_match', $this->eligibility->matches($job, $candidate)));
         $scope = $filters['scope'] ?? 'matching';
@@ -57,6 +66,21 @@ class JobCandidateController extends Controller
         ])->filter(fn ($place) => $place['district'] !== '')
             ->unique(fn ($place) => serialize(array_map('mb_strtolower', $place)))
             ->sortBy(['district', 'state'])->values();
+        $states = $matches->pluck('state')->map(fn ($state) => trim((string) $state))
+            ->filter()->unique(fn ($state) => mb_strtolower($state))->sort(SORT_NATURAL | SORT_FLAG_CASE)->values();
+        if (! empty($filters['locations'])) {
+            $selected = [];
+            foreach ($filters['locations'] as $place) {
+                $state = mb_strtolower(trim($place['state'] ?? ''));
+                $district = mb_strtolower(trim($place['district'] ?? ''));
+                $selected[$state][$district] = true;
+            }
+            $matches = $matches->filter(function ($candidate) use ($selected) {
+                $state = mb_strtolower(trim((string) $candidate->state));
+                $district = mb_strtolower(trim((string) $candidate->district));
+                return isset($selected[$state]['']) || isset($selected[$state][$district]);
+            });
+        }
         $options = [];
         foreach (self::FILTERS as $key) {
             $options[$key] = $matches->pluck($key)->filter()->unique()->sort(SORT_NATURAL | SORT_FLAG_CASE)->values();
@@ -83,6 +107,7 @@ class JobCandidateController extends Controller
         return response()->json([
             'job' => $job, 'balance' => HiringCredits::balance($job), 'filter_options' => $options,
             'district_options' => $locations,
+            'location_states' => $states,
             'scope' => $scope, 'pool_total' => $pool->count(), 'matching_total' => $pool->where('job_match', true)->count(),
             'total' => $matches->count(), 'page' => $page, 'per_page' => 20,
             'can_invite' => $this->isLive($job),

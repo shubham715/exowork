@@ -303,14 +303,29 @@ class EmployerWorkspaceTest extends TestCase {
       'candidate_code' => 'EXO-CAN-OTHER', 'whatsapp' => '9876543223', 'state' => 'Rajasthan',
   ]);
   $other->save();
+  $jaipur = $other->replicate()->forceFill([
+      'candidate_code' => 'EXO-CAN-JAIPUR', 'whatsapp' => '9876543224', 'district' => 'Jaipur',
+  ]);
+  $jaipur->save();
 
   $url = '/employer-api/jobs/'.DB::table('job_posts')->value('id').'/candidates?scope=all';
   $this->getJson($url.'&district=local%20district')->assertOk()->assertJsonPath('total', 2);
   $this->getJson($url.'&state=maharashtra&district=local%20district')->assertOk()
       ->assertJsonPath('total', 1)->assertJsonPath('candidates.0.id', $candidate->id)
-      ->assertJsonCount(2, 'district_options')
+      ->assertJsonCount(3, 'district_options')
       ->assertJsonFragment(['district' => 'Local District', 'state' => 'Maharashtra'])
       ->assertJsonFragment(['district' => 'Local District', 'state' => 'Rajasthan']);
+
+  $withLocations = fn (array $locations) => $url.'&'.http_build_query(['locations' => $locations]);
+  $this->getJson($withLocations([
+      ['state' => 'Maharashtra', 'district' => 'Local District'],
+      ['state' => 'Rajasthan', 'district' => 'Jaipur'],
+  ]))->assertOk()->assertJsonPath('total', 2)->assertJsonPath('candidates.0.id', $jaipur->id)
+      ->assertJsonPath('candidates.1.id', $candidate->id);
+  $this->getJson($withLocations([['state' => 'Rajasthan']]))
+      ->assertOk()->assertJsonPath('total', 2)->assertJsonCount(3, 'district_options')
+      ->assertJsonPath('location_states', ['Maharashtra', 'Rajasthan']);
+  $this->getJson($withLocations([['state' => '', 'district' => '']]))->assertUnprocessable();
  }
 
  private function eligibleCandidate(): \App\Models\Candidate {
