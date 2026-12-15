@@ -46,3 +46,17 @@
     white-space: normal;
 }
 
+
+.op-quick-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+.op-search-field { display: grid; gap: 7px; min-width: 0; }
+.op-search-field > label { font: 500 14px / 1.45 var(--font-body); color: #344054; }
+.op-search-field .op-search { min-height: 46px; margin: 0; }
+@media (max-width: 600px) {
+    .op-quick-filters { grid-template-columns: minmax(0, 1fr); }
+}

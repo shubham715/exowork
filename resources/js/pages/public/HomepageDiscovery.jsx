@@ -24,7 +24,8 @@ export default function HomepageDiscovery() {
   useEffect(()=>{const controller=new AbortController();axios.get('/public-api/company-logos',{signal:controller.signal}).then(({data})=>setLogos(data.logos)).catch(()=>{});return()=>controller.abort();},[]);
   function search(page=1, values=form) {
     const query=new URLSearchParams(Object.entries(values).filter(([,value])=>value));
-    navigate(`/jobs${query.size ? `?${query}` : ''}`);
+    query.set('browse', '1');
+    navigate(`/jobs?${query}`);
     window.scrollTo(0,0);
   }
   useEffect(()=>{

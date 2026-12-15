@@ -56,6 +56,44 @@ class EmployerWorkspaceTest extends TestCase {
   $this->postJson("/candidate-api/jobs/$id/share", ['emails'=>$recipients])->assertNotFound();
  }
 
+ public function test_additional_hiring_locations_and_separate_benefits_survive_draft_and_publish(): void
+ {
+  $this->register();
+  DB::table('employers')->update(['status'=>'verified']);
+  $pune = ['state'=>'Maharashtra', 'district'=>'Pune', 'location'=>'Factory Road 12'];
+  $jaipur = ['state'=>'Rajasthan', 'district'=>'Jaipur', 'location'=>'Industrial Area 6'];
+  $draft = [
+      ...$this->job(), 'district'=>'Mumbai', 'location'=>'Central office',
+      'hiring_locations'=>[$pune, ['state'=>'Rajasthan', 'district'=>null, 'location'=>null]],
+      'benefits'=>'PF, Free food',
+  ];
+  $this->postJson('/employer-api/jobs', $draft)->assertOk()
+      ->assertJsonPath('jobs.0.hiring_locations.0', $pune)
+      ->assertJsonPath('jobs.0.benefits', 'PF, Free food');
+  $id = DB::table('job_posts')->value('id');
+  $this->putJson("/employer-api/jobs/$id", [...$draft, 'status'=>'active'])
+      ->assertUnprocessable()->assertJsonValidationErrors(['hiring_locations.1.district', 'hiring_locations.1.location']);
+
+  $published = [...$draft, 'status'=>'active', 'hiring_locations'=>[$pune, $jaipur], 'benefits'=>'PF, Free accommodation'];
+  $this->putJson("/employer-api/jobs/$id", $published)->assertOk()
+      ->assertJsonPath('jobs.0.hiring_locations', [$pune, $jaipur]);
+  $this->getJson("/public-api/jobs/$id")->assertOk()
+      ->assertJsonPath('job.hiring_locations', [$pune, $jaipur])
+      ->assertJsonPath('job.benefits', 'PF, Free accommodation');
+  foreach (['jaipur', 'rajasthan', 'industrial area 6', 'central office'] as $place) {
+      $this->getJson('/public-api/jobs?'.http_build_query(['q' => 'Machine', 'location' => $place]))
+          ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $id);
+  }
+  $this->getJson('/public-api/jobs?location=unrelated')->assertOk()->assertJsonCount(0, 'data');
+
+  $candidate = $this->eligibleCandidate();
+  $this->assertTrue(app(\App\Services\JobEligibility::class)->matches(DB::table('job_posts')->find($id), $candidate));
+  $this->putJson("/employer-api/jobs/$id", [...$published, 'hiring_locations'=>[$jaipur]])->assertOk();
+  $this->assertFalse(app(\App\Services\JobEligibility::class)->matches(DB::table('job_posts')->find($id), $candidate));
+  $this->putJson("/employer-api/jobs/$id", [...$published, 'hiring_locations'=>[]])->assertOk()
+      ->assertJsonCount(0, 'jobs.0.hiring_locations');
+ }
+
  public function test_screening_questions_and_application_answers_are_validated_and_preserved(): void {
   $this->register();DB::table('employers')->update(['status'=>'verified']);
   $job=$this->job();$job['status']='active';$job['screening_questions']=[['question'=>'Can you work shifts?','required'=>true,'type'=>'yes_no'],['question'=>'Years of experience?','required'=>false,'type'=>'number']];
@@ -255,6 +293,26 @@ class EmployerWorkspaceTest extends TestCase {
   $this->postJson("$base/{$c->id}/restore")->assertNotFound();
   $this->assertDatabaseHas('job_candidate_skips',['job_post_id'=>$ids[0],'candidate_id'=>$c->id]);
  }
+ public function test_candidate_district_filter_includes_custom_records_and_distinguishes_states(): void {
+  $this->register();
+  DB::table('employers')->update(['status' => 'verified']);
+  $this->postJson('/employer-api/jobs', $this->job())->assertOk();
+  $candidate = $this->eligibleCandidate();
+  $candidate->forceFill(['district' => '  Local District ', 'district_is_custom' => true])->save();
+  $other = $candidate->replicate()->forceFill([
+      'candidate_code' => 'EXO-CAN-OTHER', 'whatsapp' => '9876543223', 'state' => 'Rajasthan',
+  ]);
+  $other->save();
+
+  $url = '/employer-api/jobs/'.DB::table('job_posts')->value('id').'/candidates?scope=all';
+  $this->getJson($url.'&district=local%20district')->assertOk()->assertJsonPath('total', 2);
+  $this->getJson($url.'&state=maharashtra&district=local%20district')->assertOk()
+      ->assertJsonPath('total', 1)->assertJsonPath('candidates.0.id', $candidate->id)
+      ->assertJsonCount(2, 'district_options')
+      ->assertJsonFragment(['district' => 'Local District', 'state' => 'Maharashtra'])
+      ->assertJsonFragment(['district' => 'Local District', 'state' => 'Rajasthan']);
+ }
+
  private function eligibleCandidate(): \App\Models\Candidate {
   return \App\Models\Candidate::forceCreate(['candidate_code'=>'EXO-CAN-TEST','first_name'=>'Asha','last_name'=>'Rao','whatsapp'=>'9876543222','gender'=>'Female','age'=>24,'qualification'=>'ITI','state'=>'Maharashtra','district'=>'Pune','current_location'=>'Pune','permanent_location'=>'Pune','preferred_locations'=>['Pune'],'relocation_preference'=>'No','skills'=>'Machine operation','experience_type'=>'Fresher','expected_monthly_salary'=>15000,'availability'=>'Yes','preferred_industry'=>'Manufacturing','languages'=>['Hindi'],'training_status'=>'Not enrolled','whatsapp_consent'=>true,'terms_accepted_at'=>now(),'privacy_accepted_at'=>now()]);
  }

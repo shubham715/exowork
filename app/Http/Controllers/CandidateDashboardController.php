@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\JobEligibility;
+use App\Services\JobLocations;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,10 @@ class CandidateDashboardController extends Controller
             ->select('j.*')->orderByDesc('j.id');
         foreach ($pool->cursor() as $job) {
             if ($eligibility->matches($job, $candidate)) {
-                $jobs[] = collect((array) $job)->only(['id', 'title', 'district', 'state', 'salary_min', 'salary_max', 'salary_type', 'job_type', 'application_deadline'])->all();
+                $jobs[] = [
+                    ...collect((array) $job)->only(['id', 'title', 'district', 'state', 'salary_min', 'salary_max', 'salary_type', 'job_type', 'application_deadline'])->all(),
+                    'hiring_locations' => JobLocations::additional($job),
+                ];
                 if (count($jobs) === 3) break;
             }
         }

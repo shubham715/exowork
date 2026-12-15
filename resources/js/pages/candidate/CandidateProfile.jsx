@@ -1,5 +1,7 @@
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import SkillsSelect from '../../components/SkillsSelect.jsx';
+import RegistrationSelect from '../../components/RegistrationSelect.jsx';
+import {skillsForIndustry} from '../../features/auth/candidate-skills.mjs';
 import {educationFields} from '../../features/auth/education.mjs';
 import SelectOther from '../../components/SelectOther.jsx';
 import React,{useEffect,useMemo,useState}from'react';
@@ -16,6 +18,11 @@ const displayValue=(key,value)=>{
   return value===0?0:value||'Not provided';
 };
 const preferredLocations=value=>Array.isArray(value)?value.join('; '):'';
+const skillNames=value=>(value||'').split(',').map(name=>name.trim()).filter(Boolean);
+const matchingSkills=(choices,value)=>{
+  const names=new Set(skillNames(value).map(name=>name.toLowerCase()));
+  return choices.filter(skill=>names.has(skill.name.toLowerCase()));
+};
 
 export default function CandidateProfile(){
   const toast=useToast(),nav=useNavigate();
@@ -27,28 +34,36 @@ export default function CandidateProfile(){
   const set=(key,value)=>setForm(current=>({...current,[key]:value}));
   const strength=useMemo(()=>{if(!profile)return 0;const values=[profile.full_name,profile.whatsapp,profile.gender,profile.qualification,profile.current_location,profile.skills,profile.experience_type,profile.experience_type==='Fresher'||profile.expected_monthly_salary,profile.preferred_industry,profile.languages?.length||null];return Math.round(values.filter(value=>Array.isArray(value)?value.length:Boolean(String(value??'').trim())).length/values.length*100)},[profile]);
   const stateChoices=optionsFor(masters,'states'),qualificationChoices=optionsFor(masters,'qualifications'),experienceChoices=optionsFor(masters,'experience_levels'),industryChoices=optionsFor(masters,'industries');
+  const industry=industryChoices.find(option=>option.id===Number(form.industry_option_id))
+    ?? industryChoices.find(option=>option.name===form.preferred_industry);
+  const skillChoices=skillsForIndustry(masters,industry?.name);
+  const selectedSkills=matchingSkills(skillChoices,form.skills).map(skill=>skill.id);
+  const changeIndustry=name=>{
+    const next=industryChoices.find(option=>option.name===name);
+    setForm(current=>({...current,industry_option_id:next.id,preferred_industry:next.name,
+      skills:matchingSkills(skillsForIndustry(masters,name),current.skills).map(skill=>skill.name).join(', ')}));
+  };
   const submit=async()=>{
+    const skillsChanged=form.skills!==profile.skills||form.preferred_industry!==profile.preferred_industry;
+    if(skillsChanged&&!selectedSkills.length){setMessage('Select at least one skill for your preferred industry.');return;}
     setSaving(true);setMessage('');
     try{
       const qualification=qualificationChoices.find(x=>x.id===Number(form.qualification_option_id));
       const experience=experienceChoices.find(x=>x.id===Number(form.experience_level_option_id));
-      const industry=industryChoices.find(x=>x.id===Number(form.industry_option_id));
       const languages=(Array.isArray(form.languages)?form.languages:[]).map(x=>String(x).trim()).filter(Boolean);
       const languageIds=languages.map(name=>optionsFor(masters,'languages').find(x=>x.name.toLowerCase()===name.toLowerCase())?.id).filter(Boolean);
       const nameParts=(form.full_name||'').trim().split(/\s+/);
-      const payload={...form,first_name:nameParts[0]||'',last_name:nameParts.slice(1).join(' '),...(editing('skills-languages')?{skill_option_ids:selectedSkills}:{}),qualification:qualification?.name||form.qualification,qualification_option_id:qualification?.id||form.qualification_option_id,experience_type:experience?.name||form.experience_type,experience_level_option_id:experience?.id||form.experience_level_option_id,preferred_industry:industry?.name||form.preferred_industry,industry_option_id:industry?.id||form.industry_option_id,languages,language_option_ids:languageIds,preferred_locations:Array.isArray(form.preferred_locations)?form.preferred_locations:[],district_is_custom:Boolean(form.district_is_custom),district_id:form.district_is_custom?null:form.district_id};
+      const payload={...form,first_name:nameParts[0]||'',last_name:nameParts.slice(1).join(' '),...(skillsChanged?{skill_option_ids:selectedSkills}:{}),qualification:qualification?.name||form.qualification,qualification_option_id:qualification?.id||form.qualification_option_id,experience_type:experience?.name||form.experience_type,experience_level_option_id:experience?.id||form.experience_level_option_id,preferred_industry:industry?.name||form.preferred_industry,industry_option_id:industry?.id||form.industry_option_id,languages,language_option_ids:languageIds,preferred_locations:Array.isArray(form.preferred_locations)?form.preferred_locations:[],district_is_custom:Boolean(form.district_is_custom),district_id:form.district_is_custom?null:form.district_id};
       const{data}=await axios.patch('/candidate-api/profile',payload);setProfile(data.candidate);setForm({...data.candidate});setEdit(false);toast('Profile changes saved');
     }catch(error){const errors=error.response?.data?.errors||{};const detail=Object.values(errors).flat().join(' ');setMessage(detail||error.response?.data?.message||'Profile changes could not be saved. Please try again.')}finally{setSaving(false)}
   };
   const editing=id=>edit==='all'||edit===id;
-  const fieldSection={preferred_locations:'job-preferences',relocation_preference:'job-preferences',expected_monthly_salary:'job-preferences',availability:'job-preferences',preferred_industry:'job-preferences',skills:'skills-languages',languages:'skills-languages',experience_type:'work-experience',experience_details:'work-experience',recent_company:'work-experience',work_started_month:'work-experience',qualification:'education-training',full_name:'personal-contact',first_name:'personal-contact',last_name:'personal-contact',whatsapp:'personal-contact',email:'personal-contact',alternate_mobile:'personal-contact',gender:'personal-contact',age:'personal-contact',date_of_birth:'personal-contact',state:'my-locations',district:'my-locations',current_location:'my-locations',permanent_location:'my-locations'};
+  const fieldSection={preferred_locations:'job-preferences',relocation_preference:'job-preferences',expected_monthly_salary:'job-preferences',availability:'job-preferences',preferred_industry:'skills-languages',skills:'skills-languages',languages:'skills-languages',experience_type:'work-experience',experience_details:'work-experience',recent_company:'work-experience',work_started_month:'work-experience',qualification:'education-training',full_name:'personal-contact',first_name:'personal-contact',last_name:'personal-contact',whatsapp:'personal-contact',email:'personal-contact',alternate_mobile:'personal-contact',gender:'personal-contact',age:'personal-contact',date_of_birth:'personal-contact',state:'my-locations',district:'my-locations',current_location:'my-locations',permanent_location:'my-locations'};
   const field=(label,key,type='text',choices=null,wide=false,readOnly=false)=>readOnly&&!form[key]?null:<label className={wide?'wide':''} key={key}>{label}{editing(fieldSection[key])&&!readOnly?(choices?<select value={form[key]??''} onChange={e=>set(key,e.target.value)}><option value="">Select {label.toLowerCase()}</option>{choices.map(choice=><option key={choice.id??choice} value={choice.id??choice}>{choice.name??choice}</option>)}</select>:<input type={type} value={displayValue(key,form[key])==='Not provided'?'':Array.isArray(form[key])?form[key].join(', '):form[key]??''} placeholder={`Enter ${label.toLowerCase()}`} readOnly={readOnly} onChange={e=>!readOnly&&set(key,e.target.value)}/>):<b>{displayValue(key,form[key])}</b>}</label>;
   if(loading)return <LoadingSkeleton label="Loading your profile…"/>;
   if(!profile)return <div className="profile-error">{message||'Your profile is unavailable.'}</div>;
   const status=profile.availability==='Yes'?'Available for work':profile.availability==='Available after training'?'Available after training':'Not currently available';
   const sectionHead=(id,title,description)=><header><div><h3 id={id}>{title}</h3><p>{description}</p></div><button type="button" className="btn ghost profile-section-edit" disabled={saving} onClick={()=>{setEdit(id);requestAnimationFrame(()=>document.getElementById(id)?.closest('section')?.querySelector('input:not([readonly]),select,textarea')?.focus())}}><Pencil size={14}/>Edit<span className="profile-sr-only"> {title}</span></button></header>;
-  const skillChoices=(masters?.candidate_skills||[]).filter(skill=>form.preferred_industry==='All industries'||skill.industry_ids?.includes(Number(form.industry_option_id)));
-  const selectedSkills=(masters?.candidate_skills||[]).filter(skill=>(form.skills||'').split(',').map(x=>x.trim()).includes(skill.name)).map(skill=>skill.id);
   return <div className="candidate-profile-page">
     <PageHead kicker="CANDIDATE PROFILE" title="My profile" sub="Keep your information accurate to improve job matches.">
       <button className="btn primary" disabled={saving} onClick={()=>edit?submit():setEdit('all')}>{edit?<><Save/>{saving?'Saving…':'Save changes'}</>:<><Pencil/>Edit profile</>}</button>
@@ -70,11 +85,13 @@ export default function CandidateProfile(){
         {editing('job-preferences')?<label className="wide">Preferred job locations<textarea placeholder="Enter preferred locations separated by semicolons" rows="2" value={preferredLocations(form.preferred_locations)} onChange={e=>set('preferred_locations',e.target.value.split(';').map(x=>x.trim()).filter(Boolean))}/><small>Separate locations with semicolons.</small></label>:field('Preferred job locations','preferred_locations','text',null,true)}
         {editing('job-preferences')?<label>Willing to relocate<select value={form.relocation_preference??''} onChange={e=>set('relocation_preference',e.target.value)}>{['No','Yes - within district','Yes - within state','Yes - anywhere in India'].map(x=><option key={x}>{x}</option>)}</select></label>:field('Willing to relocate','relocation_preference')}
         {field('Expected monthly salary','expected_monthly_salary','number')}{editing('job-preferences')?<label>Available for job<select value={form.availability??''} onChange={e=>set('availability',e.target.value)}>{['Yes','No','Available after training'].map(x=><option key={x}>{x}</option>)}</select></label>:field('Available for job','availability')}
-        {editing('job-preferences')?<label>Preferred industry<select value={form.industry_option_id??''} onChange={e=>{const next=industryChoices.find(x=>x.id===Number(e.target.value));setForm(current=>({...current,industry_option_id:next?.id,preferred_industry:next?.name}))}}><option value="">Select industry</option>{industryChoices.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>:field('Preferred industry','preferred_industry')}
 
       </div></section>
       <section className="panel" aria-labelledby="skills-languages">{sectionHead('skills-languages','Skills & languages','Your strengths and the languages you know',Languages)}<div className="panel-body profile-field-grid">
-        {editing('skills-languages')?<SkillsSelect options={skillChoices} value={selectedSkills} onChange={ids=>set('skills',(masters?.candidate_skills||[]).filter(skill=>ids.includes(skill.id)).map(skill=>skill.name).join(', '))} industry={form.preferred_industry}/>:<div className="wide profile-tags">{(form.skills||'').split(',').filter(x=>x.trim()).map(skill=><span key={skill}>{skill.trim()}</span>)}{!form.skills&&<p>No skills added yet.</p>}</div>}
+        {editing('skills-languages')?<>
+          <div className="wide profile-industry-field"><RegistrationSelect name="preferred_industry" label="Preferred industry" value={industry?.name||''} options={industryChoices.map(option=>option.name)} onChange={changeIndustry}/></div>
+          <SkillsSelect options={skillChoices} value={selectedSkills} onChange={ids=>set('skills',skillChoices.filter(skill=>ids.includes(skill.id)).map(skill=>skill.name).join(', '))} disabled={!industry} industry={industry?.name}/>
+        </>:<>{field('Preferred industry','preferred_industry','text',null,true)}<div className="wide profile-tags">{skillNames(form.skills).map(skill=><span key={skill}>{skill}</span>)}{!form.skills&&<p>No skills added yet.</p>}</div></>}
         {editing('skills-languages')?<fieldset className="wide profile-language-options"><legend>Languages</legend>{optionsFor(masters,'languages').map(language=><label key={language.id}><input type="checkbox" checked={(form.languages||[]).includes(language.name)} onChange={e=>set('languages',e.target.checked?[...(form.languages||[]),language.name]:(form.languages||[]).filter(x=>x!==language.name))}/>{language.name}</label>)}</fieldset>:field('Languages','languages','text',null,true)}
 
       </div></section>

@@ -4,6 +4,7 @@ import axios from 'axios';
 import { BriefcaseBusiness, Check, Copy, Mail, Share2 } from 'lucide-react';
 import { Modal } from './UI.jsx';
 import { WorkspaceAction } from './WorkspaceUI.jsx';
+import { formatJobLocations } from '../features/jobLocations.mjs';
 import '../pages/public/shared-job.css';
 
 function ShareJobDialog({ job, owner, onClose }) {
@@ -71,7 +72,7 @@ function ShareJobDialog({ job, owner, onClose }) {
         </>}>
         <div className="share-job-preview">
             <span><BriefcaseBusiness size={22}/></span>
-            <div><strong>{job.title}</strong>{job.district && <small>{[job.district, job.state].filter(Boolean).join(', ')}</small>}</div>
+            <div><strong>{job.title}</strong>{formatJobLocations(job) && <small>{formatJobLocations(job)}</small>}</div>
         </div>
         <label className="field-label" htmlFor={`${formId}-link`}>Job link</label>
         <div className="share-job-link">

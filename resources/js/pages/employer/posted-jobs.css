@@ -12,6 +12,13 @@
 .posted-tabs > button > span { padding: 2px 7px; border-radius: 5px; background: #f1f3f7; font-size: 11px; }
 .posted-tabs > button.active > span { background: #edf2ff; }
 .posted-toolbar { display: flex; gap: 12px; align-items: center; padding: 17px 22px; }
+.posted-jobs .posted-toolbar { align-items: end; flex-wrap: wrap; }
+.posted-quick-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; flex: 1 1 480px; min-width: 0; }
+.posted-search-field { display: grid; align-content: start; gap: 7px; min-width: 0; font: 500 14px / 1.45 var(--font-body); color: #344054; }
+.posted-search-field .posted-search { min-height: 46px; }
+@media (max-width: 600px) {
+    .posted-quick-filters { flex-basis: 100%; grid-template-columns: minmax(0, 1fr); }
+}
 .posted-search { display: flex; align-items: center; gap: 10px; border: 1px solid #dfe5ed; background: #fff; border-radius: 8px; padding: 0 12px; color: #8a96a8; flex: 1; min-width: 0; }
 .posted-search input { min-width: 0; width: 100%; padding: 11px 0; background: transparent; border: 0; outline: none; font-size: 13px; color: #233047; }
 .posted-search:focus-within { border-color: #6b87e4; box-shadow: 0 0 0 3px #315be810; }

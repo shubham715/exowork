@@ -5,7 +5,8 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Bookmark, BriefcaseBusiness, ChevronRight, Coins, Download, CircleAlert, CheckCircle2, LoaderCircle, GraduationCap, CalendarCheck, LockKeyhole, MapPin, MessageCircle, Search, SlidersHorizontal, UsersRound, X } from 'lucide-react';
 import { WorkspaceAction, WorkspaceHeader, WorkspaceBreadcrumb } from '../../components/WorkspaceUI.jsx';
 import { Modal, Status } from '../../components/UI.jsx';
-import { csrf, useEmployerMasters } from './EmployerRegistration.jsx';
+import { csrf } from './EmployerRegistration.jsx';
+import DistrictPlaceSearch from './DistrictPlaceSearch.jsx';
 import './employer.css';
 import './posted-jobs.css';
 import './candidate-browse.css';
@@ -14,6 +15,7 @@ const facets = [
     ['qualification', 'Education'],
     ['experience_type', 'Experience'], ['availability', 'Availability'],
 ];
+const districtValue = (state, district) => JSON.stringify([state, district]);
 const errorMessage = error => {
     if (!error.response) return 'Could not reach the server. Check your connection and try again.';
     if (error.response.status >= 500) return 'The server could not complete this action. Please try again.';
@@ -29,7 +31,6 @@ export default function EligibleCandidates() {
 function CandidateBrowse({ id }) {
     const base = `/employer-api/jobs/${id}/candidates`;
     const [filters, setFilters] = useState({ scope: 'all' });
-    const { master, districts, masterError } = useEmployerMasters(filters.state);
     const [page, setPage] = useState(1);
     const [data, setData] = useState(null);
     const [selected, setSelected] = useState([]);
@@ -46,6 +47,8 @@ function CandidateBrowse({ id }) {
     const [profile, setProfile] = useState(null);
     const [reject, setReject] = useState(null);
     const candidates = data?.candidates ?? [];
+    const districts = data?.district_options ?? [];
+    const districtChoices = districts.filter(place => !filters.state || place.state.toLowerCase() === filters.state.toLowerCase());
     const selection = candidates.filter(candidate => selected.includes(candidate.id));
     const selectedLocked = selection.filter(candidate => !candidate.unlocked).length;
     const lastPage = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.per_page ?? 20)));
@@ -189,16 +192,27 @@ function CandidateBrowse({ id }) {
                         <label>State
                             <select disabled={busy} value={filters.state ?? ''} onChange={event => updateFilters({ ...filters, state: event.target.value, district: '' })}>
                                 <option value="">All states</option>
-                                {master.states.map(state => <option key={state.id} value={state.name}>{state.name}</option>)}
+                                {[...new Set([...data.filter_options.state, filters.state].map(state => state?.trim()).filter(Boolean))]
+                                    .map(state => <option key={state} value={state}>{state}</option>)}
                             </select>
                         </label>
                         <label>District
-                            <select value={filters.district ?? ''} disabled={busy || !filters.state || !districts.length} onChange={event => updateFilters({ ...filters, district: event.target.value })}>
-                                <option value="">{filters.state ? 'All districts' : 'Select a state first'}</option>
-                                {districts.map(district => <option key={district.id} value={district.name}>{district.name}</option>)}
+                            <select value={filters.district ? districtValue(filters.state ?? '', filters.district) : ''} disabled={busy}
+                                onChange={event => {
+                                    if (!event.target.value) return updateFilters({ ...filters, district: '' });
+                                    const [state, district] = JSON.parse(event.target.value);
+                                    updateFilters({ ...filters, state, district });
+                                }}>
+                                <option value="">All districts</option>
+                                {filters.district && !districtChoices.some(place => place.state === (filters.state ?? '') && place.district === filters.district)
+                                    && <option value={districtValue(filters.state ?? '', filters.district)}>{filters.district}</option>}
+                                {districtChoices.map(({ state, district }) => <option key={districtValue(state, district)} value={districtValue(state, district)}>
+                                    {filters.state ? district : [district, state].filter(Boolean).join(', ')}
+                                </option>)}
                             </select>
                         </label>
-                        {masterError && <small role="alert">{masterError}</small>}
+                        <DistrictPlaceSearch key={JSON.stringify([filters.scope, filters.state, filters.district])} districts={districts}
+                            disabled={busy || loading} onSelect={place => updateFilters({ ...filters, ...place })}/>
                         <label>Area<input disabled={busy} placeholder="Current locality" value={filters.area ?? ''} onChange={e => updateFilters({ ...filters, area: e.target.value })}/></label>
                     </fieldset>
                     <fieldset><legend>Background</legend>{facets.map(([key, label]) => filterSelect(key, label))}</fieldset>

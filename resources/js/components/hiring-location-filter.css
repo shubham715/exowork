@@ -1,0 +1,27 @@
+.hiring-location-filter {
+    display: grid;
+    align-content: start;
+    gap: 7px;
+    min-width: 0;
+}
+.hiring-location-filter > label {
+    font: 500 14px / 1.45 var(--font-body);
+    color: #344054;
+}
+.hiring-location-filter .hiring-location-select__control {
+    min-height: 46px;
+    border: 1px solid #d0d5dd;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+}
+.hiring-location-filter .hiring-location-select__control--is-focused {
+    border-color: var(--color-primary-600);
+    box-shadow: 0 0 0 4px rgb(49 91 232 / 12%);
+}
+.hiring-location-filter .hiring-location-select__menu {
+    z-index: 10;
+}
+.hiring-location-filter .hiring-location-select__option--is-focused,
+.hiring-location-filter .hiring-location-select__multi-value {
+    background-color: var(--color-primary-050);
+}

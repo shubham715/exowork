@@ -160,8 +160,8 @@ export const csrf = () => ({
 
 export function useEmployerMasters(state) {
     const [master, setMaster] = useState({ states: [], industries: [] }),
-        [districts, setDistricts] = useState([]),
         [error, setError] = useState("");
+    const { districts, districtError } = useEmployerDistricts(master.states, state);
 
     useEffect(() => {
         axios
@@ -175,11 +175,14 @@ export function useEmployerMasters(state) {
             );
     }, []);
 
+    return { master, districts, masterError: error || districtError };
+}
+
+export function useEmployerDistricts(states, state) {
+    const [result, setResult] = useState({ state: null, districts: [], error: "" });
+
     useEffect(() => {
-        const selected = master.states.find((x) => x.name === state);
-
-        setDistricts([]);
-
+        const selected = states.find((x) => x.name === state);
         if (!selected) return;
 
         let active = true;
@@ -189,20 +192,22 @@ export function useEmployerMasters(state) {
             .get(`/api/master-data/states/${selected.slug}/districts`)
 
             .then(({ data }) => {
-                if (active) setDistricts(data.districts);
+                if (active) setResult({ state, districts: data.districts, error: "" });
             })
 
             .catch(() => {
                 if (active)
-                    setError("Districts could not be loaded. Please refresh.");
+                    setResult({ state, districts: [], error: "Districts could not be loaded. Please refresh." });
             });
 
         return () => {
             active = false;
         };
-    }, [master, state]);
+    }, [states, state]);
 
-    return { master, districts, masterError: error };
+    return result.state === state
+        ? { districts: result.districts, districtError: result.error }
+        : { districts: [], districtError: "" };
 }
 
 function DocumentUpload({ file, onChange, existingDocument, error }) {

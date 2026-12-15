@@ -82,6 +82,7 @@ class EmployerWorkspaceController extends Controller
             ->selectRaw("job_post_id, SUM(CASE WHEN type = 'impression' THEN 1 ELSE 0 END) as impressions, SUM(CASE WHEN type = 'click' THEN 1 ELSE 0 END) as clicks")
             ->groupBy('job_post_id')->get()->keyBy('job_post_id');
         foreach ($jobs as $job) {
+            $job->hiring_locations = \App\Services\JobLocations::additional($job);
             $job->screening_questions = \App\Services\ScreeningQuestions::normalize($job->screening_questions);
             $job->views_count = (int) ($engagement->get($job->id)->impressions ?? 0);
             $job->clicks_count = (int) ($engagement->get($job->id)->clicks ?? 0);
@@ -139,6 +140,11 @@ class EmployerWorkspaceController extends Controller
             'title'=>['required','string','max:255'],'status'=>['required',Rule::in(['draft','active','paused','filled','closed'])],
             'description'=>[$required,'string','max:10000'],'industry'=>[$required,'string','max:80'],
             'state'=>[$required,'string','max:80'],'district'=>[$required,'string','max:80'],'location'=>[$required,'string','max:255'],
+            'hiring_locations'=>['sometimes','array','list'],
+            'hiring_locations.*'=>['required','array:state,district,location'],
+            'hiring_locations.*.state'=>[$required,'string','max:80'],
+            'hiring_locations.*.district'=>[$required,'string','max:80'],
+            'hiring_locations.*.location'=>[$required,'string','max:255'],
             'openings'=>['required','integer','min:1','max:100000'],
             'salary_min'=>['nullable','integer','min:0'],'salary_max'=>['nullable','integer','min:0','gte:salary_min'],
             'department'=>[$required,'string','max:100'],'job_type'=>[$required,Rule::in(['Full-Time','Part-Time','Contract','Internship','Freelance'])],
@@ -153,6 +159,9 @@ class EmployerWorkspaceController extends Controller
             'application_deadline'=>[$required,'date',...($publish?['after_or_equal:'.now('Asia/Kolkata')->toDateString()]:[])],
         ]);
         $data['screening_questions'] = json_encode(\App\Services\ScreeningQuestions::normalize($data['screening_questions'] ?? []));
+        if (array_key_exists('hiring_locations', $data)) {
+            $data['hiring_locations'] = json_encode($data['hiring_locations'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        }
         if($publish && $e->status!=='verified') throw ValidationException::withMessages(['status'=>'Your company must be verified before publishing jobs.']);
         if(!$id && in_array($data['status'],['paused','closed','filled'])) throw ValidationException::withMessages(['status'=>'Create a draft or publish a job first.']);
         DB::transaction(function() use($request,$e,$data,$old,$id){
@@ -160,6 +169,14 @@ class EmployerWorkspaceController extends Controller
                 $current=DB::table('job_posts')->where('employer_id',$e->id)->whereNull('deleted_at')->lockForUpdate()->find($id);
                 abort_unless($current,404);
                 abort_if($request->has('expected_updated_at') && $request->input('expected_updated_at') !== $current->updated_at,409,'This job changed. Reload it before saving.');
+                if ($data['status'] === 'active' && !array_key_exists('hiring_locations', $data)) {
+                    $locations = \App\Services\JobLocations::additional($current);
+                    validator(['hiring_locations' => $locations], [
+                        'hiring_locations.*.state' => 'required',
+                        'hiring_locations.*.district' => 'required',
+                        'hiring_locations.*.location' => 'required',
+                    ])->validate();
+                }
             }
             $row=[...$data,'updated_at'=>now()];
             if($data['status']==='active')$row['published_at']=$old?->published_at??now();

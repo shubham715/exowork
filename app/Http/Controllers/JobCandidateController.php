@@ -51,11 +51,22 @@ class JobCandidateController extends Controller
         $pool->each(fn ($candidate) => $candidate->setAttribute('job_match', $this->eligibility->matches($job, $candidate)));
         $scope = $filters['scope'] ?? 'matching';
         $matches = $scope === 'all' ? $pool : $pool->where('job_match', true);
+        $locations = $matches->map(fn ($candidate) => [
+            'state' => trim((string) $candidate->state),
+            'district' => trim((string) $candidate->district),
+        ])->filter(fn ($place) => $place['district'] !== '')
+            ->unique(fn ($place) => serialize(array_map('mb_strtolower', $place)))
+            ->sortBy(['district', 'state'])->values();
         $options = [];
         foreach (self::FILTERS as $key) {
             $options[$key] = $matches->pluck($key)->filter()->unique()->sort(SORT_NATURAL | SORT_FLAG_CASE)->values();
             if (filled($filters[$key] ?? null)) {
-                $matches = $matches->where($key, $filters[$key]);
+                if (in_array($key, ['state', 'district'], true)) {
+                    $value = mb_strtolower(trim($filters[$key]));
+                    $matches = $matches->filter(fn ($candidate) => mb_strtolower(trim((string) $candidate->$key)) === $value);
+                } else {
+                    $matches = $matches->where($key, $filters[$key]);
+                }
             }
         }
         $area = trim($filters['area'] ?? '');
@@ -71,6 +82,7 @@ class JobCandidateController extends Controller
         $page = min((int) ($filters['page'] ?? 1), max(1, (int) ceil($matches->count() / 20)));
         return response()->json([
             'job' => $job, 'balance' => HiringCredits::balance($job), 'filter_options' => $options,
+            'district_options' => $locations,
             'scope' => $scope, 'pool_total' => $pool->count(), 'matching_total' => $pool->where('job_match', true)->count(),
             'total' => $matches->count(), 'page' => $page, 'per_page' => 20,
             'can_invite' => $this->isLive($job),

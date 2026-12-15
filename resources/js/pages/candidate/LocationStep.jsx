@@ -3,23 +3,13 @@ import Select from 'react-select';
 import axios from 'axios';
 import {MapPin,LocateFixed,Search} from 'lucide-react';
 import RegistrationSelect from '../../components/RegistrationSelect.jsx';
+import {hasGoogleMaps, loadMaps} from '../../features/googleMaps.js';
 import './location-step.css';
 
-let mapsPromise;
-export function loadMaps(){
- if(window.google?.maps?.importLibrary)return Promise.resolve(window.google.maps);
- if(!mapsPromise)mapsPromise=new Promise((resolve,reject)=>{
-  const key=import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-  if(!key){reject(new Error('Location search is unavailable. Please enter your location below.'));return;}
-  const callback='__exoMapsReady';window[callback]=()=>{delete window[callback];resolve(window.google.maps)};
-  const script=document.createElement('script');script.src=`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&loading=async&v=weekly&callback=${callback}`;script.async=true;
-  script.onerror=()=>{mapsPromise=undefined;reject(new Error('Location search could not connect. Enter your location below or try again.'))};document.head.appendChild(script);
- });return mapsPromise;
-}
 const clean=s=>String(s||'').toLowerCase().replace(/ district$/,'').replace(/[^a-z0-9]/g,'');
 export default function LocationStep({data,setData,errors,setErrors,masters,districts}){
  const host=useRef(null),applyRef=useRef(null),request=useRef(0);
- const hasSearch=Boolean(import.meta.env.VITE_GOOGLE_MAPS_API_KEY);
+ const hasSearch=hasGoogleMaps;
  const [choosing,setChoosing]=useState(false);
  const [searchReady,setSearchReady]=useState(false),[districtsLoading,setDistrictsLoading]=useState(true);
  const [status,setStatus]=useState(''),[busy,setBusy]=useState(false),[manual,setManual]=useState(false),[allDistricts,setAllDistricts]=useState([]),[districtError,setDistrictError]=useState('');

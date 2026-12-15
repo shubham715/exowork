@@ -19,6 +19,8 @@ import {
 } from "./EmployerRegistration.jsx";
 import "./employer.css";
 import PostedJobs from './PostedJobs.jsx';
+import HiringLocationFields, { hiringLocationLabels } from './HiringLocationFields.jsx';
+import { formatJobLocation } from '../../features/jobLocations.mjs';
 import { HiringOverview, HiringTable } from "./HiringWorkbench.jsx";
 
 const jobEmpty = {
@@ -29,6 +31,7 @@ const jobEmpty = {
     state: "",
     district: "",
     location: "",
+    hiring_locations: [],
     openings: 1,
     industry: "",
     description: "",
@@ -56,6 +59,7 @@ const jobSteps = [
             "state",
             "district",
             "location",
+            "hiring_locations",
             "openings",
         ],
     ],
@@ -76,7 +80,7 @@ const jobSteps = [
     ["Hiring preferences", ["screening_questions", "application_deadline"]],
 ];
 const jobSections = [
-    [["Role and hiring demand", "Tell us who you need and how many people you are hiring.", ["title","department","industry","openings","job_type"]],["Workplace and location", "Set where your team will work.", ["workplace_type","state","district","location"]]],
+    [["Role and hiring demand", "Tell us who you need and how many people you are hiring.", ["title","department","industry","openings","job_type"]],["Workplace and location", "Set where your team will work.", ["workplace_type","state","district","location","hiring_locations"]]],
     [["Candidate eligibility", "Define the skills, education and experience needed for this role.", ["education","experience","skills"]],["Role description", "Explain the work clearly so candidates can decide whether it suits them.", ["description","responsibilities"]]],
     [["Salary", "Choose how the role is paid and enter the offered range in INR.", ["salary_type","salary_min","salary_max"]],["Benefits", "Select the benefits you actually offer.", ["benefits"]]],
     [["Screening and application window", "Add questions for candidates and the last date to apply.", ["screening_questions","application_deadline"]]],
@@ -96,6 +100,7 @@ const jobLabels = {
     state: "State",
     district: "City / district",
     location: "Office address / location",
+    hiring_locations: "Additional hiring locations",
     openings: "Number of openings",
     industry: "Industry / sector",
     description: "Job description",
@@ -116,7 +121,11 @@ const benefitChoices = [
     "Work From Home Allowance",
     "PF",
     "ESIC",
+    "Free food",
+    "Free accommodation",
 ];
+const optionalJobFields = ["benefits", "screening_questions", "salary_min", "salary_max", "hiring_locations"];
+const editableHiringLocations = (locations = []) => (locations ?? []).map((place, id) => ({ ...place, id }));
 const fail = (e) =>
     e.response?.data?.message ||
     "Could not load employer data. Please try again.";
@@ -365,6 +374,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
             district: data.employer.district,
             ...(template ? Object.fromEntries(Object.keys(jobEmpty).filter(k => !["status", "application_deadline"].includes(k)).map(k => [k, template[k] ?? jobEmpty[k]])) : {}),
             ...job,
+            hiring_locations: editableHiringLocations((job ?? template)?.hiring_locations),
             screening_questions: Array.isArray(job?.screening_questions ?? template?.screening_questions) ? (job?.screening_questions ?? template?.screening_questions) : (job?.screening_questions || template?.screening_questions || "").split(/\r?\n/).filter(x=>x.trim()).map(question=>({question,required:false,type:"text"})),
         }),
         [step, setStep] = useState(0),
@@ -381,7 +391,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
             [key]: value,
             ...(key === "state" ? { district: "" } : {}),
         }));
-        setErrors((e) => ({ ...e, [key]: undefined }));
+        setErrors((e) => Object.fromEntries(Object.entries(e).filter(([name]) => name !== key && !name.startsWith(`${key}.`))));
     };
     const save = async (status) => {
         setBusy(true);
@@ -393,6 +403,9 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                 v === "" ? null : v,
             ]),
         );
+        payload.hiring_locations = form.hiring_locations
+            .map(({ state, district, location }) => ({ state, district, location }))
+            .filter(place => status !== "draft" || Object.values(place).some(value => value?.trim()));
         try {
             const response = job
                 ? await axios.put(`/employer-api/jobs/${job.id}`, payload, {
@@ -418,8 +431,13 @@ function JobEditor({ data, setData, setError, job, onClose }) {
     };
     const validateStep = (index) => {
         const next = {};
-        jobSteps[index][1].filter(k => !["benefits", "screening_questions", "salary_min", "salary_max"].includes(k)).forEach(k => {
+        jobSteps[index][1].filter(k => !optionalJobFields.includes(k)).forEach(k => {
             if (!String(form[k] ?? "").trim()) next[k] = [`${jobLabels[k]} is required before publishing.`];
+        });
+        if (index === 0) form.hiring_locations.forEach((place, i) => {
+            Object.entries(hiringLocationLabels).forEach(([key, label]) => {
+                if (!place[key]?.trim()) next[`hiring_locations.${i}.${key}`] = [`${label} is required before publishing.`];
+            });
         });
         if (index === 0 && (!Number.isInteger(Number(form.openings)) || Number(form.openings) < 1 || Number(form.openings) > 100000)) next.openings = ["Enter between 1 and 100,000 openings."];
         if (index === 2 && form.salary_min !== "" && form.salary_max !== "" && Number(form.salary_max) < Number(form.salary_min)) next.salary_max = ["Maximum salary must be at least the minimum salary."];
@@ -436,6 +454,22 @@ function JobEditor({ data, setData, setError, job, onClose }) {
     const advance = () => { if (validateStep(step)) setStep(s => s + 1); };
     const review = () => { for(let i=0;i<jobSteps.length;i++) if(!validateStep(i)) return; setPreview(true); };
     const field = (key) => {
+        if (key === "hiring_locations") {
+            return <div className="field-label wide employer-hiring-locations" key={key}>
+                {form.hiring_locations.map((place, index) => <HiringLocationFields
+                    key={place.id} place={place} index={index} states={master.states} busy={busy} errors={errors}
+                    onChange={(name, value) => set(key, form.hiring_locations.map(row => row.id === place.id
+                        ? { ...row, [name]: value, ...(name === "state" ? { district: "" } : {}) }
+                        : row))}
+                    onRemove={() => set(key, form.hiring_locations.filter(row => row.id !== place.id))}
+                />)}
+                {errors[key] && <small className="employer-error" role="alert">{errors[key][0]}</small>}
+                <button className="btn ghost" type="button" disabled={busy} onClick={() => set(key, [
+                    ...form.hiring_locations,
+                    { id: (form.hiring_locations.at(-1)?.id ?? -1) + 1, state: "", district: "", location: "" },
+                ])}><Plus size={16} aria-hidden="true" />Add hiring location</button>
+            </div>;
+        }
         if (key === "screening_questions") {
             const update = (index, changes) => set(key, form[key].map((q,i)=>i===index?{...q,...changes}:q));
             return <div className="field-label wide screening-builder" key={key} id="job-screening_questions">
@@ -492,19 +526,20 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                 }
                 key={key}
             >
-                <label htmlFor={key === "benefits" ? undefined : `job-${key}`}>{jobLabels[key]}{!["benefits", "screening_questions", "salary_min", "salary_max"].includes(key) && <em className="employer-required"> *</em>}</label>
+                <label htmlFor={key === "benefits" ? undefined : `job-${key}`}>{jobLabels[key]}{!optionalJobFields.includes(key) && <em className="employer-required"> *</em>}</label>
                 {key === "benefits" ? (
                     <div className="employer-benefits">
                         {benefitChoices.map((b) => (
                             <label key={b}>
                                 <input
                                     type="checkbox"
+                                    disabled={busy}
                                     checked={(form.benefits || "")
-                                        .split(", ")
+                                        .split(/,\s*/)
                                         .includes(b)}
                                     onChange={(e) => {
                                         const values = (form.benefits || "")
-                                            .split(", ")
+                                            .split(/,\s*/)
                                             .filter(Boolean);
                                         set(
                                             "benefits",
@@ -593,7 +628,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
             </PageHead>
             <div className="employer-editor-context employer-editor-status"><span className="employer-company-icon"><Building2 aria-hidden="true"/></span><b>{data.employer.legal_name || data.employer.name}</b><Status tone={data.employer.status}>{data.employer.status === "verified" ? "Verified" : data.employer.status === "rejected" ? "Review required" : "Pending verification"}</Status>{data.employer.status !== "verified" && <p>Save drafts. Approval needed to publish.</p>}<Link className="text-link" to="/employer/onboarding">View verification</Link></div>
             {data.employer.status === "rejected" && data.employer.review_remarks && <p className="employer-error">Review remarks: {data.employer.review_remarks}</p>}
-            <Modal open={templatesOpen} onClose={()=>setTemplatesOpen(false)} title="Choose a job starting point" sub="Use a role starter or one of your saved requirements. Review every detail before publishing."><label className="field-label">Search templates<input placeholder="Search by job title" value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)}/></label><div className="employer-template-grid">{[...roleTemplates,...data.jobs.map(j=>({...j,templateSource:'Your saved requirement'}))].filter(t=>t.title.toLowerCase().includes(templateQuery.toLowerCase())).map((t,i)=><button key={`${t.id || t.title}-${i}`} onClick={()=>{setForm({...jobEmpty,industry:data.employer.industry,state:data.employer.state,district:data.employer.district,...Object.fromEntries(Object.keys(jobEmpty).filter(k=>!["status","application_deadline"].includes(k)&&t[k]!=null).map(k=>[k,t[k]]))});setTemplatesOpen(false);setErrors({});setMessage("");setStep(0);setPreview(false);}}><small>{t.templateSource || 'Role starter'}</small><b>{t.title}</b><span>{t.department || 'Review and adapt to your role'} →</span></button>)}</div>{![...roleTemplates,...data.jobs].some(t=>t.title.toLowerCase().includes(templateQuery.toLowerCase()))&&<p>No templates match. Try another role title.</p>}</Modal>
+            <Modal open={templatesOpen} onClose={()=>setTemplatesOpen(false)} title="Choose a job starting point" sub="Use a role starter or one of your saved requirements. Review every detail before publishing."><label className="field-label">Search templates<input placeholder="Search by job title" value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)}/></label><div className="employer-template-grid">{[...roleTemplates,...data.jobs.map(j=>({...j,templateSource:'Your saved requirement'}))].filter(t=>t.title.toLowerCase().includes(templateQuery.toLowerCase())).map((t,i)=><button key={`${t.id || t.title}-${i}`} onClick={()=>{setForm({...jobEmpty,industry:data.employer.industry,state:data.employer.state,district:data.employer.district,...Object.fromEntries(Object.keys(jobEmpty).filter(k=>!["status","application_deadline"].includes(k)&&t[k]!=null).map(k=>[k,t[k]])),hiring_locations:editableHiringLocations(t.hiring_locations)});setTemplatesOpen(false);setErrors({});setMessage("");setStep(0);setPreview(false);}}><small>{t.templateSource || 'Role starter'}</small><b>{t.title}</b><span>{t.department || 'Review and adapt to your role'} →</span></button>)}</div>{![...roleTemplates,...data.jobs].some(t=>t.title.toLowerCase().includes(templateQuery.toLowerCase()))&&<p>No templates match. Try another role title.</p>}</Modal>
             <section className="panel employer-job-editor employer-guided-editor">
                 <div className="employer-step-tabs">
                     {jobSteps.map(([title], i) => { const Icon = stepIcons[i]; return (
@@ -623,7 +658,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                     </p>
                 )}
                 {preview ? (
-                    <div className="employer-job-preview"><h2>{form.title || "Untitled job"}</h2><p>{data.employer.legal_name || data.employer.name} · Review your requirement before publishing.</p>{data.employer.status!=="verified"&&<p className="employer-error">Company approval is required to publish. Save a draft while verification is pending.</p>}{jobSteps.map(([title,keys],i)=><section className="employer-preview-section" key={title}><header><h3>{title}</h3><button className="btn ghost" onClick={()=>{setStep(i);setPreview(false);}}>Edit section</button></header><dl>{keys.map(key=><div key={key}><dt>{jobLabels[key]}</dt><dd>{key === 'screening_questions' ? (form[key].length ? <ol>{form[key].map((q,i)=><li key={i}>{q.question} · {q.type === 'yes_no' ? 'Yes / No' : q.type === 'number' ? 'Number' : 'Short answer'} · {q.required ? 'Required' : 'Optional'}</li>)}</ol> : 'No screening questions') : form[key] || 'Not provided'}</dd></div>)}</dl></section>)}</div>
+                    <div className="employer-job-preview"><h2>{form.title || "Untitled job"}</h2><p>{data.employer.legal_name || data.employer.name} · Review your requirement before publishing.</p>{data.employer.status!=="verified"&&<p className="employer-error">Company approval is required to publish. Save a draft while verification is pending.</p>}{jobSteps.map(([title,keys],i)=><section className="employer-preview-section" key={title}><header><h3>{title}</h3><button className="btn ghost" onClick={()=>{setStep(i);setPreview(false);}}>Edit section</button></header><dl>{keys.map(key=><div key={key}><dt>{jobLabels[key]}</dt><dd>{key === 'screening_questions' ? (form[key].length ? <ol>{form[key].map((q,i)=><li key={i}>{q.question} · {q.type === 'yes_no' ? 'Yes / No' : q.type === 'number' ? 'Number' : 'Short answer'} · {q.required ? 'Required' : 'Optional'}</li>)}</ol> : 'No screening questions') : key === 'hiring_locations' ? (form.hiring_locations.length ? <ul>{form.hiring_locations.map(place => <li key={place.id}>{formatJobLocation(place, true)}</li>)}</ul> : 'None') : form[key] || 'Not provided'}</dd></div>)}</dl></section>)}</div>
                 ) : (
                     <>
                         <div className="employer-step-intro"><p>{["Define the role, workplace and number of people you need.", "Set clear eligibility and responsibilities for relevant candidates.", "Add salary and benefits so candidates understand the offer.", "Add screening questions and a deadline, then review your job."][step]}</p><span>{step+1} of 4 steps</span></div>

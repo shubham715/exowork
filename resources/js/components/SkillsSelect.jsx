@@ -2,6 +2,8 @@ import React, {useId} from 'react';
 import Select from 'react-select';
 import './skills-select.css';
 
+const menuStyles = {menuPortal: base => ({...base, zIndex: 1100})};
+
 export default function SkillsSelect({options = [], value = [], onChange, error, loading = false, disabled = false, industry = ''}) {
     const id = useId();
     const message = Array.isArray(error) ? error[0] : error;
@@ -12,8 +14,9 @@ export default function SkillsSelect({options = [], value = [], onChange, error,
             isMulti isSearchable options={choices} value={choices.filter(option => value.includes(option.value))}
             onChange={selected => onChange(selected.map(option => option.value))}
             isLoading={loading} isDisabled={loading || disabled} closeMenuOnSelect={false}
-            placeholder={disabled ? 'Choose an industry first' : 'Search skills, then select'} maxMenuHeight={240}
-            aria-invalid={Boolean(message)} aria-describedby={`${id}-help`} aria-errormessage={message ? `${id}-error` : undefined}
+            placeholder={disabled ? 'Choose an industry first' : 'Search skills, then select'} maxMenuHeight={336}
+            menuPlacement="auto" menuPosition="fixed" menuPortalTarget={typeof document !== 'undefined' ? document.body : undefined}
+            styles={menuStyles} aria-required="true" aria-invalid={Boolean(message)} aria-describedby={`${id}-help`} aria-errormessage={message ? `${id}-error` : undefined}
             isOptionDisabled={() => value.length >= 20}
             noOptionsMessage={({inputValue}) => options.length ? (inputValue ? 'No matching skills. Try another search.' : 'All available skills selected.') : 'No skills are available yet. Please try again later.'}/>
         <small id={`${id}-help`}>{disabled ? 'Your skill options will appear after selecting an industry.' : `Select the ${industry && industry !== 'All industries' ? industry.toLowerCase() + ' ' : ''}skills you know. Choose more than one.`}</small>

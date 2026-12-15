@@ -40,3 +40,14 @@
  .public-jobs .public-jobs-pagination{padding:14px 16px}
  .public-jobs .public-jobs-bottom{margin:0 12px;padding:18px}
 }
+
+.public-jobs .public-job-search {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: end;
+}
+.public-jobs .public-job-search > button { min-height: 46px; }
+.public-jobs .public-jobs-pagination button:disabled { opacity: .55; cursor: default; }
+@media (max-width: 600px) {
+    .public-jobs .public-job-search { grid-template-columns: minmax(0, 1fr); padding: 14px 16px 0; }
+    .public-jobs .public-job-search .op-search { padding: 0; background: transparent; border-bottom: 0; }
+}

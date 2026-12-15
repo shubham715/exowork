@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Candidate;
+use App\Services\JobLocations;
 use App\Services\ScreeningQuestions;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ class JobEngagementController extends Controller
         'j.id', 'j.title', 'j.description', 'j.district', 'j.state', 'j.salary_min',
         'j.salary_max', 'j.salary_type', 'j.job_type', 'j.workplace_type', 'j.industry',
         'j.responsibilities', 'j.benefits', 'j.location', 'j.published_at', 'j.openings',
-        'j.education', 'j.skills', 'j.experience', 'j.application_deadline',
+        'j.education', 'j.skills', 'j.experience', 'j.application_deadline', 'j.hiring_locations',
     ];
 
     private function openJobs(): Builder
@@ -42,6 +43,7 @@ class JobEngagementController extends Controller
         $columns = $candidate ? [...self::JOB_DETAILS, 'j.screening_questions'] : self::JOB_DETAILS;
         $job = $this->openJobs()->where('j.id', $id)->first($columns);
         abort_unless($job, 404);
+        $job->hiring_locations = JobLocations::additional($job);
 
         if ($candidate) {
             $job->screening_questions = ScreeningQuestions::normalize($job->screening_questions);
@@ -63,7 +65,7 @@ class JobEngagementController extends Controller
             $employer = app(EmployerWorkspaceController::class)->employer($request);
             $query->where('j.employer_id', $employer->id);
         }
-        $job = $query->first(['j.title', 'j.job_type', 'j.location', 'j.district', 'j.state', 'j.description']);
+        $job = $query->first(['j.title', 'j.job_type', 'j.location', 'j.district', 'j.state', 'j.description', 'j.hiring_locations']);
         abort_unless($job, 404, 'This job is no longer available to share.');
 
         $data = $request->validate([
@@ -73,7 +75,10 @@ class JobEngagementController extends Controller
         if (config('mail.default') === 'log') {
             return response()->json(['message' => 'Email delivery is unavailable. You can still copy the job link.'], 503);
         }
-        $location = implode(', ', array_unique(array_filter([$job->location, $job->district, $job->state])));
+        $location = implode(' · ', array_filter(array_map(
+            fn (array $place) => implode(', ', array_unique(array_filter([$place['location'] ?? null, $place['district'] ?? null, $place['state'] ?? null]))),
+            JobLocations::all($job),
+        )));
         $url = route('jobs.public', ['id' => $id]);
         $body = implode("\n\n", array_filter([
             'An EXOWORK user shared this job with you.',
@@ -118,6 +123,7 @@ class JobEngagementController extends Controller
         return response()->json(['profile_resume' => $this->profileResume($candidate), 'jobs' => $this->openJobs()
             ->selectSub(DB::table('applications')->selectRaw('COUNT(*)')->whereColumn('job_post_id', 'j.id')->where('candidate_id', $candidate->id), 'applied')
             ->orderByDesc('j.id')->addSelect([...self::JOB_DETAILS, 'j.screening_questions'])->get()->map(function ($job) {
+                $job->hiring_locations = JobLocations::additional($job);
                 $job->screening_questions = ScreeningQuestions::normalize($job->screening_questions);
                 $job->applied = (bool) $job->applied;
                 return $job;

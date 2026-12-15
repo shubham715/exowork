@@ -132,7 +132,19 @@
 .candidate-profile-page textarea::placeholder { color: #98a2b3; opacity: 1; }
 .candidate-profile-page .profile-field-grid small { display: block; margin-top: 6px; font: 400 12px/1.45 var(--font-body); color: #667085; }
 .candidate-profile-page .profile-field-grid .text-link { font: 500 14px/1.45 var(--font-body); }
-.candidate-profile-page .candidate-skills-field { padding: 16px 0; }
+.candidate-profile-page .profile-industry-field { padding-top: 16px; }
+.candidate-profile-page .candidate-skills-field { padding: 12px 0 16px; }
+.candidate-profile-page :is(.candidate-skills-field, .registration-select) > label {
+  display: block;
+  margin: 0 0 7px;
+  padding: 0;
+  border: 0;
+  color: #344054;
+  font: 500 14px/1.45 var(--font-body);
+}
+.candidate-profile-page .registration-select > label em { margin-left: 3px; color: var(--color-danger); font-style: normal; }
+.candidate-profile-page .registration-select .reg-select__control { min-height: 46px; }
+.candidate-profile-page .registration-select .reg-select__input { border: 0; background: transparent; font: inherit; }
 .candidate-profile-page .profile-tags { display: flex; flex-wrap: wrap; gap: 8px; padding: 20px 0; }
 .candidate-profile-page .profile-tags > span { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: #f8f9fc; font: 400 14px/1.5 var(--font-body); color: var(--ink); }
 .candidate-profile-page .profile-field-grid > .profile-language-options {

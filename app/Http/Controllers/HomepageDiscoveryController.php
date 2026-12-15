@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Services\JobLocations;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -56,7 +57,17 @@ class HomepageDiscoveryController extends Controller
             ->whereNotIn('e.status',['inactive','rejected'])
             ->where(fn($q)=>$q->whereNull('j.application_deadline')->orWhereDate('j.application_deadline','>=',today()));
         if ($term=trim($data['q']??'')) $query->where(fn($q)=>$q->where('j.title','like','%'.$term.'%')->orWhere('j.skills','like','%'.$term.'%')->orWhere('e.name','like','%'.$term.'%'));
-        if ($place=trim($data['location']??'')) $query->where(fn($q)=>$q->where('j.location','like','%'.$place.'%')->orWhere('j.district','like','%'.$place.'%')->orWhere('j.state','like','%'.$place.'%'));
+        if ($place = trim($data['location'] ?? '')) {
+            $pattern = '%'.$place.'%';
+            $query->where(function ($q) use ($pattern) {
+                $q->where('j.location', 'like', $pattern)->orWhere('j.district', 'like', $pattern)->orWhere('j.state', 'like', $pattern);
+                if ($q->getConnection()->getDriverName() === 'sqlite') {
+                    $q->orWhereRaw("exists (select 1 from json_tree(j.hiring_locations) as places where places.type = 'text' and places.atom like ?)", [$pattern]);
+                } else {
+                    $q->orWhereRaw("json_search(lower(j.hiring_locations), 'one', lower(?)) is not null", [$pattern]);
+                }
+            });
+        }
         if (!empty($data['workplace'])) $query->whereIn('j.workplace_type',['Remote','Hybrid']);
         if (!empty($data['job_type'])) $query->where('j.job_type',$data['job_type']);
         if (!empty($data['experience'])) {
@@ -65,6 +76,10 @@ class HomepageDiscoveryController extends Controller
                 $q->whereRaw($data['experience']==='fresher' ? $fresher : 'NOT '.$fresher);
             });
         }
-        return response()->json($query->orderByDesc('j.created_at')->select(['j.id','j.title','e.name as company','j.location','j.district','j.state','j.experience','j.salary_min','j.salary_max','j.job_type','j.workplace_type'])->paginate(9));
+        $jobs = $query->orderByDesc('j.created_at')->orderByDesc('j.id')->select(['j.id','j.title','e.name as company','j.location','j.district','j.state','j.experience','j.salary_min','j.salary_max','j.salary_type','j.job_type','j.workplace_type','j.hiring_locations','j.industry','j.openings'])->paginate(9);
+        return response()->json($jobs->through(function ($job) {
+            $job->hiring_locations = JobLocations::additional($job);
+            return $job;
+        }));
     }
 }

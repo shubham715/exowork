@@ -13,6 +13,7 @@ import useRegistrationStep from '../../features/auth/useRegistrationStep.js';
 import GenderOptions from '../../components/GenderOptions.jsx';
 import DocumentUpload from '../../components/DocumentUpload.jsx';
 import SkillsSelect from '../../components/SkillsSelect.jsx';
+import {skillsForIndustry} from '../../features/auth/candidate-skills.mjs';
 import useRegistrationDraft from '../../features/auth/useRegistrationDraft.js';
 import DateField from '../../components/DateField.jsx';
 import ProfilePhotoUpload from '../../components/ProfilePhotoUpload.jsx';
@@ -183,7 +184,7 @@ export default function CandidateRegistration({mode='public',verifiedPhone='',ve
           <section className="reg-work-section wide">
             <div className="reg-section-heading"><span>02</span><div><h3>Your industry & skills</h3><p>Choose where you want to work, then add the skills you know.</p></div></div>
             <Select name="industry" label="Preferred industry" value={data.industry} set={(key,value)=>{setData(current=>({...current,industry:value,skillOptionIds:[]}));setErrors(current=>({...current,industry:undefined,skillOptionIds:undefined}))}} error={errors.industry} options={['',...(masters?.industries.map(x=>x.name)||[])]}/>
-            <SkillsSelect options={(masters?.candidate_skills||[]).filter(skill=>data.industry==='All industries'||skill.industry_ids?.includes(masters?.industries.find(industry=>industry.name===data.industry)?.id))} value={data.skillOptionIds} onChange={value=>set('skillOptionIds',value)} error={errors.skillOptionIds||errors.skills} loading={!masters} disabled={!data.industry} industry={data.industry}/>
+            <SkillsSelect options={skillsForIndustry(masters,data.industry)} value={data.skillOptionIds} onChange={value=>set('skillOptionIds',value)} error={errors.skillOptionIds||errors.skills} loading={!masters} disabled={!data.industry} industry={data.industry}/>
           </section>
           <fieldset className="reg-language-section wide" data-invalid={!!errors.languages}><legend>Languages you know <em>*</em></legend><p>Select the languages you can comfortably communicate in.</p><div>{(masters?.languages.map(x=>x.name)||[]).map(language=><label key={language} className={data.languages.includes(language)?'selected':''}><input type="checkbox" checked={data.languages.includes(language)} onChange={e=>set('languages',e.target.checked?[...data.languages,language]:data.languages.filter(x=>x!==language))}/><span>{language}</span></label>)}</div>{errors.languages&&<small className="reg-error">{errors.languages[0]}</small>}</fieldset>
         </div>}
