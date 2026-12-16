@@ -1,5 +1,5 @@
-import React, {createContext, useContext, useEffect, useMemo, useState} from 'react';
-import {Languages} from 'lucide-react';
+import React, {createContext, useContext, useEffect, useId, useMemo, useRef, useState} from 'react';
+import {Check, ChevronDown, Languages} from 'lucide-react';
 import {defaultLocale, formatMessage, intlLocales} from './messages.mjs';
 
 const LocaleContext = createContext({
@@ -34,13 +34,59 @@ export function LocaleProvider({children}) {
 
 export const useTranslation = () => useContext(LocaleContext);
 
-export function LanguageSelector() {
+const languageNames = {en: 'English', hi: 'हिन्दी'};
+
+export function LanguageSelector({placement = 'inline'}) {
     const {locale, t, setLocale} = useTranslation();
-    return <label className="exo-language">
-        <Languages size={17} aria-hidden="true"/>
-        <select aria-label={t('Language')} value={locale} onChange={event => setLocale(event.target.value)}>
-            <option value="en" lang="en">English</option>
-            <option value="hi" lang="hi">हिन्दी</option>
-        </select>
-    </label>;
+    const [open, setOpen] = useState(false);
+    const id = useId();
+    const root = useRef(null);
+    const trigger = useRef(null);
+    const selected = useRef(null);
+
+    useEffect(() => {
+        if (!open) return;
+        selected.current?.focus();
+        const outside = event => {
+            if (!root.current?.contains(event.target)) setOpen(false);
+        };
+        document.addEventListener('pointerdown', outside);
+        return () => document.removeEventListener('pointerdown', outside);
+    }, [open]);
+
+    const close = () => {
+        setOpen(false);
+        trigger.current?.focus();
+    };
+
+    return <div ref={root} className={`exo-language exo-language--${placement}`}
+        onBlur={event => {if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);}}
+        onKeyDown={event => {
+            if (event.key !== 'Escape' || !open) return;
+            event.preventDefault();
+            close();
+        }}>
+        <button ref={trigger} className="exo-language-trigger" type="button" aria-label={t('Change language')}
+            title={t('Change language')} aria-expanded={open} aria-controls={open ? id : undefined}
+            onClick={() => setOpen(value => !value)}>
+            <Languages size={19} aria-hidden="true" />
+            {placement === 'drawer' && <><span>{t('Language')}</span><b lang={locale}>{languageNames[locale]}</b><ChevronDown size={16} aria-hidden="true" /></>}
+        </button>
+        {open && <div id={id} className="exo-language-panel" role="group" aria-label={t('Choose your language')}>
+            {Object.entries(languageNames).map(([value, name]) => <button key={value} type="button"
+                ref={locale === value ? selected : undefined} aria-pressed={locale === value}
+                onClick={() => {setLocale(value); close();}}>
+                <span lang={value}>{name}</span>{locale === value && <Check size={16} aria-hidden="true" />}
+            </button>)}
+        </div>}
+    </div>;
+}
+
+export function FooterLanguageToggle() {
+    const {locale, setLocale, t} = useTranslation();
+    const next = locale === 'hi' ? 'en' : 'hi';
+    return <button className="exo-language-toggle" type="button"
+        aria-label={t(next === 'en' ? 'Switch to English' : 'Switch to Hindi')} onClick={() => setLocale(next)}>
+        <Languages size={17} aria-hidden="true" /><span lang={next}>{languageNames[next]}</span>
+    </button>;
 }

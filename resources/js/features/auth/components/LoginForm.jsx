@@ -6,8 +6,8 @@ import AccountCodeForm from './AccountCodeForm.jsx';
 import {useValidationFocus} from '../useValidationFocus.js';
 import PhoneVerification from './PhoneVerification.jsx';
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { validateLogin } from "../validation.js";
 import { candidateJobDestination, carryCandidateJobDestination } from '../candidateJobDestination.mjs';
 import axios from "axios";
@@ -17,6 +17,7 @@ const INITIAL_VALUES = { identifier: "", password: "", remember: true };
 export default function LoginForm({ roles, admin = false, backend = false, onChangeRole }) {
   const {t} = useTranslation();
   const navigate = useNavigate();
+  const {state} = useLocation();
   const [searchParams] = useSearchParams();
   const destination = data => {
     if (!data.destination?.startsWith('/candidate/')) return data.destination;
@@ -24,7 +25,7 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
     return next || (searchParams.get('next') === '/candidate/opportunities' ? '/candidate/opportunities' : data.destination);
   };
   const [authSettings,setAuthSettings]=useState(null),[settingsError,setSettingsError]=useState('');
-  const [method, setMethod] = useState(searchParams.get('method') === 'password' ? 'password' : 'whatsapp');
+  const [method, setMethod] = useState(() => ['email', 'password'].includes(searchParams.get('method')) ? searchParams.get('method') : 'whatsapp');
   const activeMethod = method === 'whatsapp' && authSettings?.login_enabled === false ? 'email' : method;
   const loadSettings=()=>{setSettingsError('');axios.get('/auth/settings', {timeout: 8000}).then(({data})=>setAuthSettings(data)).catch(()=>setSettingsError('Could not load login options. Check your connection and retry.'))};
   useEffect(()=>{if(!admin)loadSettings()},[admin]);
@@ -68,7 +69,8 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
       if (csrfMeta && response.data.csrf_token) csrfMeta.content = response.data.csrf_token;
       navigate(destination(response.data));
     } catch (error) {
-      setErrors({ identifier: publicAuthError(error,'Sign in failed. Please try again.') });
+      const message = publicAuthError(error, 'Sign in failed. Please try again.');
+      setErrors({ identifier: !admin && message === 'Invalid credentials.' ? 'Check your email or mobile number and password.' : message });
     } finally {
       setSubmitting(false);
     }
@@ -85,20 +87,23 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
     navigate(destination(data));
   };
   const forgotUrl = carryCandidateJobDestination(`/forgot-password/${role.id}`, searchParams);
+  const changeMethod = next => {
+    setMethod(next);
+    setErrors({});
+    setShowPassword(false);
+    setValues(current => ({...current, password: ''}));
+  };
   const passwordForm = (
     <form ref={validationRef} className={admin ? 'login-form' : undefined} onSubmit={submit} noValidate>
       {admin && <Link className="login-back" to="/">
         <ArrowLeft />{t(" Back to home")}</Link>
       }
       {admin && <span className="section-kicker">{backend ? t("BACKEND PORTAL") : t("ADMIN PORTAL")}</span>}
-      <h2 className={admin ? "admin-h2" : undefined}>{admin ? (backend ? t("Backend member sign in") : t("Admin sign in")) : t('{role} login', {role: t(role.label)})}</h2>
-      <p>
-        {admin
-          ? t("Use your authorized EXOWORK operations account.")
-          : t("Enter your registered details to continue.")}
-      </p>
-
-
+      <h2 className={admin ? 'admin-h2' : undefined}>{admin ? t(backend ? 'Backend member sign in' : 'Admin sign in') : t('Log in with password')}</h2>
+      {admin ? <p>{t('Use your authorized EXOWORK operations account.')}</p> :
+        state?.passwordChanged && <p className="auth-notice success" role="status">
+          <CheckCircle2 size={18} aria-hidden="true" />{t('Password changed successfully. Log in with your new password.')}
+        </p>}
 
       {admin && (
         <div className="admin-access-note">
@@ -158,7 +163,7 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
       </div>
 
       <button className="btn primary block" type="submit" disabled={submitting}>
-        {submitting ? t("Signing in…") : t('Sign in to {role}', {role: t(role.label)})}
+        {submitting ? t('Signing in…') : admin ? t('Sign in to {role}', {role: t(role.label)}) : t('Log in')}
         {!submitting && <ArrowRight />}
       </button>
     </form>
@@ -166,19 +171,25 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
 
   if (admin) return passwordForm;
 
-  const methods = [['whatsapp', 'WhatsApp'], ['email', 'Email code'], ['password', 'Password']];
   return <div className="login-form public-login-method">
-    <div className="auth-methods" role="group" aria-label={t('Log in with')}>
-      {methods.filter(([id]) => id !== 'whatsapp' || authSettings?.login_enabled !== false).map(([id, label]) =>
-        <button key={id} type="button" className="btn ghost" aria-pressed={activeMethod === id} disabled={submitting}
-          onClick={() => {setMethod(id); setErrors({});}}>{t(label)}</button>)}
-    </div>
     {activeMethod === 'password' ? passwordForm : activeMethod === 'email' ? <>
-      <h2>{t('Log in with an email code')}</h2>
+      <h2>{t('Log in with email')}</h2>
       <AccountCodeForm role={role.id} purpose="login" channel="email" onVerified={finishVerification} />
     </> : authSettings ? <PhoneVerification role={role.id} purpose="login" onVerified={finishVerification} /> :
       <AuthSettingsStatus mode="sign-in" error={settingsError ? t(settingsError) : ''} onRetry={loadSettings} />}
-    {activeMethod !== 'password' && <Link className="text-link auth-forgot-link" to={forgotUrl}>{t('Forgot password?')}</Link>}
+    {activeMethod === 'whatsapp' && <>
+      <div className="login-divider"><span>{t('OR')}</span></div>
+      <button type="button" className="btn ghost block auth-email-option" onClick={() => changeMethod('email')}>
+        <Mail size={18} aria-hidden="true" />{t('Log in with email')}
+      </button>
+    </>}
+    {activeMethod !== 'whatsapp' && <div className="auth-alternative-links">
+      {activeMethod === 'email' ? <button type="button" onClick={() => changeMethod('password')}>{t('Log in with password')}</button> :
+        <button type="button" disabled={submitting} onClick={() => changeMethod('email')}>{t('Log in with an email code')}</button>}
+      {activeMethod === 'email' && authSettings?.login_enabled !== false && <button type="button" onClick={() => changeMethod('whatsapp')}>
+        {t('Log in with WhatsApp')}
+      </button>}
+    </div>}
     <AuthAccountPrompt role={role.id} />
     <button type="button" className="auth-change-role" onClick={onChangeRole}>{t('Change account type')}</button>
   </div>;

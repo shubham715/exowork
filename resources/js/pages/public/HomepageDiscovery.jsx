@@ -54,8 +54,8 @@ export default function HomepageDiscovery() {
           {(form.workplace||form.job_type)&&<input type="hidden" name="category" value={form.workplace||form.job_type}/>}
           <button type="submit"><Search size={18}/>{t("Find jobs")}</button>
         </form>
-        {(form.workplace||form.job_type)&&<p className="ex-active-category">{t("Showing ")}{form.workplace==='remote'?t("remote and hybrid"):form.job_type}{t(" jobs ")}<button type="button" onClick={()=>{const next={...form,workplace:'',job_type:''};setForm(next);search(1,next);}}>{t("Clear filter")}</button></p>}
-        <div className="ex-search-suggestions"><span>{t("Try a role")}</span>{['Sales','Customer Support','Data Entry','Logistics'].map(q=><button key={q} type="button" onClick={()=>{const next={...form,q};setForm(next);search(1,next);}}>{q}</button>)}<button type="button" onClick={()=>{const next={q:'',location:'',experience:''};setForm(next);search(1,next);}}>{t("Browse all jobs")}</button></div>
+        {(form.workplace||form.job_type)&&<p className="ex-active-category">{t('Showing {category} jobs', {category: t(form.workplace === 'remote' ? 'remote and hybrid' : form.job_type)})} <button type="button" onClick={()=>{const next={...form,workplace:'',job_type:''};setForm(next);search(1,next);}}>{t("Clear filter")}</button></p>}
+        <div className="ex-search-suggestions"><span>{t("Try a role")}</span>{['Sales','Customer Support','Data Entry','Logistics'].map(q=><button key={q} type="button" onClick={()=>{const next={...form,q};setForm(next);search(1,next);}}>{t(q)}</button>)}<button type="button" onClick={()=>{const next={q:'',location:'',experience:''};setForm(next);search(1,next);}}>{t("Browse all jobs")}</button></div>
       </div>
     </section>
   </>;

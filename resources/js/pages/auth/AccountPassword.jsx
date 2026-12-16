@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import axios from 'axios';
-import {ArrowLeft} from 'lucide-react';
-import {Link, Navigate, useParams, useSearchParams} from 'react-router-dom';
+import {ArrowLeft, Eye, EyeOff} from 'lucide-react';
+import {Link, Navigate, useNavigate, useParams, useSearchParams} from 'react-router-dom';
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import {PUBLIC_LOGIN_ROLES} from '../../features/auth/authConfig.js';
 import {carryCandidateJobDestination} from '../../features/auth/candidateJobDestination.mjs';
@@ -16,6 +16,7 @@ export default function AccountPassword() {
 
 function PasswordRecovery({role}) {
     const {t} = useTranslation();
+    const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const [channel, setChannel] = useState('email');
     const [token, setToken] = useState('');
@@ -24,15 +25,14 @@ function PasswordRecovery({role}) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [expired, setExpired] = useState(false);
-    const [done, setDone] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
     const passwordInput = useRef(null);
-    const doneTitle = useRef(null);
+    const confirmationInput = useRef(null);
     const loginUrl = carryCandidateJobDestination(`/login?role=${role}&method=password`, searchParams);
 
     useEffect(() => {
         if (token) passwordInput.current?.focus();
-        if (done) doneTitle.current?.focus();
-    }, [token, done]);
+    }, [token]);
 
     async function save(event) {
         event.preventDefault();
@@ -40,18 +40,18 @@ function PasswordRecovery({role}) {
         setError('');
         if (Array.from(password).length < 8) {
             setError('Choose a password with at least 8 characters.');
+            passwordInput.current?.focus();
             return;
         }
         if (password !== confirmation) {
             setError('The passwords don’t match.');
+            confirmationInput.current?.focus();
             return;
         }
         setBusy(true);
         try {
             await axios.post('/auth/account-code/reset', {reset_token: token, password, password_confirmation: confirmation});
-            setPassword('');
-            setConfirmation('');
-            setDone(true);
+            navigate(loginUrl, {replace: true, state: {passwordChanged: true}});
         } catch (err) {
             setError(accountCodeError(err, 'Couldn’t save your password. Try again.'));
             setExpired(err.response?.data?.code === 'reset_expired');
@@ -62,23 +62,21 @@ function PasswordRecovery({role}) {
 
     return <AuthLayout>
         <section className="login-form public-login-method">
-            {done ? <>
-                <h2 tabIndex={-1} ref={doneTitle}>{t('Password changed')}</h2>
-                <p>{t('Log in with your new password.')}</p>
-                <Link className="btn primary block" to={loginUrl}>{t('Log in')}</Link>
-            </> : <>
                 <Link className="login-back" to={loginUrl}><ArrowLeft />{t('Back to login')}</Link>
                 <h2>{t(token ? 'Choose a new password' : 'Reset your password')}</h2>
                 {token ? <form className="account-code-form" onSubmit={save} noValidate aria-busy={busy}>
                     <p>{t('Choose a password with at least 8 characters.')}</p>
-                    <label>{t('New password')}
-                        <input ref={passwordInput} type="password" autoComplete="new-password" value={password}
-                            onChange={event => setPassword(event.target.value)} />
-                    </label>
-                    <label>{t('Confirm password')}
-                        <input type="password" autoComplete="new-password" value={confirmation}
-                            onChange={event => setConfirmation(event.target.value)} />
-                    </label>
+                    <label htmlFor="reset-password">{t('New password')}</label>
+                    <div className="password">
+                        <input id="reset-password" ref={passwordInput} type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={password}
+                            onChange={event => {setPassword(event.target.value); if (!expired) setError('');}} />
+                        <button type="button" aria-label={t(showPassword ? 'Hide password' : 'Show password')} onClick={() => setShowPassword(value => !value)}>
+                            {showPassword ? <EyeOff /> : <Eye />}
+                        </button>
+                    </div>
+                    <label htmlFor="reset-password-confirmation">{t('Confirm new password')}</label>
+                    <input id="reset-password-confirmation" ref={confirmationInput} type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={confirmation}
+                        onChange={event => {setConfirmation(event.target.value); if (!expired) setError('');}} />
                     {error && <p className="auth-notice error" role="alert">{t(error)}</p>}
                     {expired ? <button className="btn primary block" type="button" onClick={() => {
                         setToken(''); setError(''); setExpired(false); setPassword(''); setConfirmation('');
@@ -95,7 +93,6 @@ function PasswordRecovery({role}) {
                     </div>
                     <AccountCodeForm key={channel} role={role} channel={channel} purpose="reset" onVerified={data => setToken(data.reset_token)} />
                 </>}
-            </>}
         </section>
     </AuthLayout>;
 }

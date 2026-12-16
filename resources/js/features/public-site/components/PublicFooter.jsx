@@ -1,6 +1,6 @@
 import React from "react";
 import BrandLogo from "../../../components/BrandLogo.jsx";
-import {useTranslation} from "../../../i18n/LocaleProvider.jsx";
+import {FooterLanguageToggle, useTranslation} from "../../../i18n/LocaleProvider.jsx";
 
 const FOOTER_GROUPS = [
   ["Platform", [["How it works", "/how-it-works"], ["Who it's for", "audiences"], ["Automation", "automation"], ["Trust & data", "trust"]]],
@@ -31,6 +31,7 @@ export default function PublicFooter() {
         </div>
         <div className="ex-footer-bottom">
           <p>© {new Date().getFullYear()}{t(" EXOWORK. Connecting skills to sustainable employment.")}</p>
+          <FooterLanguageToggle />
         </div>
       </div>
     </footer>

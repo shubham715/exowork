@@ -57,10 +57,9 @@ export default function PublicHeader({candidateLogin = '/login?role=candidate'})
           <div className="ex-drawer-actions">
             <PortalButtons candidateLogin={candidateLogin} />
           </div>
-          <div className="exo-public-language-mobile"><LanguageSelector /></div>
+          <div className="exo-public-language-mobile"><LanguageSelector placement="drawer" /></div>
         </nav>
         <div className="ex-nav-actions">
-          <div className="exo-public-language-desktop"><LanguageSelector /></div>
           <PortalButtons candidateLogin={candidateLogin} />
         </div>
         <button

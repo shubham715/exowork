@@ -133,7 +133,7 @@ function Head({ k, t: title, children }) {
 
 const discoveryLinks = ['/?browse=1#job-search','/?experience=fresher#job-search','/?workplace=remote#job-search','/?job_type=Part-Time#job-search','/?job_type=Internship#job-search'];
 function DiscoverySections() {
-  const {t} = useTranslation();
+  const {t, locale} = useTranslation();
   const searchTrack = useRef(null);
   useEffect(() => {
     const track = searchTrack.current;
@@ -196,7 +196,7 @@ function DiscoverySections() {
                   <p>{t(d)}</p>
                   <b>{t("Explore ")}<ArrowUpRight /></b>
                 </div>
-                <img src={image} alt="" aria-hidden="true" />
+                <img src={locale === 'hi' ? journey[index][3] : image} alt="" aria-hidden="true" />
               </Link>
             ))}
           </div>
@@ -257,7 +257,7 @@ function DashboardVisual() {
               ].map(([n, l]) => (
                 <div key={l}>
                   <b>{n}</b>
-                  <small>{l}</small>
+                  <small>{t(l)}</small>
                 </div>
               ))}
             </div>
@@ -270,17 +270,18 @@ function DashboardVisual() {
               {[
                 [
                   "AR",
-                  "Aarushi R. · Digital Marketing",
+                  "Aarushi R.",
+                  "Digital Marketing",
                   "Interview set",
                   "blue",
                 ],
-                ["MK", "Mohit K. · Computer Applications", "Joined", "green"],
-                ["PS", "Priya S. · Social Media", "Matched", "amber"],
-              ].map(([a, n, s, c]) => (
+                ["MK", "Mohit K.", "Computer Applications", "Joined", "green"],
+                ["PS", "Priya S.", "Social Media", "Matched", "amber"],
+              ].map(([a, n, course, s, c]) => (
                 <div key={a}>
                   <span className={c}>{a}</span>
-                  <b>{n}</b>
-                  <em className={c}>{s}</em>
+                  <b>{n} · {t(course)}</b>
+                  <em className={c}>{t(s)}</em>
                 </div>
               ))}
             </div>
@@ -305,7 +306,7 @@ function DashboardVisual() {
 }
 
 function CareerProgression() {
-  const {t} = useTranslation();
+  const {t, locale} = useTranslation();
   return (
     <section id="career-growth" className="ex-career-growth">
       <div className="ex-wrap">
@@ -318,10 +319,14 @@ function CareerProgression() {
             <a href="#contact">{t("Talk to a career expert ")}<ArrowUpRight /></a>
           </div>
           <div className="ex-career-art">
-            <img
+            {locale === 'hi' ? <ol className="ex-career-steps">
+              {[[ClipboardList, 'Share your experience'], [MessageCircle, 'Speak with an expert'], [TrendingUp, 'Get better-paying matches']].map(([Icon, label]) => (
+                <li key={label}><Icon aria-hidden="true" />{t(label)}</li>
+              ))}
+            </ol> : <img
               src="/premium.png"
               alt={t("Career progression from sharing experience and speaking with an expert to receiving selected better-paying jobs")}
-            />
+            />}
           </div>
         </div>
       </div>
@@ -329,7 +334,7 @@ function CareerProgression() {
   );
 }
 export default function Landing() {
-  const {t} = useTranslation();
+  const {t, locale} = useTranslation();
   useEffect(() => {
     const io = new IntersectionObserver(
       (es) =>
@@ -368,7 +373,7 @@ export default function Landing() {
                 >{t("Candidates always know what comes next, employers can follow the hiring progress, and training centers can offer help at the right time.")}</Head>
                 <div className="ex-pipeline ex-reveal">
                   <header>
-                    <span>Candidate EXO-CAN-100231</span>
+                    <span>{t('Candidate {code}', {code: 'EXO-CAN-100231'})}</span>
                     <b>
                       <i />{t("Current status")}</b>
                   </header>
@@ -483,7 +488,12 @@ export default function Landing() {
         <section id="automation" className="ex-alt">
           <div className="ex-wrap ex-automation">
             <div className="ex-whatsapp-image ex-reveal">
-              <img src="/whatsapp.png" alt={t("EXOWORK WhatsApp employment updates conversation")} />
+              {locale === 'hi' ? <div className="ex-chat-preview" aria-label={t('EXOWORK WhatsApp employment updates conversation')}>
+                <header><MessageCircle aria-hidden="true" />{t('EXOWORK Updates')}</header>
+                <p>{t('Your training has finished. Are you looking for a job right now?')}</p>
+                <p>{t('Yes, I’m ready.')}</p>
+                <p>{t('We found a job that matches your profile. Can you attend an interview this week?')}</p>
+              </div> : <img src="/whatsapp.png" alt={t("EXOWORK WhatsApp employment updates conversation")} />}
             </div>
             <div>
               <div className="ex-kicker">
