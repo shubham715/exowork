@@ -1,3 +1,4 @@
+import {useTranslation} from '../i18n/LocaleProvider.jsx';
 import React, { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
@@ -8,6 +9,7 @@ import { formatJobLocations } from '../features/jobLocations.mjs';
 import '../pages/public/shared-job.css';
 
 function ShareJobDialog({ job, owner, onClose }) {
+    const {t} = useTranslation();
     const linkInput = useRef(null);
     const formId = useId();
     const [recipients, setRecipients] = useState('');
@@ -62,32 +64,32 @@ function ShareJobDialog({ job, owner, onClose }) {
         }
     }
 
-    return <Modal open title="Share job" className="share-job-dialog"
+    return <Modal open title={t("Share job")} className="share-job-dialog"
         onClose={()=>{if(!sending)onClose();}}
         footer={<>
-            <WorkspaceAction variant="secondary" onClick={onClose} disabled={sending}>Close</WorkspaceAction>
+            <WorkspaceAction variant="secondary" onClick={onClose} disabled={sending}>{t("Close")}</WorkspaceAction>
             <button className="btn primary" type="submit" form={formId} disabled={sending || !recipients.trim()}>
-                <Mail size={16}/>{sending ? 'Sending…' : 'Send email'}
+                <Mail size={16}/>{sending ? t("Sending…") : t("Send email")}
             </button>
         </>}>
         <div className="share-job-preview">
             <span><BriefcaseBusiness size={22}/></span>
             <div><strong>{job.title}</strong>{formatJobLocations(job) && <small>{formatJobLocations(job)}</small>}</div>
         </div>
-        <label className="field-label" htmlFor={`${formId}-link`}>Job link</label>
+        <label className="field-label" htmlFor={`${formId}-link`}>{t("Job link")}</label>
         <div className="share-job-link">
             <input id={`${formId}-link`} ref={linkInput} readOnly value={url}/>
             <WorkspaceAction variant="secondary" icon={copyStatus === 'Copied' ? Check : Copy} onClick={copyLink}>
-                {copyStatus === 'Copied' ? 'Copied' : 'Copy link'}
+                {copyStatus === 'Copied' ? t("Copied") : t("Copy link")}
             </WorkspaceAction>
         </div>
         <div className="share-job-copy-status" role="status">{copyStatus}</div>
         <form id={formId} className="share-job-email" onSubmit={sendEmail}>
-            <label className="field-label" htmlFor={`${formId}-emails`}>Recipient email addresses</label>
+            <label className="field-label" htmlFor={`${formId}-emails`}>{t("Recipient email addresses")}</label>
             <textarea id={`${formId}-emails`} aria-describedby={`${formId}-hint`} rows={3}
-                placeholder="Enter email addresses" value={recipients} maxLength={2600} disabled={sending}
+                placeholder={t("Enter email addresses")} value={recipients} maxLength={2600} disabled={sending}
                 onChange={event=>{setRecipients(event.target.value);setError('');setMailStatus('');}}/>
-            <small id={`${formId}-hint`}>Add up to 10 addresses, separated by commas or new lines.</small>
+            <small id={`${formId}-hint`}>{t("Add up to 10 addresses, separated by commas or new lines.")}</small>
             {error && <p role="alert">{error}</p>}
             <div className="share-job-mail-status" role="status">{mailStatus}</div>
         </form>
@@ -95,11 +97,10 @@ function ShareJobDialog({ job, owner, onClose }) {
 }
 
 export default function ShareJobButton({ job, owner = false }) {
+    const {t} = useTranslation();
     const [open, setOpen] = useState(false);
     return <>
-        <WorkspaceAction variant="secondary" icon={Share2} aria-haspopup="dialog" aria-label={`Share ${job.title}`} onClick={()=>setOpen(true)}>
-            Share
-        </WorkspaceAction>
+        <WorkspaceAction variant="secondary" icon={Share2} aria-haspopup="dialog" aria-label={`Share ${job.title}`} onClick={()=>setOpen(true)}>{t("Share")}</WorkspaceAction>
         {open && createPortal(<ShareJobDialog job={job} owner={owner} onClose={()=>setOpen(false)}/>, document.body)}
     </>;
 }

@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React,{useEffect,useRef,useState}from'react';
 import axios from'axios';
@@ -21,6 +22,7 @@ const profileEntries=candidate=>{
 };
 
 export default function ResumeBuilder(){
+  const {t} = useTranslation();
   const toast=useToast(),navigate=useNavigate(),paper=useRef();
   const[profile,setProfile]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
   const[photo,setPhoto]=useState(false),[template,setTemplate]=useState('professional'),[accent,setAccent]=useState('#233c50');
@@ -104,11 +106,11 @@ export default function ResumeBuilder(){
     finally{setPrinting(false);}
   };
   if(loading)return <LoadingSkeleton label="Loading your resume details..."/>;
-  if(error)return <div role="alert"><p>{error}</p><button className="btn ghost" onClick={loadProfile}>Try again</button></div>;
+  if(error)return <div role="alert"><p>{error}</p><button className="btn ghost" onClick={loadProfile}>{t("Try again")}</button></div>;
   const skills=splitSkills(skillsText);
   const checks=[['Contact',Boolean(text(profile.whatsapp)||text(profile.email))],['Education',Boolean(text(profile.qualification))],['Skills',skills.length>0],['Summary',Boolean(text(summary))]];
   return <div className="cv-builder-page">
-    <PageHead kicker="YOUR NEXT OPPORTUNITY" title="Resume builder" sub="A clear, professional resume built from your profile.">
+    <PageHead kicker={t("YOUR NEXT OPPORTUNITY")} title="Resume builder" sub="A clear, professional resume built from your profile.">
       <button className="btn ghost" disabled={printing||invalidDates||!preview||Boolean(previewError)} onClick={printResume}><Printer/>Print</button>
       <button className="btn primary" disabled={printing||invalidDates} onClick={downloadResume}><Download/>{printing?'Preparing...':'Save as PDF'}</button>
     </PageHead>
@@ -137,7 +139,7 @@ export default function ResumeBuilder(){
         <div className="cv-completeness"><div>{checks.map(([label,complete])=><span key={label} className={complete?'complete':''}><CheckCircle2 size={14}/>{label}</span>)}</div><p>Empty sections are left out. Save as PDF downloads the same resume shown in the preview.</p></div>
       </main>
     </div>
-    <Modal open={Boolean(editor)} onClose={()=>setEditor(null)} title={editor==='summary'?'Professional summary':editor==='skills'?'Skills':entryTypes[editor]||'Resume section'} sub={editor==='summary'?'Introduce your background and the work you are seeking.':editor==='skills'?'Separate each skill with a comma.':'Add, edit or remove entries. Save changes to update your resume.'} className="cv-manage-modal" footer={<><button type="button" className="btn ghost" onClick={()=>setEditor(null)}>Cancel</button><button type="button" className="btn primary" disabled={Boolean(entryTypes[editor])&&editorInvalidDates} onClick={applyEditor}><CheckCircle2 size={16}/>Save changes</button></>}>
+    <Modal open={Boolean(editor)} onClose={()=>setEditor(null)} title={editor==='summary'?'Professional summary':editor==='skills'?t("Skills"):entryTypes[editor]||'Resume section'} sub={editor==='summary'?'Introduce your background and the work you are seeking.':editor==='skills'?'Separate each skill with a comma.':'Add, edit or remove entries. Save changes to update your resume.'} className="cv-manage-modal" footer={<><button type="button" className="btn ghost" onClick={()=>setEditor(null)}>{t("Cancel")}</button><button type="button" className="btn primary" disabled={Boolean(entryTypes[editor])&&editorInvalidDates} onClick={applyEditor}><CheckCircle2 size={16}/>{t("Save changes")}</button></>}>
       {editor==='summary'||editor==='skills'?<label className="cv-popup-text-label">{editor==='summary'?'Your professional summary':'Your skills'}<textarea className="cv-popup-text" rows={editor==='summary'?7:4} value={editingText} placeholder={editor==='summary'?'Write a short introduction about yourself...':'e.g. Machine operation, Quality inspection'} onChange={e=>setEditingText(e.target.value)}/></label>:<>
         <div className="cv-popup-list">
           {editingEntries.map((entry,index)=><div className="cv-entry-editor" key={entry.id}>
@@ -145,8 +147,8 @@ export default function ResumeBuilder(){
             {openEntry===entry.id&&<>
             <div className="cv-entry-form">
               <label>{entry.type==='training'?'Course / programme':'Job title / role'}<input value={entry.role} placeholder={entry.type==='training'?'e.g. CNC machine operation':'e.g. Warehouse assistant'} onChange={e=>updateEntry(entry.id,'role',e.target.value)}/></label>
-              <label>{entry.type==='training'?'Institute / training center':'Company / organization'}<input value={entry.organization} placeholder="Organization name" onChange={e=>updateEntry(entry.id,'organization',e.target.value)}/></label>
-              <label>Location <small>(optional)</small><input value={entry.location} placeholder="City, state" onChange={e=>updateEntry(entry.id,'location',e.target.value)}/></label>
+              <label>{entry.type==='training'?'Institute / training center':'Company / organization'}<input value={entry.organization} placeholder={t("Organization name")} onChange={e=>updateEntry(entry.id,'organization',e.target.value)}/></label>
+              <label>{t("Location ")}<small>{t("(optional)")}</small><input value={entry.location} placeholder="City, state" onChange={e=>updateEntry(entry.id,'location',e.target.value)}/></label>
               <label>Start month<input type="month" value={entry.start} max={!entry.current&&entry.end?entry.end:undefined} onChange={e=>updateEntry(entry.id,'start',e.target.value)}/></label>
               <label>End month<input type="month" disabled={entry.current} min={entry.start||undefined} value={entry.end} onChange={e=>updateEntry(entry.id,'end',e.target.value)}/></label>
               <label className="cv-current-entry"><input type="checkbox" checked={entry.current} onChange={e=>updateEntry(entry.id,'current',e.target.checked)}/>{entry.type==='training'?'Currently attending':entry.type==='internship'?'Currently interning here':'Currently working here'}</label>
@@ -158,7 +160,7 @@ export default function ResumeBuilder(){
           </div>)}
           {!editingEntries.length&&<p className="cv-popup-empty">No entries yet. Add one below to get started.</p>}
         </div>
-        <button type="button" className="cv-popup-add" onClick={addEditingEntry}><Plus size={16}/>Add {entryTypes[editor]?.toLowerCase()}</button>
+        <button type="button" className="cv-popup-add" onClick={addEditingEntry}><Plus size={16}/>{t("Add ")}{entryTypes[editor]?.toLowerCase()}</button>
       </>}
     </Modal>
   </div>;

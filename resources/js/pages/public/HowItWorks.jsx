@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import React, { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowLeft, ArrowRight, BriefcaseBusiness, CalendarCheck, Check, ChevronDown, ClipboardList, GraduationCap, Layers3, MapPin, ShieldCheck, Sparkles, Target, UserRound, Users } from "lucide-react";
@@ -57,6 +58,7 @@ const guides = {
 };
 
 export default function HowItWorks() {
+  const {t} = useTranslation();
   const [params, setParams] = useSearchParams();
   const requestedRole = params.get("role");
   const role = Object.hasOwn(guides, requestedRole) ? requestedRole : "employer";
@@ -67,10 +69,11 @@ export default function HowItWorks() {
   const stepNumber = index + 1;
 
   useEffect(() => {
-    document.title = "How EXOWORK works | Employers, candidates and training partners";
     window.scrollTo(0, 0);
     return () => { document.title = "EXOWORK"; };
   }, []);
+
+  useEffect(() => { document.title = t("How EXOWORK works | Employers, candidates and training partners"); }, [t]);
 
   function selectRole(nextRole) {
     setSelection({ role: nextRole, index: 0 });
@@ -83,15 +86,15 @@ export default function HowItWorks() {
       <section className="ex-guide-hero">
         <div className="ex-wrap">
           <div className="ex-guide-intro">
-            <div className="ex-guide-kicker"><Sparkles size={16} /> THE EXOWORK PLAYBOOK</div>
-            <h1>See how EXOWORK<br /><em>works for you.</em></h1>
-            <p>Follow the steps for hiring, finding a job, or supporting a training batch. See what you’ll do, what EXOWORK reviews, and where to start.</p>
-            <a className="ex-guide-jump" href="#guide-steps">Explore the guide <ArrowDown size={17} /></a>
+            <div className="ex-guide-kicker"><Sparkles size={16} />{t(" THE EXOWORK PLAYBOOK")}</div>
+            <h1>{t("See how EXOWORK")}<br /><em>{t("works for you.")}</em></h1>
+            <p>{t("Follow the steps for hiring, finding a job, or supporting a training batch. See what you’ll do, what EXOWORK reviews, and where to start.")}</p>
+            <a className="ex-guide-jump" href="#guide-steps">{t("Explore the guide ")}<ArrowDown size={17} /></a>
           </div>
-          <div className="ex-guide-roles" aria-label="Choose your EXOWORK guide">
+          <div className="ex-guide-roles" aria-label={t("Choose your EXOWORK guide")}>
             {Object.entries(guides).map(([key, item]) => <button type="button" key={key} aria-pressed={role === key} aria-controls="guide-steps" onClick={() => selectRole(key)}>
               <span className="ex-guide-role-icon"><item.icon size={23} aria-hidden="true" /></span>
-              <span><strong>{item.label}</strong><small>{item.tagline}</small></span>
+              <span><strong>{t(item.label)}</strong><small>{t(item.tagline)}</small></span>
               <ArrowRight className="ex-guide-role-arrow" size={18} aria-hidden="true" />
             </button>)}
           </div>
@@ -100,34 +103,34 @@ export default function HowItWorks() {
       <section id="guide-steps" className="ex-guide-main">
         <div className="ex-wrap">
           <header className="ex-guide-section-head">
-            <div><div className="ex-guide-kicker">GUIDE FOR {guide.label.toUpperCase()}</div><h2>{guide.heading}</h2><p>{guide.description}</p></div>
-            <Link className="ex-btn grad" to={guide.path}>{guide.action} <ArrowRight size={17} /></Link>
+            <div><div className="ex-guide-kicker">{t("GUIDE FOR ")}{t(guide.label).toUpperCase()}</div><h2>{t(guide.heading)}</h2><p>{t(guide.description)}</p></div>
+            <Link className="ex-btn grad" to={guide.path}>{t(guide.action)} <ArrowRight size={17} /></Link>
           </header>
           <div className="ex-guide-board">
-            <ol className="ex-guide-steps" aria-label="Guide steps">
+            <ol className="ex-guide-steps" aria-label={t("Guide steps")}>
               {guide.steps.map(([StepIcon, label], i) => <li key={label}>
                 <button type="button" aria-current={index === i ? "step" : undefined} aria-controls="guide-detail" onClick={() => setSelection({ role, index: i })}>
-                  <span>{i < index ? <Check size={17} /> : <StepIcon size={18} />}</span><span><small>STEP 0{i + 1}</small><strong>{label}</strong></span>
+                  <span>{i < index ? <Check size={17} /> : <StepIcon size={18} />}</span><span><small>{t("STEP 0")}{i + 1}</small><strong>{t(label)}</strong></span>
                 </button>
               </li>)}
             </ol>
             <div id="guide-detail" className="ex-guide-detail">
-              <div className="ex-guide-progress" role="progressbar" aria-label="Guide progress" aria-valuemin={0} aria-valuemax={guide.steps.length} aria-valuenow={stepNumber}>
+              <div className="ex-guide-progress" role="progressbar" aria-label={t("Guide progress")} aria-valuemin={0} aria-valuemax={guide.steps.length} aria-valuenow={stepNumber}>
                 {guide.steps.map((step, i) => <span key={step[1]} className={i <= index ? "filled" : ""} />)}
               </div>
               <div key={role + index} className="ex-guide-stage" aria-live="polite">
-                <div className="ex-guide-stage-copy"><small>STEP {stepNumber} OF {guide.steps.length}</small><h3>{title}</h3><p>{description}</p></div>
+                <div className="ex-guide-stage-copy"><small>{t('Step {current} of {total}', {current: stepNumber, total: guide.steps.length})}</small><h3>{t(title)}</h3><p>{t(description)}</p></div>
                 <div className="ex-guide-preview">
-                  <header><span>WORKSPACE PREVIEW</span><Icon size={18} aria-hidden="true" /></header>
-                  <h4>{preview}</h4><span className="ex-guide-status">{status}</span>
-                  <ul>{checklist.map(item => <li key={item}><Check size={15} aria-hidden="true" />{item}</li>)}</ul>
+                  <header><span>{t("WORKSPACE PREVIEW")}</span><Icon size={18} aria-hidden="true" /></header>
+                  <h4>{t(preview)}</h4><span className="ex-guide-status">{t(status)}</span>
+                  <ul>{checklist.map(item => <li key={item}><Check size={15} aria-hidden="true" />{t(item)}</li>)}</ul>
                 </div>
               </div>
               <div className="ex-guide-controls">
-                <button type="button" className="ex-btn ghost" disabled={index === 0} onClick={() => setSelection({ role, index: index - 1 })}><ArrowLeft size={16} /> Back</button>
+                <button type="button" className="ex-btn ghost" disabled={index === 0} onClick={() => setSelection({ role, index: index - 1 })}><ArrowLeft size={16} />{t(" Back")}</button>
                 {stepNumber < guide.steps.length
-                  ? <button type="button" className="ex-btn grad" onClick={() => setSelection({ role, index: index + 1 })}>Next step <ArrowRight size={17} /></button>
-                  : <Link className="ex-btn grad" to={guide.path}>{guide.action} <ArrowRight size={17} /></Link>}
+                  ? <button type="button" className="ex-btn grad" onClick={() => setSelection({ role, index: index + 1 })}>{t("Next step ")}<ArrowRight size={17} /></button>
+                  : <Link className="ex-btn grad" to={guide.path}>{t(guide.action)} <ArrowRight size={17} /></Link>}
               </div>
             </div>
           </div>
@@ -135,12 +138,12 @@ export default function HowItWorks() {
       </section>
       <section className="ex-guide-faq">
         <div className="ex-wrap ex-guide-faq-grid">
-          <div><div className="ex-guide-kicker">BEFORE YOU REGISTER</div><h2>Good to know.</h2><p>Have another question? <a href="/#contact">Ask the EXOWORK team.</a></p></div>
-          <div key={role}>{guide.faqs.map(([question, answer]) => <details key={question}><summary>{question}<ChevronDown size={19} aria-hidden="true" /></summary><p>{answer}</p></details>)}</div>
+          <div><div className="ex-guide-kicker">{t("BEFORE YOU REGISTER")}</div><h2>{t("Good to know.")}</h2><p>{t("Have another question? ")}<a href="/#contact">{t("Ask the EXOWORK team.")}</a></p></div>
+          <div key={role}>{guide.faqs.map(([question, answer]) => <details key={question}><summary>{t(question)}<ChevronDown size={19} aria-hidden="true" /></summary><p>{t(answer)}</p></details>)}</div>
         </div>
       </section>
       <section className="ex-guide-close">
-        <div className="ex-wrap"><div className="ex-guide-close-card"><div><h2>Ready to get started?</h2><p>Create your account and pick up at step one.</p></div><Link className="ex-btn light" to={guide.path}>{guide.action} <ArrowRight size={17} /></Link></div></div>
+        <div className="ex-wrap"><div className="ex-guide-close-card"><div><h2>{t("Ready to get started?")}</h2><p>{t("Create your account and pick up at step one.")}</p></div><Link className="ex-btn light" to={guide.path}>{t(guide.action)} <ArrowRight size={17} /></Link></div></div>
       </section>
     </main>
     <PublicFooter />

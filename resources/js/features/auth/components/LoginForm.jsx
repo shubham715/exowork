@@ -1,10 +1,12 @@
+import {useTranslation} from '../../../i18n/LocaleProvider.jsx';
 import {publicAuthError} from '../publicAuthError.js';
 import AuthAccountPrompt from './AuthAccountPrompt.jsx';
 import AuthSettingsStatus from './AuthSettingsStatus.jsx';
+import AccountCodeForm from './AccountCodeForm.jsx';
 import {useValidationFocus} from '../useValidationFocus.js';
 import PhoneVerification from './PhoneVerification.jsx';
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, UserRound, Building2, GraduationCap } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { validateLogin } from "../validation.js";
 import { candidateJobDestination, carryCandidateJobDestination } from '../candidateJobDestination.mjs';
@@ -13,6 +15,7 @@ import axios from "axios";
 const INITIAL_VALUES = { identifier: "", password: "", remember: true };
 
 export default function LoginForm({ roles, admin = false, backend = false, onChangeRole }) {
+  const {t} = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const destination = data => {
@@ -20,7 +23,9 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
     const next = candidateJobDestination(searchParams);
     return next || (searchParams.get('next') === '/candidate/opportunities' ? '/candidate/opportunities' : data.destination);
   };
-  const [authSettings,setAuthSettings]=useState(null),[passwordMode,setPasswordMode]=useState(false),[settingsError,setSettingsError]=useState('');
+  const [authSettings,setAuthSettings]=useState(null),[settingsError,setSettingsError]=useState('');
+  const [method, setMethod] = useState(searchParams.get('method') === 'password' ? 'password' : 'whatsapp');
+  const activeMethod = method === 'whatsapp' && authSettings?.login_enabled === false ? 'email' : method;
   const loadSettings=()=>{setSettingsError('');axios.get('/auth/settings', {timeout: 8000}).then(({data})=>setAuthSettings(data)).catch(()=>setSettingsError('Could not load login options. Check your connection and retry.'))};
   useEffect(()=>{if(!admin)loadSettings()},[admin]);
   const identifierRef = useRef(null);
@@ -34,7 +39,7 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
 
   useEffect(() => {
     identifierRef.current?.focus();
-  }, [roleId]);
+  }, [roleId, activeMethod]);
 
   const updateValue = (field, value) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -69,8 +74,7 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
     }
   };
 
-  if (!admin && !authSettings) return <AuthSettingsStatus mode="sign-in" error={settingsError} onRetry={loadSettings} />;
-  const finishPhoneVerification = data => {
+  const finishVerification = data => {
     const meta = document.querySelector('meta[name="csrf-token"]');
     if (meta && data.csrf_token) meta.content = data.csrf_token;
     if (data.verification_token) {
@@ -80,18 +84,18 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
     }
     navigate(destination(data));
   };
-  if(!admin&&authSettings.login_enabled&&!passwordMode)return <div className="login-form"><PhoneVerification role={role.id} purpose="login" onVerified={finishPhoneVerification}/><div className="login-divider"><span>OR</span></div><button type="button" className="btn ghost block" onClick={()=>setPasswordMode(true)}>Log in with password</button><AuthAccountPrompt role={role.id}/><button type="button" className="auth-change-role" onClick={onChangeRole}>Change account type</button></div>;
-  return (
-    <form ref={validationRef} className="login-form" onSubmit={submit} noValidate>
-      <Link className="login-back" to="/">
-        <ArrowLeft /> Back to home
-      </Link>
-      <span className="section-kicker">{admin ? (backend ? "BACKEND PORTAL" : "ADMIN PORTAL") : "WELCOME BACK"}</span>
-      <h2 className={admin ? "admin-h2" : undefined}>{admin ? (backend ? "Backend member sign in" : "Admin sign in") : `${role.label} login`}</h2>
+  const forgotUrl = carryCandidateJobDestination(`/forgot-password/${role.id}`, searchParams);
+  const passwordForm = (
+    <form ref={validationRef} className={admin ? 'login-form' : undefined} onSubmit={submit} noValidate>
+      {admin && <Link className="login-back" to="/">
+        <ArrowLeft />{t(" Back to home")}</Link>
+      }
+      {admin && <span className="section-kicker">{backend ? t("BACKEND PORTAL") : t("ADMIN PORTAL")}</span>}
+      <h2 className={admin ? "admin-h2" : undefined}>{admin ? (backend ? t("Backend member sign in") : t("Admin sign in")) : t('{role} login', {role: t(role.label)})}</h2>
       <p>
         {admin
-          ? "Use your authorized EXOWORK operations account."
-          : "Enter your registered details to continue."}
+          ? t("Use your authorized EXOWORK operations account.")
+          : t("Enter your registered details to continue.")}
       </p>
 
 
@@ -99,38 +103,35 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
       {admin && (
         <div className="admin-access-note">
           <LockKeyhole />
-          <span>This page is restricted to authorized EXOWORK staff.</span>
+          <span>{t("This page is restricted to authorized EXOWORK staff.")}</span>
         </div>
       )}
 
       <label htmlFor="login-identifier">
-        {admin?role.identifierLabel:role.id==="employer"?"Work email or mobile number":"Mobile number"}
+        {admin ? t(role.identifierLabel) : t(role.id === 'employer' ? 'Work email or mobile number' : 'Email or mobile number')}
         <input
           ref={identifierRef}
           id="login-identifier"
           name="identifier"
           type="text"
-          autoComplete={admin || role.id !== "candidate" ? "username" : "tel"}
-          inputMode={admin||role.id==="employer" ? "text" : "tel"}
+          autoComplete="username"
           value={values.identifier}
-          placeholder={admin?role.identifierPlaceholder:role.id==="employer"?"Registered work email or mobile number":"Registered 10-digit mobile number"}
+          placeholder={admin ? role.identifierPlaceholder : t('Registered email or mobile number')}
           aria-invalid={Boolean(errors.identifier)}
           aria-describedby={errors.identifier ? "identifier-error" : undefined}
           onChange={(event) => updateValue("identifier", event.target.value)}
         />
-        {errors.identifier && <small role="alert" id="identifier-error" className="auth-notice error">{errors.identifier}</small>}
+        {errors.identifier && <small role="alert" id="identifier-error" className="auth-notice error">{t(errors.identifier)}</small>}
       </label>
 
-      <label htmlFor="login-password">
-        Password
-        <div className={`password ${errors.password ? "invalid" : ""}`}>
+      <label htmlFor="login-password">{t("Password")}<div className={`password ${errors.password ? "invalid" : ""}`}>
           <input
             id="login-password"
             name="password"
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             value={values.password}
-            placeholder="Enter your password"
+            placeholder={t("Enter your password")}
             aria-invalid={Boolean(errors.password)}
             aria-describedby={errors.password ? "password-error" : undefined}
             onChange={(event) => updateValue("password", event.target.value)}
@@ -138,12 +139,12 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
           <button
             type="button"
             onClick={() => setShowPassword((visible) => !visible)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-label={showPassword ? t("Hide password") : t("Show password")}
           >
             {showPassword ? <EyeOff /> : <Eye />}
           </button>
         </div>
-        {errors.password && <small id="password-error" className="field-error">{errors.password}</small>}
+        {errors.password && <small id="password-error" className="field-error">{t(errors.password)}</small>}
       </label>
 
       <div className="login-help">
@@ -152,19 +153,33 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
             type="checkbox"
             checked={values.remember}
             onChange={(event) => updateValue("remember", event.target.checked)}
-          />
-          Remember me
-        </label>
-        {role.id === "employer" ? <Link className="text-link" to="/forgot-password/employer">Forgot password?</Link> : !admin && authSettings?.login_enabled ? <button type="button" onClick={()=>setPasswordMode(false)}>Recover with WhatsApp</button> : null}
+          />{t("Remember me")}</label>
+        {!admin && <Link className="text-link" to={forgotUrl}>{t('Forgot password?')}</Link>}
       </div>
 
       <button className="btn primary block" type="submit" disabled={submitting}>
-        {submitting ? "Signing in…" : `Sign in to ${role.label}`}
+        {submitting ? t("Signing in…") : t('Sign in to {role}', {role: t(role.label)})}
         {!submitting && <ArrowRight />}
       </button>
-      {!admin && authSettings?.login_enabled && <button type="button" className="otp-resend" onClick={()=>setPasswordMode(false)}>Log in with WhatsApp instead</button>}
-
-      {!admin && <><AuthAccountPrompt role={role.id}/><button type="button" className="auth-change-role" onClick={onChangeRole}>Change account type</button></>}
     </form>
   );
+
+  if (admin) return passwordForm;
+
+  const methods = [['whatsapp', 'WhatsApp'], ['email', 'Email code'], ['password', 'Password']];
+  return <div className="login-form public-login-method">
+    <div className="auth-methods" role="group" aria-label={t('Log in with')}>
+      {methods.filter(([id]) => id !== 'whatsapp' || authSettings?.login_enabled !== false).map(([id, label]) =>
+        <button key={id} type="button" className="btn ghost" aria-pressed={activeMethod === id} disabled={submitting}
+          onClick={() => {setMethod(id); setErrors({});}}>{t(label)}</button>)}
+    </div>
+    {activeMethod === 'password' ? passwordForm : activeMethod === 'email' ? <>
+      <h2>{t('Log in with an email code')}</h2>
+      <AccountCodeForm role={role.id} purpose="login" channel="email" onVerified={finishVerification} />
+    </> : authSettings ? <PhoneVerification role={role.id} purpose="login" onVerified={finishVerification} /> :
+      <AuthSettingsStatus mode="sign-in" error={settingsError ? t(settingsError) : ''} onRetry={loadSettings} />}
+    {activeMethod !== 'password' && <Link className="text-link auth-forgot-link" to={forgotUrl}>{t('Forgot password?')}</Link>}
+    <AuthAccountPrompt role={role.id} />
+    <button type="button" className="auth-change-role" onClick={onChangeRole}>{t('Change account type')}</button>
+  </div>;
 }

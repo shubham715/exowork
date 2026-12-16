@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import {useSearchParams} from 'react-router-dom';
 import {WhatsAppIcon} from '../../features/auth/components/PhoneVerification.jsx';
@@ -300,6 +301,7 @@ const preview = (value) =>
         .replaceAll("{{expiry_minutes}}", "60");
 
 export default function Communication({ initialTab = "Email management", onlyTab = false }) {
+    const {t: translate} = useTranslation();
     const [params,setParams]=useSearchParams();
     const channels={'email':'Email management','mail-templates':'Mail templates','smtp':'SMTP settings','whatsapp-api':'WhatsApp API','history':'Send history'};
     const tab=onlyTab?initialTab:(channels[params.get('channel')]||initialTab);
@@ -588,7 +590,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
         <div className="comm-workspace">
             {!onlyTab && <div className="comm-title">
                 <div>
-                    <h2>{onlyTab ? "WhatsApp API settings" : "Communication center"}</h2>
+                    <h2>{onlyTab ? translate("WhatsApp API settings") : "Communication center"}</h2>
                     <p>
                         Email, templates and business messaging under your
                         control.
@@ -631,7 +633,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                     </button>
                 ))}
             </div>
-            {tab === "WhatsApp API" && settingsToast && <div className={`comm-settings-toast ${settingsToast.error ? "error" : "success"}`} role={settingsToast.error ? "alert" : "status"}><span>{settingsToast.error ? <HelpCircle size={21}/> : <CheckCircle2 size={21}/>}</span><div><strong>{settingsToast.error ? "Unable to complete action" : "Success"}</strong><p>{settingsToast.message}</p></div><button type="button" aria-label="Dismiss notification" onClick={()=>setSettingsToast(null)}>×</button></div>}
+            {tab === "WhatsApp API" && settingsToast && <div className={`comm-settings-toast ${settingsToast.error ? "error" : "success"}`} role={settingsToast.error ? "alert" : "status"}><span>{settingsToast.error ? <HelpCircle size={21}/> : <CheckCircle2 size={21}/>}</span><div><strong>{settingsToast.error ? "Unable to complete action" : "Success"}</strong><p>{settingsToast.message}</p></div><button type="button" aria-label={translate("Dismiss notification")} onClick={()=>setSettingsToast(null)}>×</button></div>}
             {error && tab !== "WhatsApp API" && (
                 <p className="comm-alert error" role="alert">
                     {error}
@@ -771,7 +773,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                 </div>
                             </div>
                             <div className="wa-settings-section">
-                                <div className="wa-settings-section-head"><span className="wa-settings-number purple"><KeyRound size={17}/></span><div><h4>Access & security</h4><p>Leave a saved secret blank to keep its current value.</p></div><span className="wa-security-label"><ShieldCheck size={13}/>Protected</span></div>
+                                <div className="wa-settings-section-head"><span className="wa-settings-number purple"><KeyRound size={17}/></span><div><h4>{translate("Access & security")}</h4><p>Leave a saved secret blank to keep its current value.</p></div><span className="wa-security-label"><ShieldCheck size={13}/>{translate("Protected")}</span></div>
                                 <div className="wa-settings-fields">
                                 <label className="field-label">Authentication method<select value={config.whatsapp.gupshup_auth_mode || 'auto'} onChange={e=>change('whatsapp','gupshup_auth_mode',e.target.value)}><option value="auto">Automatic (existing configuration)</option><option value="api_key">App API key</option><option value="cat">Customer Secret / CAT</option></select><small>App API key ignores the saved Customer Secret. API keys retire on 31 March 2027.</small></label>
                                 {field('whatsapp','gupshup_api_key','App API key','password','Gupshup app Settings → API Keys. Save connection before testing.')}
@@ -781,7 +783,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                             </div>
                             <div className="wa-settings-section">
                                 <div className="wa-settings-section-head"><span className="wa-settings-number blue"><Webhook size={17}/></span><div><h4>Webhooks & automation</h4><p>Receive candidate replies and delivery updates.</p></div></div>
-                                <div className="wa-webhook-box"><label htmlFor="wa-gupshup-callback">Webhook callback URL</label><div><input id="wa-gupshup-callback" readOnly value={new URL('/api/webhooks/gupshup',config.webhook_url).href}/><button type="button" className="wa-copy-link" aria-label="Copy Gupshup webhook URL" onClick={async()=>{try{await navigator.clipboard.writeText(new URL('/api/webhooks/gupshup',config.webhook_url).href);setSettingsToast({error:false,message:'Webhook URL copied.'});}catch{setSettingsToast({error:true,message:'Select and copy the webhook URL manually.'});}}}><Copy size={16}/></button></div><small>Gupshup format (v2) · Header: X-Exowork-Webhook-Token</small></div>
+                                <div className="wa-webhook-box"><label htmlFor="wa-gupshup-callback">{translate("Webhook callback URL")}</label><div><input id="wa-gupshup-callback" readOnly value={new URL('/api/webhooks/gupshup',config.webhook_url).href}/><button type="button" className="wa-copy-link" aria-label="Copy Gupshup webhook URL" onClick={async()=>{try{await navigator.clipboard.writeText(new URL('/api/webhooks/gupshup',config.webhook_url).href);setSettingsToast({error:false,message:'Webhook URL copied.'});}catch{setSettingsToast({error:true,message:'Select and copy the webhook URL manually.'});}}}><Copy size={16}/></button></div><small>Gupshup format (v2) · Header: X-Exowork-Webhook-Token</small></div>
                                 <p className="wa-webhook-instructions">Enable Message, Enqueued, Failed, Sent, Delivered and Read events in Gupshup.</p>
                                 <label className="wa-enable-row wa-automation-row"><span><b>Automatic stage messages</b><small>Keep this off during manual tests. Enable after templates and delivery have been verified.</small></span><span className="wa-switch"><input type="checkbox" checked={Boolean(config.whatsapp.gupshup_automation_enabled)} onChange={e=>change('whatsapp','gupshup_automation_enabled',e.target.checked)}/><i/></span></label>
                             </div>
@@ -794,7 +796,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                             </div>
                         </div>
                         <div className="wa-settings-section">
-                            <div className="wa-settings-section-head"><span className="wa-settings-number purple"><KeyRound size={17}/></span><div><h4>Access & security</h4><p>Credentials are encrypted. Leave a saved secret blank to keep it.</p></div><span className="wa-security-label"><ShieldCheck size={13}/>Protected</span></div>
+                            <div className="wa-settings-section-head"><span className="wa-settings-number purple"><KeyRound size={17}/></span><div><h4>{translate("Access & security")}</h4><p>Credentials are encrypted. Leave a saved secret blank to keep it.</p></div><span className="wa-security-label"><ShieldCheck size={13}/>{translate("Protected")}</span></div>
                             <div className="wa-settings-fields">
                                 {field("whatsapp","access_token","Access token","password","Use a system user token for production.")}
                                 {field("whatsapp","app_secret","Meta app secret","password","Meta app settings → Basic.")}
@@ -807,14 +809,14 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                 {field("whatsapp","api_version","Graph API version","text","For example, v26.0.")}
                                 {field("whatsapp","default_country_code","Default country code","text","91 for India. Do not include +.")}
                             </div>
-                            <div className="wa-webhook-box"><label htmlFor="wa-callback">Webhook callback URL</label><div><input id="wa-callback" readOnly value={config.webhook_url}/><button className="wa-copy-link" aria-label="Copy webhook callback URL" onClick={async()=>{try{await navigator.clipboard.writeText(config.webhook_url);setNotice("Webhook URL copied.");}catch{setError("Select and copy the webhook URL manually.");}}}><Copy size={16}/></button></div><small>A publicly reachable HTTPS URL is required for Meta delivery updates.</small></div>
+                            <div className="wa-webhook-box"><label htmlFor="wa-callback">{translate("Webhook callback URL")}</label><div><input id="wa-callback" readOnly value={config.webhook_url}/><button className="wa-copy-link" aria-label="Copy webhook callback URL" onClick={async()=>{try{await navigator.clipboard.writeText(config.webhook_url);setNotice("Webhook URL copied.");}catch{setError("Select and copy the webhook URL manually.");}}}><Copy size={16}/></button></div><small>A publicly reachable HTTPS URL is required for Meta delivery updates.</small></div>
                         </div>
                         </>}
-                        <div className="wa-settings-footer"><span><ShieldCheck size={15}/>Secrets stay encrypted</span>{config.whatsapp.provider==='gupshup' && <button type="button" className="btn" disabled={busy || testingConnection} onClick={testConnection}><RefreshCw size={16}/>{testingConnection?'Testing…':'Test connection'}</button>}<button className="btn wa-button-save" disabled={busy} onClick={()=>saveSettings("whatsapp")}><Save size={16}/>{busy?"Saving…":"Save connection"}</button></div>
+                        <div className="wa-settings-footer"><span><ShieldCheck size={15}/>Secrets stay encrypted</span>{config.whatsapp.provider==='gupshup' && <button type="button" className="btn" disabled={busy || testingConnection} onClick={testConnection}><RefreshCw size={16}/>{testingConnection?'Testing…':'Test connection'}</button>}<button className="btn wa-button-save" disabled={busy} onClick={()=>saveSettings("whatsapp")}><Save size={16}/>{busy?translate("Saving…"):"Save connection"}</button></div>
                     </section>
                     <aside className="wa-api-aside">
                         <div className="wa-connection-card"><div className="wa-brand-symbol"><WhatsAppIcon/></div><span>MESSAGING CHANNEL</span><h3>WhatsApp Business</h3><p>One connected number.<br/>Every step of the employment journey.</p><div className={"wa-connection-state "+(config.whatsapp.enabled?"enabled":"")}><i/>{config.whatsapp.enabled?"Messaging enabled":"Messaging disabled"}</div></div>
-                        <div className="wa-setup-checklist"><h4>Ready to connect?</h4><p>A few essentials before your first message.</p><div><span><CheckCircle2 size={17}/></span><p><b>Business account</b><small>{config.whatsapp.provider==='gupshup'?'Add your Gupshup app and sender details.':'Add your WABA and sender IDs.'}</small></p></div><div><span className="purple"><KeyRound size={17}/></span><p><b>Production access</b><small>{config.whatsapp.provider==='gupshup'?'Save your Customer Secret securely.':'Use a token with messaging and management permissions.'}</small></p></div><div><span className="blue"><Webhook size={17}/></span><p><b>Delivery updates</b><small>Verify your public HTTPS webhook in {config.whatsapp.provider==='gupshup'?'Gupshup':'Meta'}.</small></p></div><a className="wa-meta-link" href={config.whatsapp.provider==='gupshup'?'https://apps.gupshup.io/whatsapp/dashboard':'https://developers.facebook.com/apps/'} target="_blank" rel="noreferrer">Open {config.whatsapp.provider==='gupshup'?'Gupshup':'Meta Developers'}<ExternalLink size={15}/></a></div>
+                        <div className="wa-setup-checklist"><h4>Ready to connect?</h4><p>A few essentials before your first message.</p><div><span><CheckCircle2 size={17}/></span><p><b>{translate("Business account")}</b><small>{config.whatsapp.provider==='gupshup'?'Add your Gupshup app and sender details.':'Add your WABA and sender IDs.'}</small></p></div><div><span className="purple"><KeyRound size={17}/></span><p><b>Production access</b><small>{config.whatsapp.provider==='gupshup'?'Save your Customer Secret securely.':'Use a token with messaging and management permissions.'}</small></p></div><div><span className="blue"><Webhook size={17}/></span><p><b>Delivery updates</b><small>Verify your public HTTPS webhook in {config.whatsapp.provider==='gupshup'?'Gupshup':'Meta'}.</small></p></div><a className="wa-meta-link" href={config.whatsapp.provider==='gupshup'?'https://apps.gupshup.io/whatsapp/dashboard':'https://developers.facebook.com/apps/'} target="_blank" rel="noreferrer">{translate("Open ")}{config.whatsapp.provider==='gupshup'?'Gupshup':'Meta Developers'}<ExternalLink size={15}/></a></div>
                         <div className="wa-api-note"><ShieldCheck size={18}/><p>Only approved templates are sent. Recipient consent is checked before every message.</p></div>
                     </aside>
                 </div>
@@ -825,7 +827,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                         <div>
                             <h3>Reusable email templates</h3>
                             <p>
-                                Personalize with {"{{name}}"}, {"{{email}}"} and{" "}
+                                Personalize with {"{{name}}"}, {"{{email}}"}{translate(" and")}{" "}
                                 {"{{app_name}}"}.
                             </p>
                         </div>
@@ -856,8 +858,8 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                             }
                                         >
                                             {t.is_active
-                                                ? "Active"
-                                                : "Inactive"}
+                                                ? translate("Active")
+                                                : translate("Inactive")}
                                         </Status>
                                     </div>
                                     {t.system_key && (
@@ -891,9 +893,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                             })
                                         }
                                     >
-                                        <Trash2 size={15} />
-                                        Delete
-                                    </button>
+                                        <Trash2 size={15} />{translate("Delete")}</button>
                                 </article>
                             ))}
                         </div>
@@ -985,9 +985,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                                 });
                                                 requestKey.current = null;
                                             }}
-                                        />
-                                        Select this page
-                                    </label>
+                                        />{translate("Select this page")}</label>
                                     <div className="comm-recipient-list">
                                         {recipients.data.map((r) => (
                                             <label key={r.id}>
@@ -1029,9 +1027,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                             onClick={() =>
                                                 setPage((p) => p - 1)
                                             }
-                                        >
-                                            Previous
-                                        </button>
+                                        >{translate("Previous")}</button>
                                         <span>
                                             {page} / {recipients.last_page} ·{" "}
                                             {recipients.total} users
@@ -1045,9 +1041,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                             onClick={() =>
                                                 setPage((p) => p + 1)
                                             }
-                                        >
-                                            Next
-                                        </button>
+                                        >{translate("Next")}</button>
                                     </div>
                                 </>
                             )
@@ -1073,9 +1067,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                                 });
                                                 requestKey.current = null;
                                             }}
-                                        >
-                                            Remove
-                                        </button>
+                                        >{translate("Remove")}</button>
                                     </div>
                                 ))}
                             </details>
@@ -1109,9 +1101,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                     ))}
                             </select>
                         </label>
-                        <label className="field-label">
-                            Subject
-                            <input
+                        <label className="field-label">{translate("Subject")}<input
                                 disabled={busy}
                                 maxLength={255}
                                 value={subject}
@@ -1121,9 +1111,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                 }}
                             />
                         </label>
-                        <label className="field-label">
-                            Message
-                            <textarea
+                        <label className="field-label">{translate("Message")}<textarea
                                 disabled={busy}
                                 rows={12}
                                 maxLength={30000}
@@ -1136,7 +1124,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                             />
                         </label>
                         <p className="comm-hint">
-                            Plain text email. Use {"{{name}}"}, {"{{email}}"} or{" "}
+                            Plain text email. Use {"{{name}}"}, {"{{email}}"}{translate(" or")}{" "}
                             {"{{app_name}}"} for personalization.
                         </p>
                         <button
@@ -1159,7 +1147,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                 <section className="data-card comm-card">
                     <div className="comm-section-head">
                         <div>
-                            <h3>WhatsApp templates</h3>
+                            <h3>{translate("WhatsApp templates")}</h3>
                             <p>
                                 Review statuses and approved messages directly
                                 from Meta.
@@ -1282,9 +1270,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                         </button>
                     )}
                     <div className="form-grid">
-                        <label className="field-label">
-                            Template name
-                            <input
+                        <label className="field-label">{translate("Template name")}<input
                                 readOnly={Boolean(waDraft.id)}
                                 value={waDraft.name}
                                 onChange={(e) =>
@@ -1392,7 +1378,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                         <Send size={16} />
                         {waDraft.id
                             ? "Save & submit changes"
-                            : "Submit to Meta"}
+                            : translate("Submit to Meta")}
                     </button>
                     <a
                         className="btn ghost"
@@ -1486,9 +1472,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                     className="btn ghost"
                                     disabled={busy || historyPage <= 1}
                                     onClick={() => setHistoryPage((p) => p - 1)}
-                                >
-                                    Previous
-                                </button>
+                                >{translate("Previous")}</button>
                                 <span>
                                     {history.current_page} / {history.last_page}
                                 </span>
@@ -1498,9 +1482,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                         busy || historyPage >= history.last_page
                                     }
                                     onClick={() => setHistoryPage((p) => p + 1)}
-                                >
-                                    Next
-                                </button>
+                                >{translate("Next")}</button>
                             </div>
                         </>
                     )}
@@ -1549,9 +1531,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
             >
                 {template && (
                     <>
-                        <label className="field-label">
-                            Template name
-                            <input
+                        <label className="field-label">{translate("Template name")}<input
                                 value={template.name}
                                 onChange={(e) =>
                                     setTemplate({
@@ -1561,9 +1541,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                 }
                             />
                         </label>
-                        <label className="field-label">
-                            Subject
-                            <input
+                        <label className="field-label">{translate("Subject")}<input
                                 value={template.subject}
                                 onChange={(e) =>
                                     setTemplate({
@@ -1573,9 +1551,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                 }
                             />
                         </label>
-                        <label className="field-label">
-                            Message
-                            <textarea
+                        <label className="field-label">{translate("Message")}<textarea
                                 rows={8}
                                 value={template.body}
                                 onChange={(e) =>
@@ -1648,7 +1624,7 @@ export default function Communication({ initialTab = "Email management", onlyTab
                             onClick={send}
                         >
                             <Send size={16} />
-                            {busy ? "Sending…" : "Send email"}
+                            {busy ? translate("Sending…") : translate("Send email")}
                         </button>
                     </>
                 }
@@ -1682,16 +1658,14 @@ export default function Communication({ initialTab = "Email management", onlyTab
                 onClose={() => {
                     if (!busy) setDeleteTarget(null);
                 }}
-                title="Delete template"
+                title={translate("Delete template")}
                 footer={
                     <>
                         <button
                             className="btn ghost"
                             disabled={busy}
                             onClick={() => setDeleteTarget(null)}
-                        >
-                            Cancel
-                        </button>
+                        >{translate("Cancel")}</button>
                         <button
                             className="btn primary"
                             disabled={busy}
@@ -1719,14 +1693,11 @@ export default function Communication({ initialTab = "Email management", onlyTab
                                     setNotice("Template deleted.");
                                 })
                             }
-                        >
-                            Delete template
-                        </button>
+                        >{translate("Delete template")}</button>
                     </>
                 }
             >
-                <p>
-                    Delete <b>{deleteTarget?.name}</b>?{" "}
+                <p>{translate("Delete ")}<b>{deleteTarget?.name}</b>?{" "}
                     {deleteTarget?.kind === "whatsapp"
                         ? "This deletes every language variant with this name from your Meta account."
                         : "Existing email history remains available."}

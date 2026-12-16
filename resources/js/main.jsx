@@ -1,4 +1,5 @@
 import {ImpersonationProvider} from './components/Impersonation.jsx';
+import {LocaleProvider} from './i18n/LocaleProvider.jsx';
 import "./bootstrap.js";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -27,7 +28,7 @@ createRoot(document.getElementById("root")).render(
       v7_startTransition: true,
     }}
   >
-    <ImpersonationProvider><App /></ImpersonationProvider>
+    <LocaleProvider><ImpersonationProvider><App /></ImpersonationProvider></LocaleProvider>
   </BrowserRouter>,
 );
 import "./pages/center/center-workspace-pages.css";
@@ -42,3 +43,4 @@ import "./pages/candidate/candidate-registration-layout.css";
 
 import './components/loading-skeleton.css';
 import "./pages/employer/employer-registration-layout.css";
+import "./i18n/locale.css";

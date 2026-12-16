@@ -1,3 +1,4 @@
+import {useTranslation} from '../i18n/LocaleProvider.jsx';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
@@ -16,5 +17,6 @@ export function WorkspaceStats({ items }) {
     return <div className="workspace-stats">{items.map(item => <Stat key={item.label} {...item}/>)}</div>;
 }
 export function WorkspaceBreadcrumb({ items }) {
-    return <nav className="workspace-breadcrumb" aria-label="Breadcrumb">{items.map((item, index) => <React.Fragment key={item.to || item.label}>{index > 0 && <ChevronRight size={14} aria-hidden="true"/>}{item.to ? <Link to={item.to}>{item.icon && <item.icon size={15} aria-hidden="true"/>}{item.label}</Link> : <span aria-current={index === items.length - 1 ? 'page' : undefined}>{item.label}</span>}</React.Fragment>)}</nav>;
+    const {t} = useTranslation();
+    return <nav className="workspace-breadcrumb" aria-label={t("Breadcrumb")}>{items.map((item, index) => <React.Fragment key={item.to || item.label}>{index > 0 && <ChevronRight size={14} aria-hidden="true"/>}{item.to ? <Link to={item.to}>{item.icon && <item.icon size={15} aria-hidden="true"/>}{item.label}</Link> : <span aria-current={index === items.length - 1 ? 'page' : undefined}>{item.label}</span>}</React.Fragment>)}</nav>;
 }

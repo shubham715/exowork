@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Candidate;
 use App\Models\User;
+use App\Services\PublicAccount;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,40 +22,57 @@ class AuthSessionController extends Controller
             'remember' => ['sometimes', 'boolean'],
         ]);
         $identifier = trim($data['identifier']);
+        $role = $data['role'];
+        $accounts = app(PublicAccount::class);
+        $byEmail = str_contains($identifier, '@');
         $phone=preg_replace('/\D+/', '', $identifier);
         if(strlen($phone)===12 && str_starts_with($phone,'91')) $phone=substr($phone,2);
         if ($verifiedOtp && ($error = app(\App\Services\PhoneLoginAccount::class)->error($identifier, $data['role']))) {
             return response()->json($error, 422);
         }
-        if ($data['role'] === 'candidate') {
-            $candidate = Candidate::query()->where(str_contains($identifier,'@')?'email':'whatsapp',str_contains($identifier,'@')?strtolower($identifier):$phone)->first();
+        if ($role === 'candidate') {
+            $candidate = $byEmail ? $accounts->byEmail(Candidate::query(), strtolower($identifier)) : Candidate::where('whatsapp', $phone)->first();
             if (! $candidate || (!$verifiedOtp && (!$candidate->password || ! Hash::check($data['password'], $candidate->password))) || $candidate->profile_status !== 'active') {
                 return response()->json(['message' => 'Invalid credentials.'], 422);
             }
+            return $this->signIn($request, $candidate, $role, $data['remember'] ?? false);
+        }
+
+        $user = $byEmail ? $accounts->byEmail(User::query(), strtolower($identifier)) : User::where('phone', $phone)->first();
+        $roleKeys = match ($role) {
+            'admin' => PublicAccount::STAFF_ROLES,
+            'backend' => [],
+            default => [PublicAccount::USER_ROLES[$role]],
+        };
+        $hasRole = $user && ($role === 'backend' ? $accounts->isBackendMember($user) : $accounts->roles($user)->whereIn('roles.key', $roleKeys)->exists());
+        if (! $user || $user->status !== 'active' || ! $hasRole || (!$verifiedOtp && ! Hash::check($data['password'], $user->password))) {
+            return response()->json(['message' => 'Invalid credentials.'], 422);
+        }
+        if ($role === 'employer' && ! $accounts->hasEmployerWorkspace($user)) {
+            return response()->json(['message' => 'No active employer workspace is linked to this account.'], 422);
+        }
+
+        return $this->signIn($request, $user, $role, $data['remember'] ?? false);
+    }
+
+    public function signIn(Request $request, Candidate|User $account, string $role, bool $remember = false): JsonResponse
+    {
+        if ($account instanceof Candidate) {
             Auth::guard('web')->logout();
-            Auth::guard('candidate')->login($candidate, $data['remember'] ?? false);
+            Auth::guard('candidate')->login($account, $remember);
             $destination = '/candidate/opportunities';
         } else {
-            $user = User::query()->where(str_contains($identifier,'@')?'email':'phone',str_contains($identifier,'@')?strtolower($identifier):$phone)->first();
-            $roleKeys = $data['role'] === 'center' ? ['training_partner'] : ($data['role'] === 'admin' ? ['admin', 'superadmin', 'agent'] : ['employer']);
-            $hasRole = $user && DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
-                ->where('user_roles.user_id', $user->id)->whereIn('roles.key', $roleKeys)->exists();
-            if ($data['role'] === 'backend') {
-                $hasRole = $user && DB::table('backend_members')->where('user_id', $user->id)->exists();
-            }
-            if (! $user || $user->status !== 'active' || ! $hasRole || (!$verifiedOtp && ! Hash::check($data['password'], $user->password))) {
-                return response()->json(['message' => 'Invalid credentials.'], 422);
-            }
-            if ($data['role'] === 'employer' && ! DB::table('organization_memberships as m')->join('employers as e', 'e.id', '=', 'm.employer_id')->where('m.user_id', $user->id)->where('m.status', 'active')->whereNull('e.deleted_at')->where('e.status', '!=', 'inactive')->exists()) {
-                return response()->json(['message' => 'No active employer workspace is linked to this account.'], 422);
-            }
             Auth::guard('candidate')->logout();
-            Auth::guard('web')->login($user, $data['remember'] ?? false);
-            $user->forceFill(['last_login_at' => now()])->save();
-            $destination = $data['role'] === 'center' ? (DB::table('organization_memberships')->join('training_centers', 'training_centers.id', '=', 'organization_memberships.training_center_id')->where('organization_memberships.user_id', $user->id)->where('organization_memberships.status', 'active')->where('training_centers.onboarding_step', '<', 3)->exists() ? '/center/onboarding' : '/center/dashboard') : ($data['role'] === 'employer' ? '/employer/dashboard' : '/admin/dashboard');
+            Auth::guard('web')->login($account, $remember);
+            $account->forceFill(['last_login_at' => now()])->save();
+            $destination = match ($role) {
+                'center' => DB::table('organization_memberships')->join('training_centers', 'training_centers.id', '=', 'organization_memberships.training_center_id')->where('organization_memberships.user_id', $account->id)->where('organization_memberships.status', 'active')->where('training_centers.onboarding_step', '<', 3)->exists() ? '/center/onboarding' : '/center/dashboard',
+                'employer' => '/employer/dashboard',
+                'backend' => '/backend/workspace',
+                default => '/admin/dashboard',
+            };
         }
-        if ($data['role'] === 'backend') $destination = '/backend/workspace';
-        if ($data['role'] === 'admin') {
+        if ($role === 'admin') {
             $request->session()->put('admin.authenticated_at', now()->timestamp);
             $destination = $request->session()->pull('admin.destination', $destination);
         }

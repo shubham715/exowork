@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React, { useEffect, useState } from "react";
 import axios from "axios";
@@ -48,15 +49,14 @@ function useWorkspace() {
     return { data, error, loading, load };
 }
 function State({ state, children }) {
+    const {t} = useTranslation();
     return state.loading ? (
-        <LoadingSkeleton label="Loading center records…"/>
+        <LoadingSkeleton label={t("Loading center records…")}/>
     ) : state.error ? (
         <div className="center-workspace-state" role="alert">
             <p>{state.error}</p>
             <button className="btn ghost" onClick={state.load}>
-                <RefreshCw />
-                Try again
-            </button>
+                <RefreshCw />{t("Try again")}</button>
         </div>
     ) : (
         children
@@ -81,6 +81,7 @@ function Metrics({ items }) {
     );
 }
 export function AvailabilityPipeline() {
+    const {t} = useTranslation();
     const state = useWorkspace(),
         p = state.data?.pipeline;
     return (
@@ -93,8 +94,7 @@ export function AvailabilityPipeline() {
                         : "Plan training completions and placement activity."
                 }
             >
-                <Link className="btn ghost" to="/center/batches">
-                    View batches <ArrowRight />
+                <Link className="btn ghost" to="/center/batches">{t("View batches ")}<ArrowRight />
                 </Link>
             </PageHead>
             <State state={state}>
@@ -142,9 +142,7 @@ export function AvailabilityPipeline() {
                                     Interview
                                 </span>
                                 <span>
-                                    <i className="joining" />
-                                    Joining
-                                </span>
+                                    <i className="joining" />{t("Joining")}</span>
                             </div>
                             <div className="pipeline-chart-columns">
                                 {p.weeks.map((w) => {
@@ -243,8 +241,7 @@ export function AvailabilityPipeline() {
                                         <Link
                                             className="btn ghost"
                                             to="/center/batches"
-                                        >
-                                            View batches <ArrowRight />
+                                        >{t("View batches ")}<ArrowRight />
                                         </Link>
                                     </article>
                                 ))}
@@ -272,24 +269,26 @@ export function AvailabilityPipeline() {
     );
 }
 function Details({ values }) {
+    const {t} = useTranslation();
     return (
         <dl className="center-record-details">
             {Object.entries(values).map(([k, v]) => (
                 <div key={k}>
                     <dt>{k}</dt>
-                    <dd>{v ?? "Not recorded"}</dd>
+                    <dd>{v ?? t("Not recorded")}</dd>
                 </div>
             ))}
         </dl>
     );
 }
 export function TrainingPartnerProfile() {
+    const {t} = useTranslation();
     const state = useWorkspace(),
         p = state.data?.partner;
     return (
         <div className="center-workspace-page">
             <PageHead
-                title="Training partner"
+                title={t("Training partner")}
                 sub="Organization details linked to your registered center."
             />
             <State state={state}>
@@ -362,6 +361,7 @@ export default function CenterWorkspace({ page }) {
     return <Records page={page} />;
 }
 function Records({ page }) {
+    const {t} = useTranslation();
     const state = useWorkspace(),
         [query, setQuery] = useState(""),
         [status, setStatus] = useState(""),
@@ -425,11 +425,9 @@ function Records({ page }) {
     };
     return (
         <div className="center-workspace-page">
-            <PageHead title={title} sub={sub}>
+            <PageHead title={t(title)} sub={t(sub)}>
                 <button className="btn ghost" onClick={state.load}>
-                    <RefreshCw />
-                    Refresh
-                </button>
+                    <RefreshCw />{t("Refresh")}</button>
             </PageHead>
             <State state={state}>
                 {state.data &&
@@ -527,15 +525,13 @@ function Records({ page }) {
                                         }
                                     />
                                 </label>
-                                <label>
-                                    Status
-                                    <select
+                                <label>{t("Status")}<select
                                         value={status}
                                         onChange={(e) =>
                                             setStatus(e.target.value)
                                         }
                                     >
-                                        <option value="">All statuses</option>
+                                        <option value="">{t("All statuses")}</option>
                                         {[
                                             ...new Set(
                                                 rows.map((r) => r.status),
@@ -555,19 +551,19 @@ function Records({ page }) {
                                             <tr>
                                                 <th>
                                                     {page === "jobs"
-                                                        ? "Requirement"
-                                                        : "Candidate"}
+                                                        ? t("Requirement")
+                                                        : t("Candidate")}
                                                 </th>
                                                 <th>Employer / role</th>
                                                 <th>
                                                     {page === "jobs"
                                                         ? "Matches / openings"
                                                         : page === "interviews"
-                                                          ? "Schedule"
-                                                          : "Joining"}
+                                                          ? t("Schedule")
+                                                          : t("Joining")}
                                                 </th>
-                                                <th>Status</th>
-                                                <th>Details</th>
+                                                <th>{t("Status")}</th>
+                                                <th>{t("Details")}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -620,8 +616,8 @@ function Records({ page }) {
                                                                 : page ===
                                                                     "placements"
                                                                   ? r.joined_on
-                                                                      ? "Actual joining"
-                                                                      : "Expected joining"
+                                                                      ? t("Actual joining")
+                                                                      : t("Expected joining")
                                                                   : ""}
                                                         </small>
                                                     </td>
@@ -637,8 +633,7 @@ function Records({ page }) {
                                                                 open(r)
                                                             }
                                                             aria-label={`View ${r.full_name || r.title}`}
-                                                        >
-                                                            View <ArrowRight />
+                                                        >{t("View ")}<ArrowRight />
                                                         </button>
                                                     </td>
                                                 </tr>
@@ -664,7 +659,7 @@ function Records({ page }) {
                 onClose={() => {
                     if (!saving) setDetail(null);
                 }}
-                title={detail?.full_name || detail?.title || "Record details"}
+                title={detail?.full_name || detail?.title || t("Record details")}
                 sub="Saved details from your center workspace."
                 footer={
                     <>
@@ -672,9 +667,7 @@ function Records({ page }) {
                             className="btn ghost"
                             disabled={saving}
                             onClick={() => setDetail(null)}
-                        >
-                            Close
-                        </button>
+                        >{t("Close")}</button>
                         {page === "placements" && canEdit && (
                             <button
                                 className="btn primary"
@@ -682,7 +675,7 @@ function Records({ page }) {
                                 onClick={save}
                             >
                                 <Save />
-                                {saving ? "Saving…" : "Save joining date"}
+                                {saving ? t("Saving…") : "Save joining date"}
                             </button>
                         )}
                     </>
@@ -734,9 +727,7 @@ function Records({ page }) {
                             }}
                         />
                         {page === "placements" && canEdit && (
-                            <label className="field-label">
-                                Expected joining date
-                                <input
+                            <label className="field-label">{t("Expected joining date")}<input
                                     type="date"
                                     value={joining}
                                     disabled={saving}

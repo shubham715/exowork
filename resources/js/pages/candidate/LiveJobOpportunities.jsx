@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import { formatJobLocations, matchesHiringLocations, matchesJobSearch, matchesLocationSearch } from '../../features/jobLocations.mjs';
 import HiringLocationFilter from '../../components/HiringLocationFilter.jsx';
@@ -23,6 +24,7 @@ async function track(id, type) {
     }
 }
 function Opportunity({ job, onOpen, onSave }) {
+    const {t} = useTranslation();
     const card = useRef(null);
     useEffect(() => {
         let recorded = false;
@@ -35,19 +37,20 @@ function Opportunity({ job, onOpen, onSave }) {
         return () => observer.disconnect();
     }, [job.id]);
     return <article ref={card} className="live-opportunity">
-        <div className="op-card-top"><span className="live-opportunity-icon"><BriefcaseBusiness size={24}/></span><span className="op-verified"><BadgeCheck size={14}/> Verified employer</span></div>
-        <div><span className="op-industry">{job.industry || 'Career opportunity'}</span><h3>{job.title}</h3><p><MapPin size={15}/>{formatJobLocations(job)}</p></div>
-        <div className="op-salary"><strong>{money(job)}</strong>{(job.salary_min || job.salary_max) ? <span>/ {['monthly','fixed'].includes(String(job.salary_type || 'Monthly').toLowerCase()) ? 'month' : job.salary_type}</span> : null}</div>
-        <div className="op-tags"><span><Clock3 size={13}/>{job.job_type || 'Job type unspecified'}</span>{job.workplace_type && <span><Building2 size={13}/>{job.workplace_type}</span>}<span>{job.experience || 'Experience unspecified'}</span></div>
+        <div className="op-card-top"><span className="live-opportunity-icon"><BriefcaseBusiness size={24}/></span><span className="op-verified"><BadgeCheck size={14}/>{t(" Verified employer")}</span></div>
+        <div><span className="op-industry">{job.industry || t("Career opportunity")}</span><h3>{job.title}</h3><p><MapPin size={15}/>{formatJobLocations(job)}</p></div>
+        <div className="op-salary"><strong>{money(job)}</strong>{(job.salary_min || job.salary_max) ? <span>/ {['monthly','fixed'].includes(String(job.salary_type || 'Monthly').toLowerCase()) ? t("month") : job.salary_type}</span> : null}</div>
+        <div className="op-tags"><span><Clock3 size={13}/>{job.job_type || t("Job type unspecified")}</span>{job.workplace_type && <span><Building2 size={13}/>{t(job.workplace_type)}</span>}<span>{job.experience || t("Experience unspecified")}</span></div>
         <p className="op-excerpt">{job.description}</p>
         <div className="op-skills">{skills(job).slice(0,3).map(s=><span key={s}>{s}</span>)}</div>
-        <div className="op-card-bottom"><span><Users size={14}/>{job.openings} openings</span>{job.applied && <span className="op-applied"><CheckCircle2 size={14}/>Applied</span>}</div>
-        <button className="btn op-details-button" onClick={() => { track(job.id, 'click'); onOpen(job); }}>View opportunity <ArrowUpRight size={17}/></button>
+        <div className="op-card-bottom"><span><Users size={14}/>{job.openings}{t(" openings")}</span>{job.applied && <span className="op-applied"><CheckCircle2 size={14}/>Applied</span>}</div>
+        <button className="btn op-details-button" onClick={() => { track(job.id, 'click'); onOpen(job); }}>{t("View opportunity ")}<ArrowUpRight size={17}/></button>
         <ShareJobButton job={job}/>
         {onSave && <button className="btn ghost" onClick={()=>onSave(job)}>Save interest</button>}
     </article>;
 }
 export default function LiveJobOpportunities() {
+    const {t} = useTranslation();
     const location = useLocation(), navigate = useNavigate();
     const params = new URLSearchParams(location.search);
     const incomingQuery = params.get('q') || '';
@@ -116,25 +119,25 @@ export default function LiveJobOpportunities() {
         } catch { setError('Could not save your interest. Check browser storage and try again.'); }
     } : null;
     return <div className="live-opportunities">
-        <WorkspaceHeader title="Job opportunities" description="Browse open roles from verified employers."/>
+        <WorkspaceHeader title={t("Job opportunities")} description="Browse open roles from verified employers."/>
         <div className="op-quick-filters">
-            <div className="op-search-field"><label htmlFor="op-search-query">Search opportunities</label><div className="op-search"><Search size={21} aria-hidden="true"/><input id="op-search-query" placeholder="Job title, skill, industry or location" value={query} onChange={e=>setQuery(e.target.value)}/>{query && <button aria-label="Clear search" onClick={clearSearch}><X size={18}/></button>}</div></div>
+            <div className="op-search-field"><label htmlFor="op-search-query">Search opportunities</label><div className="op-search"><Search size={21} aria-hidden="true"/><input id="op-search-query" placeholder="Job title, skill, industry or location" value={query} onChange={e=>setQuery(e.target.value)}/>{query && <button aria-label={t("Clear search")} onClick={clearSearch}><X size={18}/></button>}</div></div>
             <HiringLocationFilter jobs={jobs} value={locations} onChange={setLocations}/>
         </div>
-        <div className="op-workspace"><aside className="op-filters"><div className="op-filter-title"><h3><SlidersHorizontal size={18}/>Refine your search</h3><button onClick={reset}>Reset</button></div>
+        <div className="op-workspace"><aside className="op-filters"><div className="op-filter-title"><h3><SlidersHorizontal size={18}/>{t("Refine your search")}</h3><button onClick={reset}>{t("Reset")}</button></div>
             {[['type','Job type','job_type','All job types'],['workplace','Workplace','workplace_type','All workplaces'],['experience','Experience','experience','All experience levels']].map(([key,label,field,placeholder])=><label key={key}>{label}<select value={filters[key]} onChange={e=>setFilters(f=>({...f,[key]:e.target.value}))}><option value="">{placeholder}</option>{options(field).map(v=><option key={v}>{v}</option>)}</select></label>)}
-            <label>Monthly salary<select value={filters.salary} onChange={e=>setFilters(f=>({...f,salary:e.target.value}))}><option value="">Any salary</option><option value="15000">₹15,000 and above</option><option value="20000">₹20,000 and above</option><option value="30000">₹30,000 and above</option><option value="50000">₹50,000 and above</option></select></label>
-            <label>Application status<select value={filters.status} onChange={e=>setFilters(f=>({...f,status:e.target.value}))}><option value="">All opportunities</option><option value="available">Not applied yet</option><option value="applied">Already applied</option></select></label>
+            <label>{t("Monthly salary")}<select value={filters.salary} onChange={e=>setFilters(f=>({...f,salary:e.target.value}))}><option value="">Any salary</option><option value="15000">₹15,000 and above</option><option value="20000">₹20,000 and above</option><option value="30000">₹30,000 and above</option><option value="50000">₹50,000 and above</option></select></label>
+            <label>Application status<select value={filters.status} onChange={e=>setFilters(f=>({...f,status:e.target.value}))}><option value="">All opportunities</option><option value="available">Not applied yet</option><option value="applied">{t("Already applied")}</option></select></label>
             <div className="op-filter-note"><FileText size={22}/><strong>Ready for your next role?</strong><p>You can use your profile resume or upload a fresh copy when you apply.</p></div>
-        </aside><section className="op-results" aria-label="Job opportunities">
+        </aside><section className="op-results" aria-label={t("Job opportunities")}>
             <div className="op-results-head">
                 <h2 ref={resultsHeading} tabIndex={-1} aria-live="polite">{rows ? `${rows.length} ${rows.length === 1 ? 'opportunity' : 'opportunities'}` : 'Opportunities'}</h2>
-                {rows?.length > 0 && <label>Sort by <select aria-label="Sort opportunities" value={sort} onChange={e=>setSort(e.target.value)}><option value="newest">Newest first</option><option value="salary">Highest salary</option><option value="deadline">Closing soon</option></select></label>}
+                {rows?.length > 0 && <label>{t("Sort by ")}<select aria-label="Sort opportunities" value={sort} onChange={e=>setSort(e.target.value)}><option value="newest">Newest first</option><option value="salary">Highest salary</option><option value="deadline">Closing soon</option></select></label>}
             </div>
             {(incomingLocation || activeFilters.length > 0) && <div className="op-active-filters">
                 {incomingLocation && <button onClick={()=>clearSearchParams('location')} aria-label={`Remove location filter ${incomingLocation}`}>{incomingLocation}<X size={13}/></button>}
                 {activeFilters.map(([key,value])=><button key={key} onClick={()=>setFilters(f=>({...f,[key]:''}))}>{key==='salary'?`Salary ≥ ₹${Number(value).toLocaleString('en-IN')}`:value}<X size={13}/></button>)}</div>}
-            {error && <div role="alert" className="op-empty"><p>{error}</p><button className="btn primary" onClick={()=>setVersion(v=>v+1)}>Try again</button></div>}
+            {error && <div role="alert" className="op-empty"><p>{error}</p><button className="btn primary" onClick={()=>setVersion(v=>v+1)}>{t("Try again")}</button></div>}
             {!jobs && !error && <LoadingSkeleton label="Loading job opportunities"/>}
             {rows?.length > 0 && <div className="live-opportunity-grid">{rows.map(job=><Opportunity key={job.id} job={job} onOpen={openJob} onSave={save}/>)}</div>}
             {!error && rows?.length === 0 && <div className="op-empty op-results-empty">

@@ -1,3 +1,4 @@
+import {LanguageSelector, useTranslation} from '../../i18n/LocaleProvider.jsx';
 import useRegistrationDraft from '../../features/auth/useRegistrationDraft.js';
 import {publicAuthError, publicAuthFields} from '../../features/auth/publicAuthError.js';
 import {useValidationFocus, revealNativeError} from '../../features/auth/useValidationFocus.js';
@@ -211,6 +212,7 @@ export function useEmployerDistricts(states, state) {
 }
 
 function DocumentUpload({ file, onChange, existingDocument, error }) {
+    const {t} = useTranslation();
     const input = useRef(null),
         id = useId(),
         [dragging, setDragging] = useState(false),
@@ -233,7 +235,7 @@ function DocumentUpload({ file, onChange, existingDocument, error }) {
         <div className="field-label wide employer-document">
             <span id={id}>
                 Document proof{" "}
-                <span className="employer-optional">(optional)</span>
+                <span className="employer-optional">{t("(optional)")}</span>
             </span>
 
             <input
@@ -258,9 +260,7 @@ function DocumentUpload({ file, onChange, existingDocument, error }) {
                             {(file.size / 1024).toFixed(1)} KB
                         </small>
                     </div>
-                    <button type="button" onClick={() => input.current.click()}>
-                        Change file
-                    </button>
+                    <button type="button" onClick={() => input.current.click()}>{t("Change file")}</button>
                     <button
                         type="button"
                         aria-label="Remove document"
@@ -323,6 +323,7 @@ export function EmployerFields({
     districts,
     existingDocument,
 }) {
+    const {t} = useTranslation();
     return (
         <div className="employer-fields">
             {keys.map((key) => {
@@ -377,12 +378,10 @@ export function EmployerFields({
                         key={key}
                     >
                         <span>
-                            {labels[key] || key}
+                            {t(labels[key] || key)}
                             {optional ? (
                                 <span className="employer-optional">
-                                    {" "}
-                                    (optional)
-                                </span>
+                                    {" "}{t("(optional)")}</span>
                             ) : (
                                 <em className="employer-required"> *</em>
                             )}
@@ -395,8 +394,8 @@ export function EmployerFields({
                             >
                                 <option value="">
                                     {key === "district" && !data.state
-                                        ? "Select a state first"
-                                        : `Select ${labels[key].toLowerCase()}`}
+                                        ? t("Select a state first")
+                                        : t('Select {label}', {label: t(labels[key]).toLowerCase()})}
                                 </option>
                                 {options.map((x) => (
                                     <option key={x.id} value={x.name}>
@@ -412,12 +411,12 @@ export function EmployerFields({
                             <textarea
                                 {...props}
                                 rows={3}
-                                placeholder={placeholders[key]}
+                                placeholder={t(placeholders[key])}
                             />
                         ) : (
                             <input
                                 {...props}
-                                placeholder={placeholders[key]}
+                                placeholder={t(placeholders[key])}
                                 type={
                                     key.includes("password")
                                         ? "password"
@@ -473,6 +472,7 @@ export function EmployerFields({
 }
 
 export default function EmployerRegistration({verifiedPhone="",verificationToken=""}) {
+    const {t} = useTranslation();
     const navigate = useNavigate();
     const {data, setData, step, setStep, clear:clearProgress} = useRegistrationDraft('employer', verifiedPhone, {
         account_name: "",
@@ -559,17 +559,17 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
             key={key}
         >
             <span>
-                {label}
+                {t(label)}
                 {required ? (
                     <em className="employer-required"> *</em>
                 ) : (
-                    <span className="employer-optional"> (optional)</span>
+                    <span className="employer-optional">{t(" (optional)")}</span>
                 )}
             </span>
             <input
                 name={key}
                 type={type}
-                placeholder={hint}
+                placeholder={t(hint)}
                 readOnly={key==="phone"&&!!verifiedPhone}
                 value={data[key]}
                 onChange={(e) => set(key, e.target.value)}
@@ -600,7 +600,7 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
             />
             {errors[key] && (
                 <small id={`signup-${key}-error`} className="field-error">
-                    {errors[key][0]}
+                    {t(errors[key][0])}
                 </small>
             )}
         </label>
@@ -609,42 +609,39 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
         <div className="candidate-register employer-registration employer-quick-signup auth-registration">
             <header className="reg-top reg-top-autosave">
                 <div className="reg-brand"><BrandLogo /></div>
-                <div className="reg-session-actions">
-                    <small>Your progress saves on this device</small>
-                    <Link className="btn ghost" to="/login?role=employer">Log in</Link>
+                <div className="reg-session-actions"><LanguageSelector/>
+                    <small>{t("Your progress saves on this device")}</small>
+                    <Link className="btn ghost" to="/login?role=employer">{t("Log in")}</Link>
                 </div>
             </header>
             <main>
                 <aside className="reg-aside">
-                    <span className="reg-kicker">EMPLOYER REGISTRATION</span>
-                    <h1>Create your hiring account.</h1>
-                    <p>Add your account and company details to get started.</p>
+                    <span className="reg-kicker">{t("EMPLOYER REGISTRATION")}</span>
+                    <h1>{t("Create your hiring account.")}</h1>
+                    <p>{t("Add your account and company details to get started.")}</p>
                     <div className="reg-progress">
-                        <div><b>{currentStep === 1 ? '0%' : '50%'}</b><span>Account setup</span></div>
+                        <div><b>{currentStep === 1 ? '0%' : '50%'}</b><span>{t("Account setup")}</span></div>
                         <i><em style={{width: currentStep === 1 ? '0%' : '50%'}} /></i>
                     </div>
-                    <nav aria-label="Registration steps">
+                    <nav aria-label={t("Registration steps")}>
                         {['Your account', 'Your company'].map((name, index) => {
                             const number = index + 1;
                             const Icon = number < currentStep ? CheckCircle2 : number === 1 ? ShieldCheck : BriefcaseBusiness;
                             return <button key={name} type="button" className={number < currentStep ? 'done' : number === currentStep ? 'active' : ''} aria-current={number === currentStep ? 'step' : undefined} disabled={busy || number > currentStep} onClick={() => number < currentStep && goStep(number)}>
-                                <span><Icon /></span><div><b>{name}</b><small>{number < currentStep ? 'Completed' : number === currentStep ? 'In progress' : 'Next step'}</small></div>
+                                <span><Icon /></span><div><b>{t(name)}</b><small>{number < currentStep ? t("Completed") : number === currentStep ? t("In progress") : t("Next step")}</small></div>
                             </button>;
                         })}
                     </nav>
                     <div className="privacy-note">
                         <ShieldCheck />
-                        <p>
-                            Company profile, industry and documents can be
-                            completed after you create your account.
-                        </p>
+                        <p>{t("Company profile, industry and documents can be completed after you create your account.")}</p>
                     </div>
                 </aside>
                 <section className="reg-form">
                     <div className="reg-form-head">
-                        <span>STEP {currentStep} OF 2</span>
-                        <h2 tabIndex={-1}>{currentStep === 1 ? 'Let’s create your account' : 'Tell us about your company'}</h2>
-                        <p>{currentStep === 1 ? 'Add your contact details and create secure access.' : 'Add your company name and location to start your hiring journey.'}</p>
+                        <span>{t('Step {current} of {total}', {current: currentStep, total: 2})}</span>
+                        <h2 tabIndex={-1}>{t(currentStep === 1 ? 'Let’s create your account' : 'Tell us about your company')}</h2>
+                        <p>{t(currentStep === 1 ? 'Add your contact details and create secure access.' : 'Add your company name and location to start your hiring journey.')}</p>
                     </div>
                     <form
                         ref={validationRef}
@@ -654,7 +651,7 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                     >
                         {message && (
                             <p role="alert" className="employer-error">
-                                {message}
+                                {t(message)}
                             </p>
                         )}
                         {currentStep === 1 && <>
@@ -683,8 +680,8 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                                     onClick={() => setShowPassword((v) => !v)}
                                     aria-label={
                                         showPassword
-                                            ? "Hide password"
-                                            : "Show password"
+                                            ? t("Hide password")
+                                            : t("Show password")
                                     }
                                 >
                                     {showPassword ? <EyeOff /> : <Eye />}
@@ -692,13 +689,9 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                             </div>
                         </div>
                         {!verifiedPhone && <details className="employer-signup-optional" open={errors.phone ? true : undefined}>
-                            <summary>
-                                Add a contact mobile <span>(optional)</span>
+                            <summary>{t("Add a contact mobile ")}<span>{t("(optional)")}</span>
                             </summary>
-                            <p>
-                                Use it to log in or reach your hiring contact.
-                                You can add it later.
-                            </p>
+                            <p>{t("Use it to log in or reach your hiring contact. You can add it later.")}</p>
                             <div className="employer-fields">
                                 {field(
                                     "phone",
@@ -733,30 +726,22 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                                 }}
                                 required
                             />
-                            <span>
-                                I agree to the{" "}
+                            <span>{t("I agree to the")}{" "}
                                 <button
                                     type="button"
                                     onClick={() =>
                                         setNotice("Terms & Conditions")
                                     }
-                                >
-                                    Terms & Conditions
-                                </button>{" "}
-                                and{" "}
+                                >{t("Terms & Conditions")}</button>{" "}{t("and")}{" "}
                                 <button
                                     type="button"
                                     onClick={() => setNotice("Privacy Policy")}
-                                >
-                                    Privacy Policy
-                                </button>
+                                >{t("Privacy Policy")}</button>
                                 .
                             </span>
                         </label>
                         {(errors.terms_accepted || errors.privacy_accepted) && (
-                            <p className="field-error" role="alert">
-                                Please accept the terms and privacy policy.
-                            </p>
+                            <p className="field-error" role="alert">{t("Please accept the terms and privacy policy.")}</p>
                         )}
                         </>}
                         <div hidden>
@@ -770,20 +755,19 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                             />
                         </div>
                         <div className="reg-footer employer-signup-footer">
-                        <button type="button" className="btn ghost" disabled={busy} onClick={() => currentStep === 2 ? goStep(1) : navigate('/')}><ArrowLeft size={16}/>Back</button>
+                        <button type="button" className="btn ghost" disabled={busy} onClick={() => currentStep === 2 ? goStep(1) : navigate('/')}><ArrowLeft size={16}/>{t("Back")}</button>
                         <button
                             className="btn primary employer-create-account"
                             disabled={busy}
                         >
                             {busy
-                                ? "Creating your account…"
-                                : currentStep === 1 ? "Continue" : "Create account"}
+                                ? t("Creating your account…")
+                                : currentStep === 1 ? t("Continue") : t("Create account")}
                             {!busy && <ArrowRight />}
                         </button>
                         </div>
-                        <p className="employer-signup-login">
-                            Already have an account?{" "}
-                            <Link to="/login?role=employer">Log in</Link>
+                        <p className="employer-signup-login">{t("Already have an account?")}{" "}
+                            <Link to="/login?role=employer">{t("Log in")}</Link>
                         </p>
                     </form>
                 </section>
@@ -791,12 +775,12 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
             <Modal
                 open={!!notice}
                 onClose={() => setNotice(null)}
-                title={notice}
+                title={t(notice)}
             >
                 <p className="employer-notice">
                     {notice === "Terms & Conditions"
-                        ? "Provide accurate company and hiring information. EXOWORK reviews company details before allowing jobs to go live. Use candidate information only for legitimate recruitment through authorized workflows. Registration does not guarantee approval or placement."
-                        : "EXOWORK stores your account and company information to manage access, verify employers and support recruitment. Documents are restricted to your organization and authorized EXOWORK staff. Contact support to request corrections, access or deletion."}
+                        ? t("Provide accurate company and hiring information. EXOWORK reviews company details before allowing jobs to go live. Use candidate information only for legitimate recruitment through authorized workflows. Registration does not guarantee approval or placement.")
+                        : t("EXOWORK stores your account and company information to manage access, verify employers and support recruitment. Documents are restricted to your organization and authorized EXOWORK staff. Contact support to request corrections, access or deletion.")}
                 </p>
             </Modal>
         </div>

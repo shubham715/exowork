@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import MasterDataSettings from './MasterDataSettings.jsx';
 import {useSearchParams} from 'react-router-dom';
 import {WhatsAppIcon} from '../../features/auth/components/PhoneVerification.jsx';
@@ -16,15 +17,17 @@ import Communication from './Communication';
 const csrf=()=>({'X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content});
 const sections={'website':'Website settings','access':'Login & registration','master-data':'Master data','communication':'Communication','whatsapp-templates':'WhatsApp templates','whatsapp-logs':'WhatsApp logs','homepage':'Homepage','data-management':'Data management'};
 export default function Settings(){
+  const {t} = useTranslation();
   const [params,setParams]=useSearchParams();
   const activeKey=Object.hasOwn(sections,params.get('tab'))?params.get('tab'):'access';
   const section=sections[activeKey];
   const setSection=label=>{const next=new URLSearchParams(params);next.set('tab',Object.keys(sections).find(key=>sections[key]===label));setParams(next)};
   const tabs=[[ShieldCheck,'Login & registration'],[Database,'Master data'],[MessageCircle,'Communication'],[WhatsAppIcon,'WhatsApp templates'],[WhatsAppIcon,'WhatsApp logs'],[SlidersHorizontal,'Homepage'],[SlidersHorizontal,'Website settings'],[Database,'Data management']];
-  return <><PageHead title="Settings" sub="Manage account access, communication, website content and platform data in one place."/><nav className="settings-cards settings-tabs" aria-label="Settings sections">{tabs.map(([Icon,label])=><button key={label} aria-current={section===label?'page':undefined} data-section={Object.keys(sections).find(key=>sections[key]===label)} className={section===label?'active':''} onClick={()=>setSection(label)}><Icon/><b>{label}</b></button>)}</nav>{section==='Login & registration'?<AuthenticationSettings/>:section==='Homepage'?<><CompanyLogos/><HeroSlides/></>:section==='Website settings'?<HiringSettings/>:section==='Data management'?<DataManagement/>:section==='WhatsApp templates'?<WhatsAppManagement sectionOverride="templates"/>:section==='WhatsApp logs'?<WhatsAppManagement sectionOverride="logs"/>:section==='Master data'?<MasterDataSettings/>:section==='Communication'?<Communication/>:<div className="data-card" style={{padding:24}}><h3>{section}</h3><p>This settings area is not connected to the master data API yet.</p></div>}</>;
+  return <><PageHead title={t("Settings")} sub="Manage account access, communication, website content and platform data in one place."/><nav className="settings-cards settings-tabs" aria-label="Settings sections">{tabs.map(([Icon,label])=><button key={label} aria-current={section===label?'page':undefined} data-section={Object.keys(sections).find(key=>sections[key]===label)} className={section===label?'active':''} onClick={()=>setSection(label)}><Icon/><b>{label}</b></button>)}</nav>{section==='Login & registration'?<AuthenticationSettings/>:section==='Homepage'?<><CompanyLogos/><HeroSlides/></>:section==='Website settings'?<HiringSettings/>:section==='Data management'?<DataManagement/>:section==='WhatsApp templates'?<WhatsAppManagement sectionOverride="templates"/>:section==='WhatsApp logs'?<WhatsAppManagement sectionOverride="logs"/>:section==='Master data'?<MasterDataSettings/>:section==='Communication'?<Communication/>:<div className="data-card" style={{padding:24}}><h3>{section}</h3><p>This settings area is not connected to the master data API yet.</p></div>}</>;
 }
 
 function HiringSettings() {
+  const {t} = useTranslation();
   const [credits,setCredits]=useState(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -56,6 +59,6 @@ function HiringSettings() {
       <input type="number" min="0" max="1000000" step="1" required disabled={credits===null||busy} value={credits??''} onChange={e=>setCredits(e.target.value)}/>
     </label>
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-    <button className="btn primary" disabled={credits===null||busy}><Save size={16}/>{busy?'Saving...':'Save settings'}</button>
+    <button className="btn primary" disabled={credits===null||busy}><Save size={16}/>{busy?t("Saving..."):'Save settings'}</button>
   </form>;
 }

@@ -1,8 +1,10 @@
+import {useTranslation} from '../i18n/LocaleProvider.jsx';
 import {snapshotFile} from '../features/auth/registrationFiles.mjs';
 import React, {useEffect, useRef, useState} from 'react';
 import {Camera, UserRound, X} from 'lucide-react';
 
 export default function ProfilePhotoUpload({file, savedUrl = '', name = '', candidateId = '', saving = false, onChange, error, onError}) {
+    const {t} = useTranslation();
     const input = useRef(null);
     const [preview, setPreview] = useState(''), [reading, setReading] = useState(false), [previewFailed, setPreviewFailed] = useState(false);
     const pickSequence = useRef(0);
@@ -34,18 +36,18 @@ export default function ProfilePhotoUpload({file, savedUrl = '', name = '', cand
         finally {picker.value='';if(attempt===pickSequence.current)setReading(false);}
     };
     return <section className={`reg-photo-upload wide ${error ? 'has-error' : ''}`} aria-labelledby="profile-photo-label">
-        <div className="reg-photo-preview">{(preview || savedUrl) && !previewFailed ? <img src={preview || savedUrl} alt="Profile photograph" onError={() => setPreviewFailed(true)}/> : <UserRound size={32} strokeWidth={1.5}/>}</div>
-        <div className="reg-photo-copy"><h3 id="profile-photo-label">Profile photograph <span>Optional</span></h3>
-            <p>A clear photo helps employers recognise you.</p>
-            <small>{hasPhoto ? `${name || 'Your profile photo'}${candidateId ? ` · ${candidateId}` : ''}` : 'JPG, PNG or WebP · up to 3 MB'}</small>
+        <div className="reg-photo-preview">{(preview || savedUrl) && !previewFailed ? <img src={preview || savedUrl} alt={t("Profile photograph")} onError={() => setPreviewFailed(true)}/> : <UserRound size={32} strokeWidth={1.5}/>}</div>
+        <div className="reg-photo-copy"><h3 id="profile-photo-label">{t("Profile photograph ")}<span>{t("Optional")}</span></h3>
+            <p>{t("A clear photo helps employers recognise you.")}</p>
+            <small>{hasPhoto ? `${name || 'Your profile photo'}${candidateId ? ` · ${candidateId}` : ''}` : t("JPG, PNG or WebP · up to 3 MB")}</small>
         </div>
         <div className="reg-photo-actions">
-            <button type="button" className="btn ghost" aria-describedby="profile-photo-help" disabled={saving || reading} onClick={() => input.current?.click()}><Camera size={17}/>{reading ? 'Reading photo...' : saving ? 'Saving photo...' : hasPhoto ? 'Change photo' : 'Add photo'}</button>
-            {hasPhoto && <button type="button" className="btn ghost reg-photo-remove" disabled={saving || reading} onClick={() => {onChange(null); onError(undefined);}}><X size={15}/>Remove</button>}
+            <button type="button" className="btn ghost" aria-describedby="profile-photo-help" disabled={saving || reading} onClick={() => input.current?.click()}><Camera size={17}/>{reading ? t("Reading photo...") : saving ? t("Saving photo...") : hasPhoto ? t("Change photo") : t("Add photo")}</button>
+            {hasPhoto && <button type="button" className="btn ghost reg-photo-remove" disabled={saving || reading} onClick={() => {onChange(null); onError(undefined);}}><X size={15}/>{t("Remove")}</button>}
         </div>
-        <input ref={input} className="reg-photo-input" type="file" aria-label="Upload profile photograph" accept="image/jpeg,image/png,image/webp" onChange={select} tabIndex={-1}/>
-        <span id="profile-photo-help" className="reg-sr-only">Choose a JPG, PNG or WebP image up to 3 MB.</span>
-        {previewFailed && <small className="reg-error wide" role="alert">Photo preview could not be loaded. Choose the photo again to replace it.</small>}
+        <input ref={input} className="reg-photo-input" type="file" aria-label={t("Upload profile photograph")} accept="image/jpeg,image/png,image/webp" onChange={select} tabIndex={-1}/>
+        <span id="profile-photo-help" className="reg-sr-only">{t("Choose a JPG, PNG or WebP image up to 3 MB.")}</span>
+        {previewFailed && <small className="reg-error wide" role="alert">{t("Photo preview could not be loaded. Choose the photo again to replace it.")}</small>}
         {error && <small className="reg-error wide" role="alert">{error[0]}</small>}
     </section>;
 }

@@ -31,20 +31,32 @@ class HeroSlideController extends Controller
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'subtitle' => ['required', 'string', 'max:5000'],
+            'title_hi' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'subtitle_hi' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'sort_order' => ['required', 'integer', 'between:0,65535'],
             'image' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
         ]);
-        // Rebuild allowed tags without attributes, so formatting cannot introduce scripts.
-        $subtitle = preg_replace_callback('/<\/?([a-z0-9]+)\b[^>]*>/i', function ($match) {
-            $tag = strtolower($match[1]);
-            return in_array($tag, ['b', 'strong', 'i', 'em', 'br'], true) ? '<'.(str_starts_with($match[0], '</') ? '/' : '').$tag.'>' : '';
-        }, strip_tags($data['subtitle'], '<b><strong><i><em><br>'));
         $path = $request->hasFile('image') ? $request->file('image')->store('hero-slides', 'local') : ($existing->image_path ?? '/hero1.png');
-        $row = ['title' => trim($data['title']), 'subtitle' => $subtitle, 'sort_order' => $data['sort_order'], 'image_path' => $path, 'updated_at' => now()];
+        $row = ['title' => trim($data['title']), 'subtitle' => $this->sanitizeSubtitle($data['subtitle']), 'sort_order' => $data['sort_order'], 'image_path' => $path, 'updated_at' => now()];
+        if (array_key_exists('title_hi', $data)) {
+            $row['title_hi'] = $data['title_hi'];
+        }
+        if (array_key_exists('subtitle_hi', $data)) {
+            $row['subtitle_hi'] = $data['subtitle_hi'] === null ? null : $this->sanitizeSubtitle($data['subtitle_hi']);
+        }
         if ($id) DB::table('hero_slides')->where('id', $id)->update($row);
         else $id = DB::table('hero_slides')->insertGetId($row + ['created_at' => now()]);
         if ($existing && $existing->image_path !== $path && str_starts_with($existing->image_path, 'hero-slides/')) Storage::disk('local')->delete($existing->image_path);
         return response()->json(['id' => $id], $existing ? 200 : 201);
+    }
+
+    private function sanitizeSubtitle(string $subtitle): string
+    {
+        // Rebuild allowed tags without attributes for both languages.
+        return preg_replace_callback('/<\/?([a-z0-9]+)\b[^>]*>/i', function ($match) {
+            $tag = strtolower($match[1]);
+            return in_array($tag, ['b', 'strong', 'i', 'em', 'br'], true) ? '<'.(str_starts_with($match[0], '</') ? '/' : '').$tag.'>' : '';
+        }, strip_tags($subtitle, '<b><strong><i><em><br>'));
     }
 
     public function destroy(Request $request, int $id)

@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import {publicAuthError, publicAuthFields} from '../../features/auth/publicAuthError.js';
 import React, { useState } from "react";
 import axios from "axios";
@@ -5,6 +6,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import AuthLayout from "../../features/auth/components/AuthLayout.jsx";
 import { csrf } from "./EmployerRegistration.jsx";
 export default function EmployerPassword() {
+    const {t} = useTranslation();
     const { token } = useParams(),
         [query] = useSearchParams(),
         [email, setEmail] = useState(query.get("email") || ""),
@@ -48,11 +50,9 @@ export default function EmployerPassword() {
     return (
         <AuthLayout>
             <form className="login-form" onSubmit={submit}>
-                <Link className="login-back" to="/login?role=employer">
-                    Back to login
-                </Link>
+                <Link className="login-back" to="/login?role=employer">{t("Back to login")}</Link>
                 <span className="section-kicker">EMPLOYER ACCOUNT</span>
-                <h2>{token ? "Reset your password" : "Forgot password?"}</h2>
+                <h2>{token ? "Reset your password" : t("Forgot password?")}</h2>
                 <p>
                     {token
                         ? "Choose a password with at least 8 characters."
@@ -66,12 +66,10 @@ export default function EmployerPassword() {
                         {message}
                     </p>
                 )}
-                {done && <Link className="btn dark block" to="/login?role=employer">Back to login</Link>}
+                {done && <Link className="btn dark block" to="/login?role=employer">{t("Back to login")}</Link>}
                 {!done && (
                     <>
-                        <label>
-                            Work email
-                            <input
+                        <label>{t("Work email")}<input
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
@@ -104,9 +102,7 @@ export default function EmployerPassword() {
                                         </small>
                                     )}
                                 </label>
-                                <label>
-                                    Confirm password
-                                    <input
+                                <label>{t("Confirm password")}<input
                                         type="password"
                                         value={confirmation}
                                         onChange={(e) =>
@@ -120,7 +116,7 @@ export default function EmployerPassword() {
                         )}
                         <button className="btn primary block" disabled={busy}>
                             {busy
-                                ? "Please wait…"
+                                ? t("Please wait…")
                                 : token
                                   ? "Update password"
                                   : "Send reset link"}

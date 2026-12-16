@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import React from 'react';
 import { X } from 'lucide-react';
 import SelectOther from '../../components/SelectOther.jsx';
@@ -10,6 +11,7 @@ export const hiringLocationLabels = {
 };
 
 export default function HiringLocationFields({ place, index, states, busy, errors, onChange, onRemove }) {
+    const {t} = useTranslation();
     const { districts, districtError } = useEmployerDistricts(states, place.state);
 
     return <fieldset className="employer-hiring-location" disabled={busy}>
@@ -31,7 +33,7 @@ export default function HiringLocationFields({ place, index, states, busy, error
                     {key === 'location'
                         ? <input {...controlProps} maxLength={255} placeholder="Enter office address / location" />
                         : <SelectOther {...controlProps} name={key} aria-required="true" disabled={key === 'district' && !place.state}>
-                            <option value="">Select {label.toLowerCase()}</option>
+                            <option value="">{t("Select ")}{label.toLowerCase()}</option>
                             {options.map(option => <option value={option.name} key={option.name}>{option.name}</option>)}
                         </SelectOther>}
                     {errors[name] && <small id={`${id}-error`} className="employer-error" role="alert">{errors[name][0]}</small>}

@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import SelectOther from '../../components/SelectOther.jsx';
 import React, { useEffect, useState } from 'react';
@@ -12,8 +13,9 @@ const emptyProfile = {
 };
 
 function TextField({ label, name, value, onChange, placeholder, required = false, type = 'text', inputMode, error, wide = false, readOnly = false, hint }) {
+  const {t} = useTranslation();
   return <label className={`center-profile-field${wide ? ' wide' : ''}${error ? ' has-error' : ''}`}>
-    <span>{label}{required && <em aria-label="required">*</em>}</span>
+    <span>{label}{required && <em aria-label={t("required")}>*</em>}</span>
     {name === 'address'
       ? <textarea name={name} value={value ?? ''} onChange={onChange} placeholder={placeholder} readOnly={readOnly} rows="3" required={required} />
       : <input name={name} type={type} inputMode={inputMode} value={value ?? ''} onChange={onChange} placeholder={placeholder} readOnly={readOnly} required={required} />}
@@ -23,8 +25,9 @@ function TextField({ label, name, value, onChange, placeholder, required = false
 }
 
 function SelectField({ label, name, value, onChange, options, placeholder, required = false, disabled = false, error }) {
+  const {t} = useTranslation();
   return <label className={`center-profile-field${error ? ' has-error' : ''}`}>
-    <span>{label}{required && <em aria-label="required">*</em>}</span>
+    <span>{label}{required && <em aria-label={t("required")}>*</em>}</span>
     <SelectOther allowOther={['state','district'].includes(name)} name={name} value={value ?? ''} onChange={onChange} required={required} disabled={disabled}>
       <option value="">{placeholder}</option>
       {options.map(option => <option key={option} value={option}>{option}</option>)}
@@ -41,6 +44,7 @@ function Section({ number, title, description, children }) {
 }
 
 export default function CenterProfile({ onboarding = false }) {
+  const {t} = useTranslation();
   const navigate = useNavigate();
   const [profile, setProfile] = useState(emptyProfile);
   const [center, setCenter] = useState(null);
@@ -135,11 +139,11 @@ export default function CenterProfile({ onboarding = false }) {
             <p>Fields marked <em>*</em> are required. Your account details are already filled in. Update them only if needed.</p>
           </div>
           <Section number="01" title="Center identity" description="Details used to identify your training center.">
-            <TextField label="Center name" value={center.name} readOnly hint="Contact support if the registered center name needs correction." />
+            <TextField label={t("Center name")} value={center.name} readOnly hint="Contact support if the registered center name needs correction." />
             {!onboarding && <TextField label="Center code" value={center.code} readOnly />}
             <SelectField name="center_type" label="Operator type" value={profile.center_type} onChange={change} options={centerTypes} placeholder="Choose operator type" required error={errors.center_type?.[0]} />
           </Section>
-          <Section number="02" title="Contact details" description="Who should we contact about this center?">
+          <Section number="02" title={t("Contact details")} description="Who should we contact about this center?">
             {field('spoc_name', 'Contact person / owner', 'Enter full name', { required: true })}
             {field('spoc_phone', 'Center contact mobile', '10-digit mobile number', { required: true, type: 'tel' })}
             <label className="wa-consent"><input type="checkbox" checked={Boolean(profile.whatsapp_consent)} onChange={e=>setProfile(p=>({...p,whatsapp_consent:e.target.checked}))}/>I agree to receive candidate interview and placement updates on this WhatsApp number. Reply STOP to opt out.</label>
@@ -147,8 +151,8 @@ export default function CenterProfile({ onboarding = false }) {
             {field('website', 'Website', 'https://example.org', { type: 'url' })}
           </Section>
           <Section number="03" title="Center location" description="Select your state and district, then add the center address.">
-            <SelectField name="state" label="State" value={profile.state} onChange={change} options={states.map(item => item.name)} placeholder="Choose a state" required error={errors.state?.[0]} />
-            <SelectField name="district" label="District" value={profile.district} onChange={change} options={districts.map(item => item.name)} placeholder={profile.state ? 'Choose a district' : 'Select a state first'} disabled={!profile.state} required error={errors.district?.[0]} />
+            <SelectField name="state" label={t("State")} value={profile.state} onChange={change} options={states.map(item => item.name)} placeholder={t("Choose a state")} required error={errors.state?.[0]} />
+            <SelectField name="district" label={t("District")} value={profile.district} onChange={change} options={districts.map(item => item.name)} placeholder={profile.state ? t("Choose a district") : t("Select a state first")} disabled={!profile.state} required error={errors.district?.[0]} />
             {field('city_block', 'City or town', 'Enter city, town, or block', { required: true })}
             {field('pincode', 'PIN code', '6-digit PIN code', { required: true, inputMode: 'numeric' })}
             {field('address', 'Full address', 'Building, street, area, and landmark', { required: true, wide: true })}
@@ -158,8 +162,8 @@ export default function CenterProfile({ onboarding = false }) {
           <footer className="center-profile-actions">
             <span>{onboarding ? 'You can save and return later.' : 'Changes are saved to your center profile.'}</span>
             <div className="center-profile-action-buttons">
-              {onboarding && <button className="btn ghost" type="button" disabled={saving} onClick={event => save(event, true)}>Save and sign out</button>}
-              <button className="btn primary" type="submit" disabled={saving}><Save />{saving ? 'Saving...' : onboarding ? 'Finish registration' : 'Save changes'}</button>
+              {onboarding && <button className="btn ghost" type="button" disabled={saving} onClick={event => save(event, true)}>{t("Save and sign out")}</button>}
+              <button className="btn primary" type="submit" disabled={saving}><Save />{saving ? t("Saving...") : onboarding ? t("Finish registration") : t("Save changes")}</button>
             </div>
           </footer>
         </form>

@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import React, { useEffect, useRef } from "react";
 import {Link} from "react-router-dom";
 import {
@@ -116,14 +117,15 @@ const roles = [
   ["Electrician & Technician", "280 opportunities"],
   ["Hospitality Staff", "240 opportunities"],
 ];
-function Head({ k, t, children }) {
+function Head({ k, t: title, children }) {
+  const {t} = useTranslation();
   return (
     <div className="ex-head ex-reveal">
       <div className="ex-kicker">
         <i />
-        {k}
+        {t(k)}
       </div>
-      <h2>{t}</h2>
+      <h2>{t(title)}</h2>
       {children && <p>{children}</p>}
     </div>
   );
@@ -131,6 +133,7 @@ function Head({ k, t, children }) {
 
 const discoveryLinks = ['/?browse=1#job-search','/?experience=fresher#job-search','/?workplace=remote#job-search','/?job_type=Part-Time#job-search','/?job_type=Internship#job-search'];
 function DiscoverySections() {
+  const {t} = useTranslation();
   const searchTrack = useRef(null);
   useEffect(() => {
     const track = searchTrack.current;
@@ -175,25 +178,23 @@ function DiscoverySections() {
         <div className="ex-wrap">
           <div className="ex-discovery-head">
             <div className="ex-compact-title">
-              <span>Explore opportunities</span>
-              <h2>Find the kind of job you want.</h2>
-              <p>
-                Start with one of the job searches candidates use most often.
-              </p>
+              <span>{t("Explore opportunities")}</span>
+              <h2>{t("Find the kind of job you want.")}</h2>
+              <p>{t("Start with one of the job searches candidates use most often.")}</p>
             </div>
-            <div className="ex-slider-controls" aria-label="Opportunity slider controls">
-              <button type="button" onClick={() => moveSearches(-1)} aria-label="Previous opportunities"><ChevronLeft /></button>
-              <button type="button" onClick={() => moveSearches(1)} aria-label="Next opportunities"><ChevronRight /></button>
+            <div className="ex-slider-controls" aria-label={t("Opportunity slider controls")}>
+              <button type="button" onClick={() => moveSearches(-1)} aria-label={t("Previous opportunities")}><ChevronLeft /></button>
+              <button type="button" onClick={() => moveSearches(1)} aria-label={t("Next opportunities")}><ChevronRight /></button>
             </div>
           </div>
           <div className="ex-search-cards ex-reveal" ref={searchTrack}>
-            {searches.map(([n, t, d, image], index) => (
-              <Link to={discoveryLinks[index]} key={t}>
+            {searches.map(([n, title, d, image], index) => (
+              <Link to={discoveryLinks[index]} key={title}>
                 <div className="ex-search-copy">
-                  <small>TRENDING AT #{n}</small>
-                  <h3>{t}</h3>
-                  <p>{d}</p>
-                  <b>Explore <ArrowUpRight /></b>
+                  <small>{t("TRENDING AT #")}{n}</small>
+                  <h3>{t(title)}</h3>
+                  <p>{t(d)}</p>
+                  <b>{t("Explore ")}<ArrowUpRight /></b>
                 </div>
                 <img src={image} alt="" aria-hidden="true" />
               </Link>
@@ -205,19 +206,18 @@ function DiscoverySections() {
         <div className="ex-wrap">
           <div className="ex-role-head">
             <div className="ex-hero-copy">
-              <span>Roles hiring now</span>
-              <h2>Popular jobs available now</h2>
+              <span>{t("Roles hiring now")}</span>
+              <h2>{t("Popular jobs available now")}</h2>
             </div>
-            <Link to="/?browse=1#job-search">
-              View all opportunities <ArrowUpRight />
+            <Link to="/?browse=1#job-search">{t("View all opportunities ")}<ArrowUpRight />
             </Link>
           </div>
           <div className="ex-role-grid ex-reveal">
-            {roles.map(([t, n]) => (
-              <Link to={`/?q=${encodeURIComponent(t)}#job-search`} key={t}>
+            {roles.map(([title]) => (
+              <Link to={`/?q=${encodeURIComponent(title)}#job-search`} key={title}>
                 <div>
-                  <h3>{t}</h3>
-                  <p>Explore openings</p>
+                  <h3>{t(title)}</h3>
+                  <p>{t("Explore openings")}</p>
                 </div>
                 <ArrowUpRight />
               </Link>
@@ -230,6 +230,7 @@ function DiscoverySections() {
 }
 
 function DashboardVisual() {
+  const {t} = useTranslation();
   return (
     <div className="ex-visual">
       <div className="ex-dash">
@@ -291,39 +292,35 @@ function DashboardVisual() {
           <MessageCircle />
         </span>
         <div>
-          <b>Reminder sent</b>
-          <small>Interview tomorrow, 11:00 AM</small>
+          <b>{t("Reminder sent")}</b>
+          <small>{t("Interview tomorrow, 11:00 AM")}</small>
         </div>
       </div>
       <div className="ex-float two">
         <b>92%</b>
-        <small>Retained at day 30</small>
+        <small>{t("Retained at day 30")}</small>
       </div>
     </div>
   );
 }
 
 function CareerProgression() {
+  const {t} = useTranslation();
   return (
     <section id="career-growth" className="ex-career-growth">
       <div className="ex-wrap">
         <div className="ex-career-panel ex-reveal">
           <div className="ex-career-copy">
-            <span className="ex-career-label">EXOWORK Career Progression</span>
-            <h2>Already working? Find your next better-paying role.</h2>
-            <p>
-              This service is for experienced employees who want to grow. An EXOWORK
-              career expert reviews your experience, skills and current salary, speaks
-              with you about your next move, and recommends only selected jobs with a
-              higher pay scale.
-            </p>
-            <div className="ex-career-for"><b>Best for</b> Professionals with work experience looking for salary and role growth</div>
-            <a href="#contact">Talk to a career expert <ArrowUpRight /></a>
+            <span className="ex-career-label">{t("EXOWORK Career Progression")}</span>
+            <h2>{t("Already working? Find your next better-paying role.")}</h2>
+            <p>{t("This service is for experienced employees who want to grow. An EXOWORK career expert reviews your experience, skills and current salary, speaks with you about your next move, and recommends only selected jobs with a higher pay scale.")}</p>
+            <div className="ex-career-for"><b>{t("Best for")}</b>{t(" Professionals with work experience looking for salary and role growth")}</div>
+            <a href="#contact">{t("Talk to a career expert ")}<ArrowUpRight /></a>
           </div>
           <div className="ex-career-art">
             <img
               src="/premium.png"
-              alt="Career progression from sharing experience and speaking with an expert to receiving selected better-paying jobs"
+              alt={t("Career progression from sharing experience and speaking with an expert to receiving selected better-paying jobs")}
             />
           </div>
         </div>
@@ -332,6 +329,7 @@ function CareerProgression() {
   );
 }
 export default function Landing() {
+  const {t} = useTranslation();
   useEffect(() => {
     const io = new IntersectionObserver(
       (es) =>
@@ -367,33 +365,27 @@ export default function Landing() {
                 <Head
                   k="A clear journey from training to work"
                   t="See how a candidate finds and starts a job"
-                >
-                  Candidates always know what comes next, employers can follow
-                  the hiring progress, and training centers can offer help at
-                  the right time.
-                </Head>
+                >{t("Candidates always know what comes next, employers can follow the hiring progress, and training centers can offer help at the right time.")}</Head>
                 <div className="ex-pipeline ex-reveal">
                   <header>
                     <span>Candidate EXO-CAN-100231</span>
                     <b>
-                      <i />
-                      Current status
-                    </b>
+                      <i />{t("Current status")}</b>
                   </header>
                   <div className="ex-flow">
                     <i className="line" />
                     <i className="fill" />
                     <i className="traveler" />
-                    {flow.map(([t, d], i) => (
+                    {flow.map(([title, d], i) => (
                       <div
                         className={`ex-step ${i < 3 ? "active" : ""}`}
                         style={{ "--delay": i * 0.11 + "s" }}
-                        key={t}
+                        key={title}
                       >
                         <strong>{i + 1}</strong>
                         <div>
-                          <b>{t}</b>
-                          <p>{d}</p>
+                          <b>{t(title)}</b>
+                          <p>{t(d)}</p>
                         </div>
                       </div>
                     ))}
@@ -408,21 +400,17 @@ export default function Landing() {
             <Head
               k="How EXOWORK helps"
               t="Six simple steps from training to a new job"
-            >
-              Everyone stays informed along the way, so candidates get support,
-              employers can hire with confidence and training centers can see
-              the results.
-            </Head>
+            >{t("Everyone stays informed along the way, so candidates get support, employers can hire with confidence and training centers can see the results.")}</Head>
             <div className="ex-journey ex-reveal">
-              {journey.map(([Icon, t, d, image], i) => (
-                <article key={t}>
+              {journey.map(([Icon, title, d, image], i) => (
+                <article key={title}>
                   <span>0{i + 1}</span>
                   <img className="ex-journey-art" src={image} alt="" />
                   <div className={i % 2 ? "green" : "blue"}>
                     <Icon />
                   </div>
-                  <h3>{t}</h3>
-                  <p>{d}</p>
+                  <h3>{t(title)}</h3>
+                  <p>{t(d)}</p>
                 </article>
               ))}
             </div>
@@ -433,10 +421,7 @@ export default function Landing() {
             <Head
               k="Made for everyone involved"
               t="The right tools for candidates, employers and training centers"
-            >
-              Each person gets a simple, private view with only the information
-              and actions they need.
-            </Head>
+            >{t("Each person gets a simple, private view with only the information and actions they need.")}</Head>
             <div className="ex-audiences ex-reveal">
               {[
                 [
@@ -476,18 +461,18 @@ export default function Landing() {
                   "Candidate guide",
                   "candidate",
                 ],
-              ].map(([c, tag, t, d, list, go, role]) => (
+              ].map(([c, tag, title, d, list, go, role]) => (
                 <article className={c} key={tag}>
-                  <label>{tag}</label>
-                  <h3>{t}</h3>
-                  <p>{d}</p>
+                  <label>{t(tag)}</label>
+                  <h3>{t(title)}</h3>
+                  <p>{t(d)}</p>
                   <ul>
                     {list.map((x) => (
-                      <li key={x}>{x}</li>
+                      <li key={x}>{t(x)}</li>
                     ))}
                   </ul>
                   <a href={`/how-it-works?role=${role}`}>
-                    {go}
+                    {t(go)}
                     <ArrowUpRight />
                   </a>
                 </article>
@@ -498,20 +483,13 @@ export default function Landing() {
         <section id="automation" className="ex-alt">
           <div className="ex-wrap ex-automation">
             <div className="ex-whatsapp-image ex-reveal">
-              <img src="/whatsapp.png" alt="EXOWORK WhatsApp employment updates conversation" />
+              <img src="/whatsapp.png" alt={t("EXOWORK WhatsApp employment updates conversation")} />
             </div>
             <div>
               <div className="ex-kicker">
-                <i />
-                Helpful updates, backed by real people
-              </div>
-              <h2 className="ex-auto-title">
-                Get timely WhatsApp updates without losing the human touch.
-              </h2>
-              <p className="ex-auto-sub">
-                Candidates receive useful reminders, and a real support person
-                steps in whenever a question needs personal attention.
-              </p>
+                <i />{t("Helpful updates, backed by real people")}</div>
+              <h2 className="ex-auto-title">{t("Get timely WhatsApp updates without losing the human touch.")}</h2>
+              <p className="ex-auto-sub">{t("Candidates receive useful reminders, and a real support person steps in whenever a question needs personal attention.")}</p>
               <div className="ex-features">
                 {[
                   [
@@ -529,12 +507,12 @@ export default function Landing() {
                     "Real help when it is needed",
                     "If a candidate has a question or concern, a support person follows up directly.",
                   ],
-                ].map(([n, t, d]) => (
+                ].map(([n, title, d]) => (
                   <div key={n}>
                     <span>{n}</span>
                     <div>
-                      <b>{t}</b>
-                      <p>{d}</p>
+                      <b>{t(title)}</b>
+                      <p>{t(d)}</p>
                     </div>
                   </div>
                 ))}
@@ -547,10 +525,7 @@ export default function Landing() {
             <Head
               k="Trust & data"
               t="Your information stays private and protected"
-            >
-              We protect personal details and give every candidate control over
-              their information and communication preferences.
-            </Head>
+            >{t("We protect personal details and give every candidate control over their information and communication preferences.")}</Head>
             <div className="ex-trust ex-reveal">
               {[
                 [
@@ -568,13 +543,13 @@ export default function Landing() {
                   "Only the right people can see it",
                   "Employers see only their own jobs and shared candidates. Training centers see only their own batches.",
                 ],
-              ].map(([Icon, t, d]) => (
-                <article key={t}>
+              ].map(([Icon, title, d]) => (
+                <article key={title}>
                   <span>
                     <Icon />
                   </span>
-                  <h3>{t}</h3>
-                  <p>{d}</p>
+                  <h3>{t(title)}</h3>
+                  <p>{t(d)}</p>
                 </article>
               ))}
             </div>
@@ -584,18 +559,11 @@ export default function Landing() {
           <div className="ex-wrap">
             <div className="ex-cta">
               <div>
-                <h2>Ready to get started with EXOWORK?</h2>
-                <p>
-                  Whether you are looking for work, hiring or supporting
-                  candidates, tell us how we can help.
-                </p>
+                <h2>{t("Ready to get started with EXOWORK?")}</h2>
+                <p>{t("Whether you are looking for work, hiring or supporting candidates, tell us how we can help.")}</p>
                 <div>
-                  <a className="ex-btn grad" href="mailto:contact@exowork.in">
-                    Email us
-                  </a>
-                  <a className="ex-btn light" href="#enquiry-name">
-                    Request a walkthrough
-                  </a>
+                  <a className="ex-btn grad" href="mailto:contact@exowork.in">{t("Email us")}</a>
+                  <a className="ex-btn light" href="#enquiry-name">{t("Request a walkthrough")}</a>
                 </div>
               </div>
               <EnquiryForm />

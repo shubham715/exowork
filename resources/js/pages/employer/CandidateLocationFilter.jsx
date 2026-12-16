@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Select, { components } from 'react-select';
 import { districtForGooglePlace, stateForGooglePlace } from '../../features/candidateDistricts.mjs';
@@ -20,6 +21,7 @@ function LocationMenu(props) {
 }
 
 export default function CandidateLocationFilter({ districts, states, value, onChange, disabled }) {
+    const {t} = useTranslation();
     const id = useId();
     const [input, setInput] = useState('');
     const [remote, setRemote] = useState(null);
@@ -110,7 +112,7 @@ export default function CandidateLocationFilter({ districts, states, value, onCh
     }
 
     return <div className="browse-location">
-        <label htmlFor={id}>City, district or state</label>
+        <label htmlFor={id}>{t("City, district or state")}</label>
         <Select inputId={id} instanceId={id} unstyled classNamePrefix="browse-location-select"
             components={{ Menu: LocationMenu, IndicatorSeparator: null }}
             value={selected} options={options.length ? options : predictions} onChange={change}

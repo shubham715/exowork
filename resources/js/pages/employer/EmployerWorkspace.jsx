@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import SelectOther from '../../components/SelectOther.jsx';
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -174,6 +175,7 @@ export function useEmployerWorkspace() {
     return { data, setData, error, setError, loading, load };
 }
 export default function EmployerWorkspace({ page = "dashboard" }) {
+    const {t} = useTranslation();
     const state = useEmployerWorkspace();
     const route=useLocation(),params=useParams();
     if (state.loading) return <LoadingSkeleton label="Loading employer workspace…"/>;
@@ -181,9 +183,7 @@ export default function EmployerWorkspace({ page = "dashboard" }) {
         return (
             <div role="alert">
                 {state.error}
-                <button className="btn ghost" onClick={state.load}>
-                    Retry
-                </button>
+                <button className="btn ghost" onClick={state.load}>{t("Retry")}</button>
             </div>
         );
     const { data } = state;
@@ -192,27 +192,27 @@ export default function EmployerWorkspace({ page = "dashboard" }) {
     if (["jobs/new","jobs/edit"].includes(page)) {
         const jobId=params.id||route.state?.job?.id;
         const job=jobId?data.jobs.find(j=>String(j.id)===String(jobId)):null;
-        if(jobId&&!job)return <div role="alert"><h2>Job not found</h2><p>This job is no longer available in your workspace.</p><Link to="/employer/jobs">Back to jobs</Link></div>;
+        if(jobId&&!job)return <div role="alert"><h2>{t("Job not found")}</h2><p>{t("This job is no longer available in your workspace.")}</p><Link to="/employer/jobs">{t("Back to jobs")}</Link></div>;
         return <JobEditor key={String(jobId||'new')+'-'+route.key} {...state} job={job}/>;
     }
     return (
         <div className="employer-live">
             {page !== "talent" && <PageHead
-                kicker="EMPLOYER WORKSPACE"
+                kicker={t("EMPLOYER WORKSPACE")}
                 title={
-                    page === "dashboard"
-                        ? "Jobs and hiring"
+                    t(page === "dashboard"
+                        ? t("Jobs and hiring")
                         : {
                               jobs: "Posted jobs",
                               talent: "Candidate pool",
                               interviews: "Interviews",
                               joining: "Selections & joining",
                               history: "Hiring history",
-                          }[page] || "Employer workspace"
+                          }[page] || t("Employer workspace"))
                 }
-                sub={page === "talent" ? "Track candidates by job, from shortlist to joining." : page === "jobs" ? "Manage your vacancies, review hiring progress and invite eligible candidates." : `${data.employer.name} · ${data.employer.code}`}
+                sub={page === "talent" ? t("Track candidates by job, from shortlist to joining.") : page === "jobs" ? t("Manage your vacancies, review hiring progress and invite eligible candidates.") : `${data.employer.name} · ${data.employer.code}`}
             >
-                {page === "interviews" ? <Link className="btn primary" to="/employer/talent"><CalendarDays size={16}/>Schedule interviews</Link> : <details className="employer-post-menu"><summary className="btn primary"><Plus />Post a job <span aria-hidden="true">⌄</span></summary><div><Link to="/employer/jobs/new"><b>Start a new requirement</b><span>Enter your role and hiring needs</span></Link><Link to="/employer/jobs/new" state={{openTemplates:true}}><b>Use a role template</b><span>Start with role details or reuse a saved job</span></Link></div></details>}
+                {page === "interviews" ? <Link className="btn primary" to="/employer/talent"><CalendarDays size={16}/>{t("Schedule interviews")}</Link> : <details className="employer-post-menu"><summary className="btn primary"><Plus />{t("Post a job ")}<span aria-hidden="true">⌄</span></summary><div><Link to="/employer/jobs/new"><b>{t("Start a new requirement")}</b><span>{t("Enter your role and hiring needs")}</span></Link><Link to="/employer/jobs/new" state={{openTemplates:true}}><b>{t("Use a role template")}</b><span>{t("Start with role details or reuse a saved job")}</span></Link></div></details>}
             </PageHead>}
             {state.error && (
                 <p className="employer-error" role="alert">
@@ -220,7 +220,7 @@ export default function EmployerWorkspace({ page = "dashboard" }) {
                 </p>
             )}
             <Verification employer={data.employer} />
-            {page === "dashboard" && <div className="employer-hiring-strip"><Link to="/employer/jobs">{data.summary.active_jobs} active jobs</Link><Link to="/employer/jobs?status=draft">{data.summary.draft_jobs} drafts</Link><Link to="/employer/talent">{data.summary.candidates} candidates in your pool</Link><Link to="/employer/interviews">{data.summary.interviews} scheduled interviews</Link><Link to="/employer/joining">{data.summary.joined} joined</Link></div>}
+            {page === "dashboard" && <div className="employer-hiring-strip"><Link to="/employer/jobs">{data.summary.active_jobs} active jobs</Link><Link to="/employer/jobs?status=draft">{data.summary.draft_jobs} drafts</Link><Link to="/employer/talent">{data.summary.candidates} candidates in your pool</Link><Link to="/employer/interviews">{data.summary.interviews} scheduled interviews</Link><Link to="/employer/joining">{data.summary.joined}{t(" joined")}</Link></div>}
             {["dashboard", "jobs"].includes(page) ? (
                 <PostedJobs {...state} />
             ) : (
@@ -231,6 +231,7 @@ export default function EmployerWorkspace({ page = "dashboard" }) {
     );
 }
 function Verification({ employer }) {
+    const {t} = useTranslation();
     if (employer.status === "verified") return null;
     return (
         <div className="employer-verification">
@@ -249,7 +250,7 @@ function Verification({ employer }) {
                         : "Save drafts while EXOWORK reviews your company documents. Publishing requires approval."}
                 </p>
                 {employer.review_remarks && (
-                    <p>Review remarks: {employer.review_remarks}</p>
+                    <p>{t("Review remarks: ")}{employer.review_remarks}</p>
                 )}
             </div>
             <Status tone={employer.status}>{employer.status}</Status>
@@ -257,6 +258,7 @@ function Verification({ employer }) {
     );
 }
 function CompanyProfile({ data, setData, error, setError, page }) {
+    const {t} = useTranslation();
     const [form, setForm] = useState({
             ...profileEmpty,
             ...data.employer,
@@ -301,19 +303,19 @@ function CompanyProfile({ data, setData, error, setError, page }) {
     return (
         <div className="employer-live">
             <PageHead
-                kicker="EMPLOYER WORKSPACE"
+                kicker={t("EMPLOYER WORKSPACE")}
                 title={
                     page === "onboarding"
                         ? "Company verification"
                         : page === "settings"
                           ? "Primary contact & account"
-                          : "Company profile"
+                          : t("Company profile")
                 }
                 sub="Saved company details. Profile changes require a new review and return published jobs to drafts."
             />
             <Verification employer={data.employer} />
             {page === "settings" && (
-                <Panel title="Account access">
+                <Panel title={t("Account access")}>
                     <p>Work email: {data.employer.email}</p>
                     <p>Mobile: {data.employer.phone}</p>
                     <p>
@@ -334,7 +336,7 @@ function CompanyProfile({ data, setData, error, setError, page }) {
                     </p>
                 )}
                 {profileSteps.map(([title, keys]) => (
-                    <Panel key={title} title={title}>
+                    <Panel key={title} title={t(title)}>
                         <EmployerFields
                             keys={keys}
                             data={form}
@@ -356,13 +358,14 @@ function CompanyProfile({ data, setData, error, setError, page }) {
                     </Panel>
                 ))}
                 <button className="btn primary" disabled={busy}>
-                    {busy ? "Saving…" : "Save company details"}
+                    {busy ? t("Saving…") : "Save company details"}
                 </button>
             </form>
         </div>
     );
 }
 function JobEditor({ data, setData, setError, job, onClose }) {
+    const {t} = useTranslation();
     const route = useLocation();
 
     const template = !job ? route.state?.template : null;
@@ -473,16 +476,16 @@ function JobEditor({ data, setData, setError, job, onClose }) {
         if (key === "screening_questions") {
             const update = (index, changes) => set(key, form[key].map((q,i)=>i===index?{...q,...changes}:q));
             return <div className="field-label wide screening-builder" key={key} id="job-screening_questions">
-                <div className="screening-heading"><span>Screening questions</span><small>{form[key].length} / 20</small></div>
+                <div className="screening-heading"><span>{t("Screening questions")}</span><small>{form[key].length} / 20</small></div>
                 <p className="screening-hint">Choose what candidates should answer before applying.</p>
                 <div className="screening-list">{form[key].map((q,i)=><fieldset key={i} disabled={busy} className="screening-question" aria-label={`Question ${i+1}`}>
                     <div className="screening-card-heading"><label htmlFor={`screening-${i}`}>Question {i+1}</label><button type="button" className="screening-remove" onClick={()=>set(key,form[key].filter((_,n)=>n!==i))} aria-label={`Remove question ${i+1}`} title="Remove question"><X size={16}/></button></div>
                     <input id={`screening-${i}`} value={q.question} maxLength={500} placeholder="e.g. Can you work rotational shifts?" onChange={e=>update(i,{question:e.target.value})} aria-invalid={!!errors[`screening_questions.${i}.question`]}/>
-                    <div className="screening-controls"><select aria-label={`Answer type for question ${i+1}`} value={q.type} onChange={e=>update(i,{type:e.target.value})}><option value="text">Short answer</option><option value="yes_no">Yes / No</option><option value="number">Number</option></select>
-                    <label className="screening-required"><input type="checkbox" checked={q.required} onChange={e=>update(i,{required:e.target.checked})}/>Required</label></div>
+                    <div className="screening-controls"><select aria-label={`Answer type for question ${i+1}`} value={q.type} onChange={e=>update(i,{type:e.target.value})}><option value="text">{t("Short answer")}</option><option value="yes_no">{t("Yes / No")}</option><option value="number">{t("Number")}</option></select>
+                    <label className="screening-required"><input type="checkbox" checked={q.required} onChange={e=>update(i,{required:e.target.checked})}/>{t("Required")}</label></div>
                     {Object.entries(errors).filter(([k])=>k.startsWith(`screening_questions.${i}.`)).map(([k,v])=><span className="employer-error" role="alert" key={k}>{v[0]}</span>)}
                 </fieldset>)}</div>
-                <button type="button" className="screening-add" disabled={busy || form[key].length>=20} onClick={()=>{const index=form[key].length;set(key,[...form[key],{question:"",type:"text",required:false}]);requestAnimationFrame(()=>document.getElementById(`screening-${index}`)?.focus());}}><Plus size={16}/>Add question</button>
+                <button type="button" className="screening-add" disabled={busy || form[key].length>=20} onClick={()=>{const index=form[key].length;set(key,[...form[key],{question:"",type:"text",required:false}]);requestAnimationFrame(()=>document.getElementById(`screening-${index}`)?.focus());}}><Plus size={16}/>{t("Add question")}</button>
                 {errors[key] && <span className="employer-error" role="alert">{errors[key][0]}</span>}
             </div>;
         }
@@ -564,9 +567,9 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                         value={form[key] || ""}
                         onChange={(e) => set(key, e.target.value)}
                     >
-                        <option value="">Select {jobLabels[key].toLowerCase()}</option>
+                        <option value="">{t("Select ")}{jobLabels[key].toLowerCase()}</option>
                         {options.map((x) => (
-                            <option key={x} value={x}>{x === "all" ? "All statuses" : x.charAt(0).toUpperCase()+x.slice(1)}</option>
+                            <option key={x} value={x}>{x === "all" ? t("All statuses") : x.charAt(0).toUpperCase()+x.slice(1)}</option>
                         ))}
                         {form[key] && !options.includes(form[key]) && (
                             <option>{form[key]}</option>
@@ -620,15 +623,15 @@ function JobEditor({ data, setData, setError, job, onClose }) {
     return (
         <div className="employer-live">
             <PageHead
-                kicker="EMPLOYER WORKSPACE"
-                title={job ? "Edit job requirement" : "Create job requirement"}
+                kicker={t("EMPLOYER WORKSPACE")}
+                title={job ? t("Edit job requirement") : t("Create job requirement")}
                 sub="Complete four steps, save a draft or preview before publishing."
             >
                 <button className="btn primary" disabled={busy} onClick={()=>setTemplatesOpen(true)}><Layers3 aria-hidden="true"/>Use a template</button>
             </PageHead>
-            <div className="employer-editor-context employer-editor-status"><span className="employer-company-icon"><Building2 aria-hidden="true"/></span><b>{data.employer.legal_name || data.employer.name}</b><Status tone={data.employer.status}>{data.employer.status === "verified" ? "Verified" : data.employer.status === "rejected" ? "Review required" : "Pending verification"}</Status>{data.employer.status !== "verified" && <p>Save drafts. Approval needed to publish.</p>}<Link className="text-link" to="/employer/onboarding">View verification</Link></div>
-            {data.employer.status === "rejected" && data.employer.review_remarks && <p className="employer-error">Review remarks: {data.employer.review_remarks}</p>}
-            <Modal open={templatesOpen} onClose={()=>setTemplatesOpen(false)} title="Choose a job starting point" sub="Use a role starter or one of your saved requirements. Review every detail before publishing."><label className="field-label">Search templates<input placeholder="Search by job title" value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)}/></label><div className="employer-template-grid">{[...roleTemplates,...data.jobs.map(j=>({...j,templateSource:'Your saved requirement'}))].filter(t=>t.title.toLowerCase().includes(templateQuery.toLowerCase())).map((t,i)=><button key={`${t.id || t.title}-${i}`} onClick={()=>{setForm({...jobEmpty,industry:data.employer.industry,state:data.employer.state,district:data.employer.district,...Object.fromEntries(Object.keys(jobEmpty).filter(k=>!["status","application_deadline"].includes(k)&&t[k]!=null).map(k=>[k,t[k]])),hiring_locations:editableHiringLocations(t.hiring_locations)});setTemplatesOpen(false);setErrors({});setMessage("");setStep(0);setPreview(false);}}><small>{t.templateSource || 'Role starter'}</small><b>{t.title}</b><span>{t.department || 'Review and adapt to your role'} →</span></button>)}</div>{![...roleTemplates,...data.jobs].some(t=>t.title.toLowerCase().includes(templateQuery.toLowerCase()))&&<p>No templates match. Try another role title.</p>}</Modal>
+            <div className="employer-editor-context employer-editor-status"><span className="employer-company-icon"><Building2 aria-hidden="true"/></span><b>{data.employer.legal_name || data.employer.name}</b><Status tone={data.employer.status}>{data.employer.status === "verified" ? t("Verified") : data.employer.status === "rejected" ? t("Review required") : t("Pending verification")}</Status>{data.employer.status !== "verified" && <p>Save drafts. Approval needed to publish.</p>}<Link className="text-link" to="/employer/onboarding">View verification</Link></div>
+            {data.employer.status === "rejected" && data.employer.review_remarks && <p className="employer-error">{t("Review remarks: ")}{data.employer.review_remarks}</p>}
+            <Modal open={templatesOpen} onClose={()=>setTemplatesOpen(false)} title="Choose a job starting point" sub="Use a role starter or one of your saved requirements. Review every detail before publishing."><label className="field-label">{t("Search templates")}<input placeholder="Search by job title" value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)}/></label><div className="employer-template-grid">{[...roleTemplates,...data.jobs.map(j=>({...j,templateSource:'Your saved requirement'}))].filter(t=>t.title.toLowerCase().includes(templateQuery.toLowerCase())).map((t,i)=><button key={`${t.id || t.title}-${i}`} onClick={()=>{setForm({...jobEmpty,industry:data.employer.industry,state:data.employer.state,district:data.employer.district,...Object.fromEntries(Object.keys(jobEmpty).filter(k=>!["status","application_deadline"].includes(k)&&t[k]!=null).map(k=>[k,t[k]])),hiring_locations:editableHiringLocations(t.hiring_locations)});setTemplatesOpen(false);setErrors({});setMessage("");setStep(0);setPreview(false);}}><small>{t.templateSource || 'Role starter'}</small><b>{t.title}</b><span>{t.department || 'Review and adapt to your role'} →</span></button>)}</div>{![...roleTemplates,...data.jobs].some(t=>t.title.toLowerCase().includes(templateQuery.toLowerCase()))&&<p>No templates match. Try another role title.</p>}</Modal>
             <section className="panel employer-job-editor employer-guided-editor">
                 <div className="employer-step-tabs">
                     {jobSteps.map(([title], i) => { const Icon = stepIcons[i]; return (
@@ -658,7 +661,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                     </p>
                 )}
                 {preview ? (
-                    <div className="employer-job-preview"><h2>{form.title || "Untitled job"}</h2><p>{data.employer.legal_name || data.employer.name} · Review your requirement before publishing.</p>{data.employer.status!=="verified"&&<p className="employer-error">Company approval is required to publish. Save a draft while verification is pending.</p>}{jobSteps.map(([title,keys],i)=><section className="employer-preview-section" key={title}><header><h3>{title}</h3><button className="btn ghost" onClick={()=>{setStep(i);setPreview(false);}}>Edit section</button></header><dl>{keys.map(key=><div key={key}><dt>{jobLabels[key]}</dt><dd>{key === 'screening_questions' ? (form[key].length ? <ol>{form[key].map((q,i)=><li key={i}>{q.question} · {q.type === 'yes_no' ? 'Yes / No' : q.type === 'number' ? 'Number' : 'Short answer'} · {q.required ? 'Required' : 'Optional'}</li>)}</ol> : 'No screening questions') : key === 'hiring_locations' ? (form.hiring_locations.length ? <ul>{form.hiring_locations.map(place => <li key={place.id}>{formatJobLocation(place, true)}</li>)}</ul> : 'None') : form[key] || 'Not provided'}</dd></div>)}</dl></section>)}</div>
+                    <div className="employer-job-preview"><h2>{form.title || "Untitled job"}</h2><p>{data.employer.legal_name || data.employer.name} · Review your requirement before publishing.</p>{data.employer.status!=="verified"&&<p className="employer-error">Company approval is required to publish. Save a draft while verification is pending.</p>}{jobSteps.map(([title,keys],i)=><section className="employer-preview-section" key={title}><header><h3>{title}</h3><button className="btn ghost" onClick={()=>{setStep(i);setPreview(false);}}>Edit section</button></header><dl>{keys.map(key=><div key={key}><dt>{jobLabels[key]}</dt><dd>{key === 'screening_questions' ? (form[key].length ? <ol>{form[key].map((q,i)=><li key={i}>{q.question} · {q.type === 'yes_no' ? t("Yes / No") : q.type === 'number' ? t("Number") : t("Short answer")} · {q.required ? t("Required") : t("Optional")}</li>)}</ol> : 'No screening questions') : key === 'hiring_locations' ? (form.hiring_locations.length ? <ul>{form.hiring_locations.map(place => <li key={place.id}>{formatJobLocation(place, true)}</li>)}</ul> : 'None') : form[key] || t("Not provided")}</dd></div>)}</dl></section>)}</div>
                 ) : (
                     <>
                         <div className="employer-step-intro"><p>{["Define the role, workplace and number of people you need.", "Set clear eligibility and responsibilities for relevant candidates.", "Add salary and benefits so candidates understand the offer.", "Add screening questions and a deadline, then review your job."][step]}</p><span>{step+1} of 4 steps</span></div>
@@ -671,7 +674,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                         disabled={busy}
                         onClick={() => save("draft")}
                     >
-                        <FileText aria-hidden="true" />{busy ? "Saving…" : "Save draft"}
+                        <FileText aria-hidden="true" />{busy ? t("Saving…") : t("Save draft")}
                     </button>
                     <div>
                         {onClose && (
@@ -679,9 +682,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                                 className="btn ghost"
                                 onClick={onClose}
                                 disabled={busy}
-                            >
-                                Cancel
-                            </button>
+                            >{t("Cancel")}</button>
                         )}
                         {step > 0 && !preview && (
                             <button
@@ -689,16 +690,14 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                                 disabled={busy}
                                 onClick={() => setStep((s) => s - 1)}
                             >
-                                <ChevronLeft aria-hidden="true" />Back
-                            </button>
+                                <ChevronLeft aria-hidden="true" />{t("Back")}</button>
                         )}
                         {step < 3 && !preview ? (
                             <button
                                 className="btn primary"
                                 disabled={busy}
                                 onClick={advance}
-                            >
-                                Continue<ArrowRight aria-hidden="true" />
+                            >{t("Continue")}<ArrowRight aria-hidden="true" />
                             </button>
                         ) : !preview ? (
                             <button
@@ -714,9 +713,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                                     className="btn ghost"
                                     disabled={busy}
                                     onClick={() => setPreview(false)}
-                                >
-                                    Edit
-                                </button>
+                                >{t("Edit")}</button>
                                 <button
                                     className="btn primary"
                                     disabled={
@@ -725,7 +722,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                                     }
                                     onClick={() => save("active")}
                                 >
-                                    {busy ? "Saving…" : "Publish job"}
+                                    {busy ? t("Saving…") : "Publish job"}
                                 </button>
                             </>
                         )}

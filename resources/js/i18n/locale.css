@@ -1,0 +1,65 @@
+.exo-language {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    color: var(--color-heading, #19243b);
+}
+
+.exo-language > svg {
+    position: absolute;
+    inset-inline-start: 9px;
+    pointer-events: none;
+}
+
+.exo-language select {
+    min-height: 44px;
+    padding: 4px 6px 4px 31px;
+    border: 1px solid var(--color-border, #d0d5dd);
+    border-radius: 8px;
+    background: var(--color-surface, #fff);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.exo-language select:focus-visible {
+    outline: 2px solid var(--color-primary-600, #315be8);
+    outline-offset: 2px;
+}
+
+.exo-public-language-mobile { display: none; }
+.exo-auth-language { display: flex; justify-content: flex-end; padding: 16px 20px 0; }
+.login-page > main { position: relative; }
+.login-page > main > .exo-auth-language { position: absolute; inset: 0 0 auto auto; z-index: 1; }
+
+@media (max-width: 980px) {
+    .exo-public-language-desktop { display: none; }
+    .exo-public-language-mobile { display: block; padding: 8px 14px; }
+}
+
+@media (max-width: 600px) {
+    .exo-language select { padding-inline-start: 6px; }
+    .exo-language > svg { display: none; }
+}
+
+html:lang(hi) {
+    --font-heading: 'Manrope', 'Nirmala UI', 'Noto Sans Devanagari', Mangal, sans-serif;
+    --font-body: 'DM Sans', 'Nirmala UI', 'Noto Sans Devanagari', Mangal, sans-serif;
+}
+.exo-reg-language {
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media (max-width: 420px) {
+    .candidate-register .reg-top-autosave .reg-session-actions > small {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}

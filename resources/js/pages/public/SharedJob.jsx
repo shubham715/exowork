@@ -1,3 +1,4 @@
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -16,6 +17,7 @@ export default function SharedJob() {
 }
 
 function SharedJobPage({ id }) {
+    const {t} = useTranslation();
     const navigate = useNavigate();
     const location = useLocation();
     const [startAfterLogin] = useState(()=>new URLSearchParams(location.search).get('apply') === '1');
@@ -56,17 +58,17 @@ function SharedJobPage({ id }) {
     return <div className="ex-home shared-job">
         <PublicHeader candidateLogin={candidateLogin}/>
         <main className="shared-job-main">
-            <nav className="shared-job-breadcrumb" aria-label="Breadcrumb">
-                <Link to="/jobs">Find jobs</Link><ChevronRight size={14}/><span aria-current="page">Job details</span>
+            <nav className="shared-job-breadcrumb" aria-label={t("Breadcrumb")}>
+                <Link to="/jobs">{t("Find jobs")}</Link><ChevronRight size={14}/><span aria-current="page">{t("Job details")}</span>
             </nav>
             <article className="shared-job-card">
-                {(!job && !error) ? <LoadingSkeleton label="Loading job details…"/> : <PageHead kicker="" title={title}/>}
+                {(!job && !error) ? <LoadingSkeleton label={t("Loading job details…")}/> : <PageHead kicker="" title={title}/>}
                 {job && <JobDetails job={job} disabled={result.viewer === 'other'} onApply={apply}/>}
                 {error === 'failed' && <div role="alert">
-                    <p>Could not load this job.</p>
-                    <button className="btn ghost" onClick={()=>{setError(null);setAttempt(value=>value+1);}}>Try again</button>
+                    <p>{t("Could not load this job.")}</p>
+                    <button className="btn ghost" onClick={()=>{setError(null);setAttempt(value=>value+1);}}>{t("Try again")}</button>
                 </div>}
-                {error === 'unavailable' && <Link className="btn ghost" to="/jobs">Browse jobs</Link>}
+                {error === 'unavailable' && <Link className="btn ghost" to="/jobs">{t("Browse jobs")}</Link>}
             </article>
         </main>
         <PublicFooter/>

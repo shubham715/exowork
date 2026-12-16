@@ -1,5 +1,6 @@
 import React from "react";
 import BrandLogo from "../../../components/BrandLogo.jsx";
+import {useTranslation} from "../../../i18n/LocaleProvider.jsx";
 
 const FOOTER_GROUPS = [
   ["Platform", [["How it works", "/how-it-works"], ["Who it's for", "audiences"], ["Automation", "automation"], ["Trust & data", "trust"]]],
@@ -8,30 +9,28 @@ const FOOTER_GROUPS = [
 ];
 
 export default function PublicFooter() {
+  const {t} = useTranslation();
   return (
     <footer className="ex-footer">
       <div className="ex-wrap">
         <div className="ex-footer-grid">
           <div className="ex-foot-brand">
             <BrandLogo />
-            <p>
-              A simple platform connecting candidates, training partners and
-              employers, from training and job matching to successful joining.
-            </p>
+            <p>{t("A simple platform connecting candidates, training partners and employers, from training and job matching to successful joining.")}</p>
           </div>
           {FOOTER_GROUPS.map(([heading, links]) => (
             <div className="ex-foot-col" key={heading}>
-              <b>{heading}</b>
+              <b>{t(heading)}</b>
               {links.map(([label, target]) => (
                 <a href={target.startsWith("mailto:") || target.startsWith("/") ? target : `/#${target}`} key={label}>
-                  {label}
+                  {t(label)}
                 </a>
               ))}
             </div>
           ))}
         </div>
         <div className="ex-footer-bottom">
-          <p>© {new Date().getFullYear()} EXOWORK. Connecting skills to sustainable employment.</p>
+          <p>© {new Date().getFullYear()}{t(" EXOWORK. Connecting skills to sustainable employment.")}</p>
         </div>
       </div>
     </footer>

@@ -17,3 +17,10 @@ Use the existing EXOWORK visual system for all UI work. Read `../documents/EXOWO
 - Run the production build and existing relevant frontend tests after shared UI changes. Check for CSS conflicts using the final production stylesheet, not only isolated component styles.
 
 These instructions apply to new pages and edits to existing pages; users should not need to restate the visual standard for each route.
+
+## English and Hindi
+
+- Write all new interface copy in English and Hindi as part of the same change. In React, call `useTranslation()` from `resources/js/i18n/LocaleProvider.jsx`, use `t('English text')` at the point of display and add the matching Hindi entry to `resources/js/i18n/hi.json`. Cover headings, labels, accessibility names, errors, empty states and notifications.
+- Translate complete messages with named placeholders, such as `t('Step {current} of {total}', {current, total})`. Use the hook’s `intlLocale` with `Intl` for display formatting. Use stable field names, codes and values in requests, storage and comparisons. Render names and free-text records as entered unless the product explicitly supports localized variants.
+- Use Laravel translation helpers for new server-generated user-facing messages, and supply both languages. Prefer translation keys for validation attributes and keep machine-readable response codes stable.
+- Verify new or changed workflows in both languages at desktop and mobile widths, including validation and changing languages with values entered in a form.

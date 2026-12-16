@@ -1,7 +1,9 @@
 import React from 'react';
+import {useTranslation} from '../i18n/LocaleProvider.jsx';
 
 export default function LoadingSkeleton({label = 'Loading content', compact = false}) {
-    return <span className={`app-skeleton${compact ? ' app-skeleton--compact' : ''}`} role="status" aria-label={label} aria-busy="true">
+    const {t} = useTranslation();
+    return <span className={`app-skeleton${compact ? ' app-skeleton--compact' : ''}`} role="status" aria-label={t(label)} aria-busy="true">
         <span className="app-skeleton__content" aria-hidden="true">
             <span className="app-skeleton__heading"/>
             <span className="app-skeleton__description"/>

@@ -1,3 +1,4 @@
+import {LanguageSelector, useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import SelectOther from '../../components/SelectOther.jsx';
 import React, { useEffect, useState } from 'react';
@@ -10,6 +11,7 @@ const initial = { center_type: '', spoc_name: '', spoc_phone: '', spoc_email: ''
 const types = ['Individual', 'Private', 'Government', 'NGO', 'ITI', 'Polytechnic', 'College', 'Skill Training Center'];
 
 export default function CenterOnboarding() {
+  const {t} = useTranslation();
   const navigate = useNavigate();
   const [data, setData] = useState(initial);
   const [center, setCenter] = useState(null);
@@ -81,15 +83,15 @@ export default function CenterOnboarding() {
 
   return <div className="candidate-register public-reg center-public-register">
     <header className="reg-top">
-      <button type="button" onClick={() => save(true)} disabled={loading || busy || !center}><ArrowLeft />Save and sign out</button>
-      <div className="reg-brand"><BrandLogo /></div><span>{data.spoc_email}</span>
+      <button type="button" onClick={() => save(true)} disabled={loading || busy || !center}><ArrowLeft />{t("Save and sign out")}</button>
+      <div className="reg-brand"><BrandLogo /></div><div className="exo-reg-language"><LanguageSelector/></div>
     </header>
     <main>
       <aside className="reg-aside">
         <span className="reg-kicker">CENTER PROFILE SETUP</span>
         <h1>Get your center ready.</h1>
         <p>Register your coaching center, training institute or individual practice with EXOWORK.</p>
-        <nav><button type="button" className="active"><span><Building2 /></span><div><b>Center profile</b><small>Contact and location details</small></div></button></nav>
+        <nav><button type="button" className="active"><span><Building2 /></span><div><b>{t("Center profile")}</b><small>Contact and location details</small></div></button></nav>
         <div className="privacy-note"><ShieldCheck /><p>You can save and return later. Once registered, add your students as candidates after course completion.</p></div>
       </aside>
       <section className="reg-form">
@@ -110,8 +112,8 @@ export default function CenterOnboarding() {
               {message && <div className="reg-submit-error wide" role="alert">{message}</div>}
             </div>
             <footer className="reg-footer"><span>Save your progress and return any time.</span><div>
-              <button className="btn ghost" type="button" disabled={busy} onClick={() => save(true)}>Save and sign out</button>
-              <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Saving...' : 'Finish registration'}{!busy && <ArrowRight />}</button>
+              <button className="btn ghost" type="button" disabled={busy} onClick={() => save(true)}>{t("Save and sign out")}</button>
+              <button className="btn primary" type="submit" disabled={busy}>{busy ? t("Saving...") : t("Finish registration")}{!busy && <ArrowRight />}</button>
             </div></footer>
           </form>}
       </section>
