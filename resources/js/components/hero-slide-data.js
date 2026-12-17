@@ -19,15 +19,9 @@ export function readHeroSlides(data) {
 export function slidesInLanguage(slides, locale, translate) {
   if (locale !== 'hi' || !slides.length) return slides;
 
-  const translated = slides.flatMap(slide => {
-    const title = slide.title_hi?.trim() || translate(slide.title);
-    const subtitle = slide.subtitle_hi?.trim() || translate(slide.subtitle);
-    const hasTitle = slide.title_hi?.trim() || title !== slide.title;
-    const hasSubtitle = slide.subtitle_hi?.trim() || subtitle !== slide.subtitle;
-    return hasTitle && hasSubtitle ? [{...slide, title, subtitle}] : [];
-  });
-
-  return translated.length ? translated : fallbackSlides.map(slide => ({
-    ...slide, title: translate(slide.title), subtitle: translate(slide.subtitle),
+  return slides.map(slide => ({
+    ...slide,
+    title: slide.title_hi?.trim() || translate(slide.title),
+    subtitle: slide.subtitle_hi?.trim() || translate(slide.subtitle),
   }));
 }

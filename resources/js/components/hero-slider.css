@@ -17,6 +17,12 @@
 }
 
 .ex-hero-read-more {display:none;}
+.ex-home:lang(hi) .ex-slide-copy h1 {
+  max-width: none;
+  letter-spacing: normal;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
 @media (max-width:720px) {
   /* Only the current slide contributes height on small screens. */
   .ex-home .ex-slide-copy-stack {display:block;min-height:0;}

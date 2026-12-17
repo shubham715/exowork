@@ -8,10 +8,52 @@ import './hero-slides.css';
 import {readHeroSlides} from '../../components/hero-slide-data.js';
 
 const blank={title:'',subtitle:'',title_hi:'',subtitle_hi:'',sort_order:0};
+
+function SlideTextFields({language, form, onChange}) {
+  const {t} = useTranslation();
+  const subtitle = useRef(null);
+  const hindi = language === 'hi';
+  const titleKey = hindi ? 'title_hi' : 'title';
+  const subtitleKey = hindi ? 'subtitle_hi' : 'subtitle';
+  const titleId = `slide-title-${language}`;
+  const subtitleId = `slide-subtitle-${language}`;
+  const format = tag => {
+    const element = subtitle.current;
+    const {selectionStart: start, selectionEnd: end, value} = element;
+    const opening = `<${tag}>`;
+    onChange(subtitleKey, value.slice(0, start) + opening + value.slice(start, end) + `</${tag}>` + value.slice(end));
+    requestAnimationFrame(() => {
+      element.focus();
+      element.setSelectionRange(start + opening.length, end + opening.length);
+    });
+  };
+
+  return <fieldset className="hero-copy-fields">
+    <legend>{t(hindi ? 'Hindi' : 'English')}</legend>
+    <label htmlFor={titleId}>{t('Title')}{!hindi && <span className="hero-required"> *</span>}</label>
+    <input id={titleId} lang={language} required={!hindi} maxLength={255}
+      placeholder={t(hindi ? 'Enter your headline in Hindi' : 'Enter your headline')}
+      value={form[titleKey] ?? ''} onChange={event => onChange(titleKey, event.target.value)}/>
+    <label htmlFor={subtitleId}>{t('Subtitle')}{!hindi && <span className="hero-required"> *</span>}</label>
+    <div className="hero-subtitle-editor">
+      <div className="hero-format">
+        <button type="button" aria-label={t('Make selected text bold')} onClick={() => format('strong')}><b>B</b></button>
+        <button type="button" aria-label={t('Make selected text italic')} onClick={() => format('em')}><i>I</i></button>
+        <span>{t('Select text to format')}</span>
+      </div>
+      <textarea id={subtitleId} ref={subtitle} lang={language} required={!hindi} maxLength={5000} rows={4}
+        placeholder={t(hindi ? 'Write a short introduction in Hindi' : 'Write a short introduction…')}
+        value={form[subtitleKey] ?? ''} onChange={event => onChange(subtitleKey, event.target.value)}/>
+    </div>
+    <small className="hero-field-help">{t('Bold and italic supported. Use <br> for a line break.')}</small>
+    {hindi && <small className="hero-field-help">{t('The English text appears when a Hindi field is blank.')}</small>}
+  </fieldset>;
+}
+
 export default function HeroSlides(){
   const {t} = useTranslation();
   const [slides,setSlides]=useState([]),[form,setForm]=useState(null),[image,setImage]=useState(null),[preview,setPreview]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[loading,setLoading]=useState(true),[message,setMessage]=useState('');
-  const subtitle=useRef(null),fileInput=useRef(null);
+  const fileInput=useRef(null);
   const [dragging,setDragging]=useState(false),[imageError,setImageError]=useState('');
   const close=()=>{if(busy)return;setForm(null);setImage(null);setImageError('');setError('');setDragging(false)};
   const chooseImage=file=>{
@@ -24,7 +66,7 @@ export default function HeroSlides(){
   useEffect(()=>{load()},[]);
   useEffect(()=>{if(!image){setPreview('');return}const url=URL.createObjectURL(image);setPreview(url);return()=>URL.revokeObjectURL(url)},[image]);
   const edit=slide=>{setForm(slide?{...slide}:{...blank,sort_order:slides.length?Math.max(...slides.map(s=>s.sort_order))+1:0});setImage(null);setImageError('');setDragging(false);setError('');setMessage('')};
-  const format=tag=>{const el=subtitle.current;const start=el.selectionStart,end=el.selectionEnd;const value=form.subtitle;setForm({...form,subtitle:value.slice(0,start)+`<${tag}>`+value.slice(start,end)+`</${tag}>`+value.slice(end)});requestAnimationFrame(()=>{el.focus();el.setSelectionRange(start+tag.length+2,end+tag.length+2)})};
+  const updateCopy=(key,value)=>setForm(current=>({...current,[key]:value}));
   const headers=()=>({'X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content});
   const save=async e=>{e.preventDefault();setBusy(true);setError('');try{const data=new FormData();['title','subtitle','title_hi','subtitle_hi','sort_order'].forEach(k=>data.append(k,form[k]??''));if(image)data.append('image',image);await axios.post('/admin-api/hero-slides'+(form.id?`/${form.id}`:''),data,{headers:headers()});setForm(null);setImage(null);setMessage('Slide saved.');await load()}catch(e){setError(Object.values(e.response?.data?.errors||{}).flat().join(' ')||e.response?.data?.message||'Could not save slide. Try again.')}finally{setBusy(false)}};
   const remove=async slide=>{if(!window.confirm(`Delete “${slide.title}”?`))return;setBusy(true);setError('');try{await axios.delete(`/admin-api/hero-slides/${slide.id}`,{headers:headers()});if(form?.id===slide.id)setForm(null);await load();setMessage('Slide deleted.')}catch(e){setError(e.response?.data?.message||'Could not delete slide.')}finally{setBusy(false)}};
@@ -34,11 +76,8 @@ export default function HeroSlides(){
         {error&&<p role="alert" className="hero-admin-error">{t(error)}</p>}
         <div className="hero-editor-grid">
           <section className="hero-editor-content"><div className="hero-field-heading"><span>01</span><div><h3>{t("Slide content")}</h3><p>{t("Give visitors a clear, memorable message.")}</p></div></div>
-            <label htmlFor="slide-title">{t("Title ")}<span className="hero-required">*</span></label><input id="slide-title" required maxLength={255} placeholder={t("Enter your headline")} value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/>
-            <label htmlFor="slide-subtitle">{t("Subtitle ")}<span className="hero-required">*</span></label>
-            <div className="hero-subtitle-editor"><div className="hero-format"><button type="button" title={t("Make selected text bold")} onClick={()=>format('strong')}><b>B</b></button><button type="button" title={t("Make selected text italic")} onClick={()=>format('em')}><i>I</i></button><span>{t("Select text to format")}</span></div><textarea id="slide-subtitle" ref={subtitle} required maxLength={5000} rows={7} placeholder={t("Write a short introduction…")} value={form.subtitle} onChange={e=>setForm({...form,subtitle:e.target.value})}/></div><small className="hero-field-help">{t("Bold and italic supported. Use <br> for a line break.")}</small>
-            <label htmlFor="slide-title-hi">{t("Title (Hindi)")}</label><input id="slide-title-hi" lang="hi" maxLength={255} placeholder={t("Enter your headline in Hindi")} value={form.title_hi??''} onChange={e=>setForm({...form,title_hi:e.target.value})}/>
-            <label htmlFor="slide-subtitle-hi">{t("Subtitle (Hindi)")}</label><textarea id="slide-subtitle-hi" lang="hi" maxLength={5000} rows={4} placeholder={t("Write a short introduction in Hindi")} value={form.subtitle_hi??''} onChange={e=>setForm({...form,subtitle_hi:e.target.value})}/><small className="hero-field-help">{t("Add both Hindi fields to show this slide on the Hindi homepage.")}</small>
+            <SlideTextFields language="en" form={form} onChange={updateCopy}/>
+            <SlideTextFields language="hi" form={form} onChange={updateCopy}/>
             <label htmlFor="slide-order">{t("Display order")}</label><input id="slide-order" className="hero-order-input" type="number" required min="0" max="65535" value={form.sort_order} onChange={e=>setForm({...form,sort_order:e.target.value})}/><small className="hero-field-help">{t("Lower numbers appear first.")}</small>
           </section>
           <section className="hero-editor-art"><div className="hero-field-heading"><span>02</span><div><h3>{t("Banner image")}</h3><p>{t("Choose the artwork for this slide.")}</p></div></div>

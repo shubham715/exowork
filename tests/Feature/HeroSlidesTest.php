@@ -16,9 +16,32 @@ class HeroSlidesTest extends TestCase
 
     public function test_slides_are_seeded_and_writes_require_permission(): void
     {
-        $this->getJson('/public-api/hero-slides')->assertOk()->assertJsonCount(3, 'slides');
+        $slides = $this->getJson('/public-api/hero-slides')->assertOk()->assertJsonCount(3, 'slides')->json('slides');
+        foreach ($slides as $slide) {
+            $this->assertNotEmpty($slide['title_hi']);
+            $this->assertNotEmpty($slide['subtitle_hi']);
+        }
         $this->postJson('/admin-api/hero-slides', [])->assertUnauthorized();
         $this->actingAs(User::factory()->create())->postJson('/admin-api/hero-slides', [])->assertForbidden();
+    }
+
+    public function test_backfill_translates_the_live_training_banner_and_preserves_editor_copy(): void
+    {
+        $id = DB::table('hero_slides')->insertGetId([
+            'title' => 'Train with Purpose. Place with Confidence. Grow with Exowork.',
+            'subtitle' => 'Exowork connects training institutions with employers, supporting candidate matching, interviews, placements, and retention to turn skills into careers.',
+            'title_hi' => 'संपादक का शीर्षक',
+            'image_path' => '/example.png',
+        ]);
+
+        $migration = require database_path('migrations/2026_12_17_000001_backfill_hindi_hero_slides.php');
+        $migration->up();
+        $migration->up();
+
+        $slide = DB::table('hero_slides')->find($id);
+        $this->assertSame('संपादक का शीर्षक', $slide->title_hi);
+        $this->assertStringContainsString('प्रशिक्षण संस्थानों', $slide->subtitle_hi);
+        $this->assertSame('/example.png', $slide->image_path);
     }
 
     public function test_admin_can_create_format_upload_edit_and_delete_more_than_three_slides(): void

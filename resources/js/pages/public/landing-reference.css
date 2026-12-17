@@ -1198,65 +1198,6 @@
   height: auto;
   border-radius: 36px;
 }
-.ex-chat-preview {
-  display: grid;
-  gap: 12px;
-  overflow: hidden;
-  padding: 0 10px 24px;
-  border-radius: 32px;
-  background: #f0eee9;
-  color: var(--color-heading);
-}
-.ex-chat-preview header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-inline: -10px;
-  padding: 28px 12px 12px;
-  background: #11644f;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 700;
-}
-.ex-chat-preview header svg {
-  flex: none;
-  width: 17px;
-}
-.ex-chat-preview p {
-  width: fit-content;
-  max-width: 92%;
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: #fff;
-  font-size: 13px;
-}
-.ex-chat-preview p:nth-of-type(2) {
-  justify-self: end;
-  background: #dcf8c6;
-}
-.ex-career-steps {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: clamp(16px, 4vw, 48px);
-  list-style: none;
-}
-.ex-career-steps li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-surface);
-  color: var(--color-heading);
-  font-weight: 650;
-}
-.ex-career-steps svg {
-  flex: none;
-  color: var(--color-primary-600);
-}
 @media (max-width: 720px) {
   .ex-whatsapp-image { width: min(100%, 240px); }
   .ex-whatsapp-image::after { box-shadow: 0 82px 0 #263038, -236px 30px 0 #263038; }
