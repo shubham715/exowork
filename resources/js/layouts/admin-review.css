@@ -7,6 +7,8 @@
 .admin-page .review-queue-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.review-queue-tabs button{min-height:44px;padding:10px 14px;border:1px solid #e4e7ec;border-radius:8px;background:white;font:600 14px/1.4 'DM Sans',sans-serif;color:#475467;cursor:pointer}.review-queue-tabs button.active{background:#edf1ff;color:#315be8;border-color:#315be8}.review-queue-tabs button span{margin-left:8px;font-size:12px;background:#f9fafb;padding:3px 6px;border-radius:5px}.admin-page .review-readiness{font-size:12px;font-weight:400;color:#667085;margin:10px 0;line-height:1.5}
 @media(max-width:600px){.admin-notification-panel{position:fixed;top:76px;right:12px;width:calc(100vw - 24px)}}
 .admin-shell .sidebar nav {overflow-y:auto;min-height:0;padding-bottom:16px}
+.admin-shell .sidebar nav a.test-phone-nav{margin-top:12px;background:#fff0f0;color:#922f38}
+.admin-shell .sidebar nav a.test-phone-nav:hover,.admin-shell .sidebar nav a.test-phone-nav.active{background:#ffdfe1;color:#76232a}
 .admin-shell .admin-nav-group {margin:10px 0 0;padding:8px 0 0;border-top:1px solid #ffffff12}
 .admin-shell .admin-nav-group:first-child {border-top:0;margin-top:0}
 .admin-shell .admin-nav-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:9px 14px;border:0;background:transparent;color:#aebbd1;text-align:left;cursor:pointer;font-size:12px!important;font-weight:600!important;letter-spacing:.35px}

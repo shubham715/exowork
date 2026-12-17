@@ -23,6 +23,9 @@
 .auth-test-phone-settings legend{font-weight:600;color:var(--color-heading)}
 .auth-test-phone-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:0 16px}
 .auth-test-phone-fields input{min-height:46px}
+.auth-settings.test-phone-card{max-width:none}
+.test-phone-card select{display:block;width:100%;min-height:46px;margin-top:8px}
+.test-phone-card form+form{border-top:1px solid var(--color-border)}
 .wa-template-card.wa-auth-template{background:#f2faf6;border-color:#cce7d9}
 .wa-auth-template .wa-template-icon svg,.wa-template-icon svg,.wa-overview-icon svg{width:23px;height:23px}
 .otp-category{display:flex;gap:6px;align-items:center;color:#18734f;background:#e1f2e8;padding:6px 9px;border-radius:7px;font-size:10px;font-weight:600}

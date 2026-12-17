@@ -34,10 +34,9 @@ class AuthVerification
             && in_array($request->server('REMOTE_ADDR'), ['127.0.0.1', '::1', '::ffff:127.0.0.1'], true);
     }
 
-    public function isTestPhone(Request $request, string $phone, array $settings): bool
+    public function isTestPhone(string $phone, array $settings): bool
     {
-        return $this->localPhoneTesting($request)
-            && in_array($phone, $settings['test_phone_numbers'], true)
+        return in_array($phone, $settings['test_phone_numbers'], true)
             && ! $this->phoneIsRegistered($phone);
     }
 
@@ -51,7 +50,8 @@ class AuthVerification
         if (isset($proof['test_account_phone']) && (
             ! $request->hasSession()
             || $request->session()->get('registration_verifications.'.$role) !== $token
-            || ! $this->isTestPhone($request, $proof['phone'], $this->settings())
+            || (($proof['fixed_test_code'] ?? true) && ! $this->localPhoneTesting($request))
+            || ! $this->isTestPhone($proof['phone'], $this->settings())
             || $this->phoneIsRegistered($proof['test_account_phone'])
         )) {
             return null;
@@ -69,7 +69,7 @@ class AuthVerification
         $settings = $this->settings();
         $token = (string) $request->input('verification_token');
         $proof = $this->registrationProof($request, $role, $token);
-        if (! $settings['registration_enabled'] && $token === '' && ! $this->isTestPhone($request, $phone, $settings)) {
+        if (! $settings['registration_enabled'] && $token === '' && ! $this->isTestPhone($phone, $settings)) {
             return null;
         }
         if (! $proof || $proof['phone'] !== $phone || (isset($proof['test_account_phone']) && ! $settings['registration_enabled'])) {

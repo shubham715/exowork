@@ -27,16 +27,11 @@ export default function AuthenticationSettings() {
     </> : <LoadingSkeleton label={t('Loading settings')}/>}</div>;
 
     const set = (key, value) => setData(current => ({...current, [key]: value}));
-    const testPhones = [0, 1, 2].map(index => data.test_phone_numbers?.[index] ?? '');
 
     const save = async () => {
         setBusy(true);
         setMessage('');
         const payload = {login_enabled: data.login_enabled, registration_enabled: data.registration_enabled};
-        if (data.test_phone_available) {
-            payload.test_phone_numbers = testPhones.filter(Boolean);
-            payload.test_phone_send_whatsapp = data.test_phone_send_whatsapp;
-        }
         try {
             const response = await axios.put('/admin-api/authentication', payload, {headers: authHeaders()});
             setData(response.data);
@@ -67,27 +62,6 @@ export default function AuthenticationSettings() {
                 </p>
             </div>
         </div>
-        {data.test_phone_available && <fieldset className="auth-test-phone-settings" disabled={busy}>
-            <legend>{t('Test phone numbers')}</legend>
-            <p>{t('Add up to three 10-digit numbers for local registration and login tests. Each uses code 123456.')}</p>
-            <div className="auth-test-phone-fields">
-                {testPhones.map((phone, index) => <label key={index}>
-                    {t('Test number {number}', {number: index + 1})}
-                    <input type="tel" inputMode="numeric" autoComplete="off" maxLength={10} value={phone}
-                        onChange={event => set('test_phone_numbers', testPhones.map((value, position) =>
-                            index === position ? event.target.value.replace(/\D/g, '') : value
-                        ))}/>
-                </label>)}
-            </div>
-            <label className="auth-setting-toggle">
-                <input type="checkbox" checked={data.test_phone_send_whatsapp}
-                    onChange={event => set('test_phone_send_whatsapp', event.target.checked)}/>
-                <WhatsAppIcon/>
-                <span><b>{t('Send test code on WhatsApp')}</b>
-                    <small>{t('When enabled, Exowork sends 123456 to the test number through the configured WhatsApp provider.')}</small>
-                </span>
-            </label>
-        </fieldset>}
         {message && <p role="status">{t(message)}</p>}
         <button className="btn primary" disabled={busy} onClick={save}>
             {busy ? t('Saving…') : t('Save authentication settings')}

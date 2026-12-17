@@ -5,7 +5,6 @@ use App\Services\{AuthVerification, CandidateProgress, CommunicationSettings, Ph
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Cache, DB, Hash, RateLimiter};
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 class PhoneAuthController extends Controller
 {
@@ -44,20 +43,20 @@ class PhoneAuthController extends Controller
                 'test_phone_send_whatsapp' => ['sometimes', 'boolean'],
             ]);
             if (array_key_exists('test_phone_numbers', $data) || array_key_exists('test_phone_send_whatsapp', $data)) {
-                abort_unless($local, 403, __('test_phone.local_only'));
                 foreach ($data['test_phone_numbers'] ?? [] as $index => $phone) {
                     if ($verification->phoneIsRegistered($phone)) {
-                        throw ValidationException::withMessages(['test_phone_numbers.'.$index => __('test_phone.already_registered')]);
+                        return response()->json([
+                            'message' => __('test_phone.already_registered'), 'code' => 'TEST_PHONE_IN_USE',
+                            'errors' => ['test_phone_numbers.'.$index => [__('test_phone.already_registered')]],
+                            'phone' => $phone, 'accounts' => app(TestPhoneAccountController::class)->conflicts($request, $phone),
+                        ], 422)->header('Cache-Control', 'no-store, private');
                     }
                 }
             }
             app(CommunicationSettings::class)->save('authentication', array_replace($verification->settings(), $data));
         }
         $settings = $verification->settings();
-        if (! $local) {
-            unset($settings['test_phone_numbers'], $settings['test_phone_send_whatsapp']);
-        }
-        return response()->json([...$settings, 'test_phone_available' => $local])->header('Cache-Control', 'no-store');
+        return response()->json([...$settings, 'test_phone_fixed_code' => $local])->header('Cache-Control', 'no-store, private');
     }
     public function send(Request $request) {
         $data = $request->validate(['phone'=>['required','regex:/^[6-9][0-9]{9}$/'],'role'=>'required|in:candidate,center,employer','purpose'=>'required|in:login,registration']);
@@ -65,7 +64,7 @@ class PhoneAuthController extends Controller
         $verification = app(AuthVerification::class);
         $accounts = app(PhoneLoginAccount::class);
         $settings = $verification->settings();
-        $testPhone = $verification->isTestPhone($request, $data['phone'], $settings);
+        $testPhone = $verification->isTestPhone($data['phone'], $settings);
         abort_unless($settings[$data['purpose']==='login'?'login_enabled':'registration_enabled'], 403, 'WhatsApp verification is disabled.');
         if ($data['purpose'] === 'registration' && app(AuthVerification::class)->phoneIsRegistered($data['phone'])) {
             return response()->json(['message'=>AuthVerification::REGISTERED_PHONE, 'code'=>'PHONE_ALREADY_REGISTERED'], 422);
@@ -90,15 +89,16 @@ class PhoneAuthController extends Controller
         }
         RateLimiter::hit($key, 60);
         $development = ! $testPhone && $this->developmentMode($request);
-        $sendWhatsApp = ! $development && (! $testPhone || $settings['test_phone_send_whatsapp']);
-        $code = $development || $testPhone ? '123456' : (string) random_int(100000, 999999);
+        $fixedTestCode = $testPhone && $verification->localPhoneTesting($request);
+        $sendWhatsApp = ! $development && (! $fixedTestCode || $settings['test_phone_send_whatsapp']);
+        $code = $development || $fixedTestCode ? '123456' : (string) random_int(100000, 999999);
         $messageId = null;
         if ($sendWhatsApp) {
             app(CommunicationSettings::class)->apply();
             $messageId = app(WhatsAppOtpSender::class)->send($data['phone'], $data['purpose'], $code);
         }
         $id = Str::random(64);
-        Cache::put('otp:'.$id, [...$data, 'development'=>$development, 'test_phone'=>$testPhone, 'hash'=>Hash::make($code), 'session'=>hash('sha256',$request->session()->getId()), 'message_id'=>$messageId, 'issued_at'=>now()->timestamp], now()->addMinutes(5));
+        Cache::put('otp:'.$id, [...$data, 'development'=>$development, 'test_phone'=>$testPhone, 'fixed_test_code'=>$fixedTestCode, 'hash'=>Hash::make($code), 'session'=>hash('sha256',$request->session()->getId()), 'message_id'=>$messageId, 'issued_at'=>now()->timestamp], now()->addMinutes(5));
         return response()->json(['message'=>$sendWhatsApp ? 'We are sending your verification code to WhatsApp. It may take a moment.' : __('test_phone.code_ready'),'delivery_status'=>$sendWhatsApp ? 'accepted' : 'delivered','challenge_id'=>$id,'expires_in'=>300,'retry_after'=>60]);
     }
     public function status(Request $request) {
@@ -127,7 +127,12 @@ class PhoneAuthController extends Controller
             abort_unless($this->developmentMode($request), 422, __('test_phone.request_new_code'));
         }
         if ($challenge['test_phone'] ?? false) {
-            abort_unless(app(AuthVerification::class)->isTestPhone($request, $challenge['phone'], $settings), 422, __('test_phone.request_new_code'));
+            $verification = app(AuthVerification::class);
+            abort_unless(
+                $verification->isTestPhone($challenge['phone'], $settings)
+                    && (! ($challenge['fixed_test_code'] ?? true) || $verification->localPhoneTesting($request)),
+                422, __('test_phone.request_new_code')
+            );
         }
     }
 
@@ -154,6 +159,7 @@ class PhoneAuthController extends Controller
                 $token = Str::random(64);
                 $proof = ['phone' => $challenge['phone'], 'role' => $challenge['role']];
                 if ($challenge['test_phone'] ?? false) {
+                    $proof['fixed_test_code'] = $challenge['fixed_test_code'] ?? true;
                     do {
                         $proof['test_account_phone'] = '0'.random_int(10000000000000, 99999999999999);
                     } while ($verification->phoneIsRegistered($proof['test_account_phone']));

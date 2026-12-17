@@ -9,7 +9,7 @@ use Database\Seeders\PlatformRolesSeeder;
 class PhoneAuthTest extends TestCase {
  use RefreshDatabase;
 
- public function test_admin_can_configure_up_to_three_unused_test_phones_locally(): void
+ public function test_admin_can_configure_up_to_three_unused_test_phones_on_any_host(): void
  {
   $this->localPhoneTesting();
   $this->seed(\Database\Seeders\LocalSuperAdminSeeder::class);
@@ -25,7 +25,52 @@ class PhoneAuthTest extends TestCase {
   $this->putJson('/admin-api/authentication', ['test_phone_numbers' => ['9876543211', '9876543212', '9876543213'], 'test_phone_send_whatsapp' => true])
    ->assertOk()->assertJsonPath('test_phone_send_whatsapp', true);
   $this->getJson('/auth/settings')->assertExactJson(['login_enabled' => true, 'registration_enabled' => true]);
-  $this->putJson('http://exowork.example.test/admin-api/authentication', ['test_phone_send_whatsapp' => false])->assertForbidden();
+  $this->putJson('https://exowork.example.test/admin-api/authentication', ['test_phone_send_whatsapp' => false])
+   ->assertOk()->assertJsonPath('test_phone_fixed_code', false)->assertJsonCount(3, 'test_phone_numbers');
+ }
+
+ public function test_superadmin_can_move_the_conflicting_public_account_to_an_unused_phone(): void
+ {
+  $this->seed(\Database\Seeders\LocalSuperAdminSeeder::class);
+  $admin = User::where('email', 'exowork@gmail.com')->firstOrFail();
+  $this->actingAs($admin);
+  $phone = '9876543210';
+  $owner = User::factory()->create(['phone' => $phone]);
+  \Illuminate\Support\Facades\DB::table('user_roles')->insert([
+   'user_id' => $owner->id,
+   'role_id' => \Illuminate\Support\Facades\DB::table('roles')->where('key', 'employer')->value('id'),
+  ]);
+  $this->putJson('/admin-api/authentication', ['test_phone_numbers' => [$phone]])
+   ->assertUnprocessable()->assertJsonPath('code', 'TEST_PHONE_IN_USE')->assertJsonPath('accounts.0.id', $owner->id);
+  $move = ['type' => 'user', 'id' => $owner->id, 'phone' => $phone, 'replacement_phone' => '9876543211'];
+  $this->patchJson('/admin-api/test-phone-account', [...$move, 'current_password' => 'wrong'])
+   ->assertUnprocessable()->assertJsonValidationErrors('current_password');
+  $this->patchJson('/admin-api/test-phone-account', [...$move, 'current_password' => '123456789'])->assertOk();
+  $this->assertSame('9876543211', $owner->fresh()->phone);
+  $this->assertDatabaseHas('audit_logs', ['subject_id' => $owner->id, 'action' => 'admin.account_phone_changed']);
+  $this->putJson('/admin-api/authentication', ['test_phone_numbers' => [$phone]])->assertOk()->assertJsonPath('test_phone_numbers.0', $phone);
+ }
+
+ public function test_test_numbers_on_a_live_host_send_a_fresh_code_even_with_the_local_checkbox_off(): void
+ {
+  $phone = '9876543211';
+  app(CommunicationSettings::class)->save('authentication', [
+   'test_phone_numbers' => [$phone], 'test_phone_send_whatsapp' => false,
+  ]);
+  $sentCode = null;
+  $this->mock(\App\Services\WhatsAppOtpSender::class)->shouldReceive('send')->once()
+   ->withArgs(function ($recipient, $purpose, $code) use ($phone, &$sentCode) {
+    $sentCode = $code;
+    return $recipient === $phone && $purpose === 'registration';
+   })->andReturn(100);
+  $this->withCredentials();
+  $challenge = $this->postJson('https://exowork.example.test/auth/otp/send', ['phone' => $phone, 'role' => 'candidate', 'purpose' => 'registration'])
+   ->assertOk()->assertJsonPath('delivery_status', 'accepted')->json('challenge_id');
+  $this->withCookie(config('session.cookie'), session()->getId());
+  $this->assertFalse(Cache::get('otp:'.$challenge)['fixed_test_code']);
+  $token = $this->postJson('https://exowork.example.test/auth/otp/verify', ['challenge_id' => $challenge, 'code' => $sentCode])
+   ->assertOk()->json('verification_token');
+  $this->assertArrayHasKey('test_account_phone', Cache::get('registration-proof:'.hash('sha256', $token)));
  }
 
  public function test_test_phone_can_register_repeatedly_and_log_in_to_the_selected_role(): void

@@ -44,6 +44,7 @@ Route::post('/auth/otp/send', [\App\Http\Controllers\PhoneAuthController::class,
 Route::post('/auth/otp/verify', [\App\Http\Controllers\PhoneAuthController::class, 'verify'])->middleware('throttle:15,1,otp-verify:');
 Route::post('/auth/otp/status', [\App\Http\Controllers\PhoneAuthController::class, 'status'])->middleware('throttle:120,1,otp-status:');
 Route::match(['get','put'], '/admin-api/authentication', [\App\Http\Controllers\PhoneAuthController::class, 'admin'])->middleware('auth:web');
+Route::patch('/admin-api/test-phone-account', [\App\Http\Controllers\TestPhoneAccountController::class, 'update'])->middleware(['auth:web', 'throttle:5,1,test-phone-account:']);
 
 Route::post('/auth/login', [AuthSessionController::class, 'store'])->middleware('throttle:10,1');
 Route::post('/auth/register/training-center', [TrainingCenterRegistrationController::class, 'store'])->middleware('throttle:5,1');
