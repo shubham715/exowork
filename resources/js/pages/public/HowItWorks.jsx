@@ -70,10 +70,14 @@ export default function HowItWorks() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    return () => { document.title = "EXOWORK"; };
   }, []);
 
-  useEffect(() => { document.title = t("How EXOWORK works | Employers, candidates and training partners"); }, [t]);
+  useEffect(() => {
+    if (document.head.querySelector('title[data-website-title]')) return;
+    const originalTitle = document.title;
+    document.title = t("How EXOWORK works | Employers, candidates and training partners");
+    return () => { document.title = originalTitle; };
+  }, [t]);
 
   function selectRole(nextRole) {
     setSelection({ role: nextRole, index: 0 });

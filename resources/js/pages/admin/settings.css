@@ -19,6 +19,10 @@
 .auth-template-location>svg{width:25px;height:25px;flex-shrink:0;color:#168455}
 .auth-template-location p{margin:7px 0 0;line-height:1.6;font-size:13px;color:#526b60}
 .auth-template-location a{color:#166b47;text-decoration:underline;text-underline-offset:3px}
+.auth-test-phone-settings{min-width:0;margin:24px 0;padding:0;border:0}
+.auth-test-phone-settings legend{font-weight:600;color:var(--color-heading)}
+.auth-test-phone-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:0 16px}
+.auth-test-phone-fields input{min-height:46px}
 .wa-template-card.wa-auth-template{background:#f2faf6;border-color:#cce7d9}
 .wa-auth-template .wa-template-icon svg,.wa-template-icon svg,.wa-overview-icon svg{width:23px;height:23px}
 .otp-category{display:flex;gap:6px;align-items:center;color:#18734f;background:#e1f2e8;padding:6px 9px;border-radius:7px;font-size:10px;font-weight:600}

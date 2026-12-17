@@ -10,6 +10,7 @@ use App\Http\Controllers\CandidateProfileController;
 use App\Http\Controllers\AdminTrainingCenterController;
 use App\Http\Controllers\TrainingCenterRegistrationController;
 use App\Http\Controllers\CenterDashboardController;
+use App\Http\Controllers\WebsiteSeoController;
 
 Route::get('/auth/impersonation', [\App\Http\Controllers\ImpersonationController::class, 'status']);
 Route::post('/auth/impersonation/start', [\App\Http\Controllers\ImpersonationController::class, 'start'])->middleware(['auth:web', 'throttle:10,1'])->block();
@@ -54,6 +55,11 @@ Route::middleware('auth:web')->group(function () {
     Route::post('/backend-api/candidates/{code}/calls', [\App\Http\Controllers\BackendMemberController::class, 'call'])->middleware('throttle:60,1');
 });
 Route::middleware('auth:web')->group(function () {
+    Route::get('/admin-api/website-seo', [WebsiteSeoController::class, 'index']);
+    Route::post('/admin-api/website-seo', [WebsiteSeoController::class, 'save']);
+    Route::put('/admin-api/website-seo/{name}', [WebsiteSeoController::class, 'saveCrawler'])
+        ->where('name', 'robots\.txt|llms\.txt');
+
     Route::post('/admin-api/company-logos', [\App\Http\Controllers\HomepageDiscoveryController::class, 'saveLogo']);
     Route::delete('/admin-api/company-logos/{id}', [\App\Http\Controllers\HomepageDiscoveryController::class, 'deleteLogo'])->whereNumber('id');
     Route::post('/admin-api/hero-slides', [\App\Http\Controllers\HeroSlideController::class, 'save']);
@@ -233,6 +239,10 @@ Route::get('/public-api/jobs/{id}', [\App\Http\Controllers\JobEngagementControll
 Route::view('/jobs/{id}', 'app')->whereNumber('id')->name('jobs.public');
 Route::get('/public-api/hero-slides', [\App\Http\Controllers\HeroSlideController::class, 'index']);
 Route::get('/public-api/hero-slides/{id}/image', [\App\Http\Controllers\HeroSlideController::class, 'image'])->whereNumber('id')->name('hero-slide.image');
+
+Route::get('/{name}', [WebsiteSeoController::class, 'crawler'])->where('name', 'robots\.txt|llms\.txt');
+Route::get('/website-custom.css', [WebsiteSeoController::class, 'css'])->name('website-seo.css');
+Route::get('/website-favicon.png', [WebsiteSeoController::class, 'favicon'])->name('website-seo.favicon');
 
 Route::get('/admin/{path?}', function (\Illuminate\Http\Request $request) {
     if (!\Illuminate\Support\Facades\Auth::guard('web')->check()) {

@@ -1,9 +1,9 @@
 import {ImpersonationProvider} from './components/Impersonation.jsx';
 import {LanguageSelector, LocaleProvider} from './i18n/LocaleProvider.jsx';
 import "./bootstrap.js";
-import React from "react";
+import React, { useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, useLocation } from "react-router-dom";
 import App from "./App.jsx";
 import "./design-tokens.css";
 import "./styles.css";
@@ -21,6 +21,25 @@ import "./data-tables.css";
 import "./scrollbars.css";
 import "./admin-typography.css";
 
+function WebsiteShell() {
+  const { pathname } = useLocation();
+  const renderedScope = document.documentElement.dataset.publicWebsite;
+  let normalizedPath = pathname.replace(/^\/+|\/+$/g, '');
+  try {
+    normalizedPath = decodeURIComponent(normalizedPath);
+  } catch {
+    // Keep malformed URLs in their original form.
+  }
+  const publicWebsite = /^(?:how-it-works|jobs(?:\/[^/]+)?)?$/.test(normalizedPath);
+  const reload = renderedScope !== undefined && (renderedScope === 'true') !== publicWebsite;
+
+  useEffect(() => {
+    if (reload) window.location.reload();
+  }, [reload]);
+
+  return reload ? null : <LocaleProvider><LanguageSelector placement="floating" /><ImpersonationProvider><App /></ImpersonationProvider></LocaleProvider>;
+}
+
 createRoot(document.getElementById("root")).render(
   <BrowserRouter
     future={{
@@ -28,7 +47,7 @@ createRoot(document.getElementById("root")).render(
       v7_startTransition: true,
     }}
   >
-    <LocaleProvider><LanguageSelector placement="floating" /><ImpersonationProvider><App /></ImpersonationProvider></LocaleProvider>
+    <WebsiteShell />
   </BrowserRouter>,
 );
 import "./pages/center/center-workspace-pages.css";

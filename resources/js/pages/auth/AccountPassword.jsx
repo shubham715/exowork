@@ -1,12 +1,13 @@
 import React, {useEffect, useRef, useState} from 'react';
 import axios from 'axios';
-import {ArrowLeft, Eye, EyeOff} from 'lucide-react';
+import {ArrowLeft, Eye, EyeOff, KeyRound, LockKeyhole, Mail} from 'lucide-react';
 import {Link, Navigate, useNavigate, useParams, useSearchParams} from 'react-router-dom';
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import {PUBLIC_LOGIN_ROLES} from '../../features/auth/authConfig.js';
 import {carryCandidateJobDestination} from '../../features/auth/candidateJobDestination.mjs';
 import AccountCodeForm, {accountCodeError} from '../../features/auth/components/AccountCodeForm.jsx';
 import AuthLayout from '../../features/auth/components/AuthLayout.jsx';
+import {WhatsAppIcon} from '../../features/auth/components/PhoneVerification.jsx';
 
 export default function AccountPassword() {
     const {role} = useParams();
@@ -63,7 +64,9 @@ function PasswordRecovery({role}) {
     return <AuthLayout>
         <section className="login-form public-login-method">
                 <Link className="login-back" to={loginUrl}><ArrowLeft />{t('Back to login')}</Link>
-                <h2>{t(token ? 'Choose a new password' : 'Reset your password')}</h2>
+                <div className="auth-step-heading"><span className="auth-step-icon"><LockKeyhole aria-hidden="true" /></span>
+                    <h2>{t(token ? 'Choose a new password' : 'Reset your password')}</h2>
+                </div>
                 {token ? <form className="account-code-form" onSubmit={save} noValidate aria-busy={busy}>
                     <p>{t('Choose a password with at least 8 characters.')}</p>
                     <label htmlFor="reset-password">{t('New password')}</label>
@@ -82,14 +85,14 @@ function PasswordRecovery({role}) {
                         setToken(''); setError(''); setExpired(false); setPassword(''); setConfirmation('');
                     }}>{t('Get a new code')}</button> :
                         <button className="btn primary block" type="submit" disabled={busy}>
-                            {t(busy ? 'Please wait…' : 'Save password')}
+                            <KeyRound size={18} aria-hidden="true" />{t(busy ? 'Please wait…' : 'Save password')}
                         </button>}
                 </form> : <>
                     <p>{t('Where should we send your code?')}</p>
                     <div className="auth-methods" role="group" aria-label={t('Send code by')}>
                         {[['email', 'Email'], ['whatsapp', 'WhatsApp']].map(([id, label]) =>
                             <button key={id} type="button" className="btn ghost" aria-pressed={channel === id}
-                                onClick={() => setChannel(id)}>{t(label)}</button>)}
+                                onClick={() => setChannel(id)}>{id === 'email' ? <Mail size={18} aria-hidden="true" /> : <WhatsAppIcon size={18} />}{t(label)}</button>)}
                     </div>
                     <AccountCodeForm key={channel} role={role} channel={channel} purpose="reset" onVerified={data => setToken(data.reset_token)} />
                 </>}

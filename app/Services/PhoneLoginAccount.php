@@ -6,6 +6,21 @@ use Illuminate\Support\Facades\DB;
 
 class PhoneLoginAccount
 {
+    public function latestTestAccountPhone(string $phone, string $role): ?string
+    {
+        if ($role === 'candidate') {
+            return Candidate::where('test_phone', $phone)->whereNull('deleted_at')->where('whatsapp', 'like', '0%')
+                ->latest('id')->value('whatsapp');
+        }
+
+        $roleKey = PublicAccount::USER_ROLES[$role];
+
+        return User::where('test_phone', $phone)->where('phone', 'like', '0%')
+            ->whereIn('id', DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
+                ->where('roles.key', $roleKey)->select('user_roles.user_id'))
+            ->latest('id')->value('phone');
+    }
+
     public function resolveRole(string $phone, string $preferred): ?string
     {
         foreach (array_unique([$preferred, 'candidate', 'employer', 'center']) as $role) {

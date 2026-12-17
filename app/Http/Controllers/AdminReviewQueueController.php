@@ -67,7 +67,7 @@ class AdminReviewQueueController extends Controller
             'items' => $items->sort(function ($a, $b) {
                 return ($b['unread'] <=> $a['unread']) ?: strcmp($b['version'], $a['version']);
             })->take(12)->values(),
-            'permissions' => [...$permissions, 'manage_centers' => $request->user()->hasPermission('partners.manage'), 'manage_employers' => $request->user()->hasPermission('employers.manage')],
+            'permissions' => [...$permissions, 'manage_centers' => $request->user()->hasPermission('partners.manage'), 'manage_employers' => $request->user()->hasPermission('employers.manage'), 'manage_website_seo' => WebsiteSeoController::canManage($request)],
             'user' => ['name' => $request->user()->name, 'email' => $request->user()->email],
         ])->header('Cache-Control', 'no-store, private');
     }

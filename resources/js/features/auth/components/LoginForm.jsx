@@ -4,9 +4,9 @@ import AuthAccountPrompt from './AuthAccountPrompt.jsx';
 import AuthSettingsStatus from './AuthSettingsStatus.jsx';
 import AccountCodeForm from './AccountCodeForm.jsx';
 import {useValidationFocus} from '../useValidationFocus.js';
-import PhoneVerification from './PhoneVerification.jsx';
+import PhoneVerification, {WhatsAppIcon} from './PhoneVerification.jsx';
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, LockKeyhole, Mail, UsersRound } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { validateLogin } from "../validation.js";
 import { candidateJobDestination, carryCandidateJobDestination } from '../candidateJobDestination.mjs';
@@ -99,11 +99,13 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
         <ArrowLeft />{t(" Back to home")}</Link>
       }
       {admin && <span className="section-kicker">{backend ? t("BACKEND PORTAL") : t("ADMIN PORTAL")}</span>}
-      <h2 className={admin ? 'admin-h2' : undefined}>{admin ? t(backend ? 'Backend member sign in' : 'Admin sign in') : t('Log in with password')}</h2>
+      {admin ? <h2 className="admin-h2">{t(backend ? 'Backend member sign in' : 'Admin sign in')}</h2> :
+        <div className="auth-step-heading"><span className="auth-step-icon"><KeyRound aria-hidden="true" /></span><h2>{t('Log in with password')}</h2></div>}
       {admin ? <p>{t('Use your authorized EXOWORK operations account.')}</p> :
-        state?.passwordChanged && <p className="auth-notice success" role="status">
-          <CheckCircle2 size={18} aria-hidden="true" />{t('Password changed successfully. Log in with your new password.')}
-        </p>}
+        state?.passwordChanged && <div className="auth-result" role="status">
+          <span className="auth-result-icon"><CheckCircle2 aria-hidden="true" /></span>
+          <div><strong>{t('Password changed')}</strong><p>{t('Log in with your new password.')}</p></div>
+        </div>}
 
       {admin && (
         <div className="admin-access-note">
@@ -173,7 +175,7 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
 
   return <div className="login-form public-login-method">
     {activeMethod === 'password' ? passwordForm : activeMethod === 'email' ? <>
-      <h2>{t('Log in with email')}</h2>
+      <div className="auth-step-heading"><span className="auth-step-icon"><Mail aria-hidden="true" /></span><h2>{t('Log in with email')}</h2></div>
       <AccountCodeForm role={role.id} purpose="login" channel="email" onVerified={finishVerification} />
     </> : authSettings ? <PhoneVerification role={role.id} purpose="login" onVerified={finishVerification} /> :
       <AuthSettingsStatus mode="sign-in" error={settingsError ? t(settingsError) : ''} onRetry={loadSettings} />}
@@ -184,13 +186,13 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
       </button>
     </>}
     {activeMethod !== 'whatsapp' && <div className="auth-alternative-links">
-      {activeMethod === 'email' ? <button type="button" onClick={() => changeMethod('password')}>{t('Log in with password')}</button> :
-        <button type="button" disabled={submitting} onClick={() => changeMethod('email')}>{t('Log in with an email code')}</button>}
+      {activeMethod === 'email' ? <button type="button" onClick={() => changeMethod('password')}><KeyRound aria-hidden="true" />{t('Log in with password')}</button> :
+        <button type="button" disabled={submitting} onClick={() => changeMethod('email')}><Mail aria-hidden="true" />{t('Log in with an email code')}</button>}
       {activeMethod === 'email' && authSettings?.login_enabled !== false && <button type="button" onClick={() => changeMethod('whatsapp')}>
-        {t('Log in with WhatsApp')}
+        <WhatsAppIcon />{t('Log in with WhatsApp')}
       </button>}
     </div>}
     <AuthAccountPrompt role={role.id} />
-    <button type="button" className="auth-change-role" onClick={onChangeRole}>{t('Change account type')}</button>
+    <button type="button" className="auth-change-role" onClick={onChangeRole}><UsersRound size={16} aria-hidden="true" />{t('Change account type')}</button>
   </div>;
 }

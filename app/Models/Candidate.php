@@ -11,7 +11,7 @@ class Candidate extends Authenticatable
 
     protected $guarded = ['id', 'candidate_code'];
 
-    protected $hidden = ['password', 'remember_token', 'aadhaar_number', 'registration_ip', 'import_data'];
+    protected $hidden = ['password', 'remember_token', 'aadhaar_number', 'registration_ip', 'import_data', 'test_phone'];
 
     public function scopeVisibleInListings($query)
     {

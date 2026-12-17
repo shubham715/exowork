@@ -15,6 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->encryptCookies(except: ['exowork_locale']);
+        $middleware->trimStrings(except: [
+            fn (\Illuminate\Http\Request $request) => $request->is('admin-api/website-seo', 'admin-api/website-seo/*'),
+        ]);
         $middleware->prependToGroup('web', SetLocale::class);
         $middleware->prependToGroup('api', SetLocale::class);
         $middleware->append(ApplyCommunicationSettings::class);

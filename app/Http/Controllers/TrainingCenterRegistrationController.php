@@ -13,7 +13,8 @@ class TrainingCenterRegistrationController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
-        app(\App\Services\AuthVerification::class)->requireRegistration($request, 'center', (string)$request->input('phone'));
+        $verification = app(\App\Services\AuthVerification::class);
+        $testAccountPhone = $verification->requireRegistration($request, 'center', (string) $request->input('phone'));
         $data = $request->validate([
             'organization_name' => ['nullable', 'string', 'max:255'],
             'center_name' => ['required', 'string', 'max:255'],
@@ -25,15 +26,17 @@ class TrainingCenterRegistrationController extends Controller
         ]);
 
         $data['organization_name'] = $data['organization_name'] ?? $data['center_name'];
-        $userId = DB::transaction(function () use ($data) {
+        $userId = DB::transaction(function () use ($data, $testAccountPhone) {
+            $accountPhone = $testAccountPhone ?? $data['phone'];
             $userId = DB::table('users')->insertGetId([
-                'name' => $data['organization_name'], 'email' => strtolower($data['email']), 'phone' => $data['phone'],
+                'name' => $data['organization_name'], 'email' => strtolower($data['email']), 'phone' => $accountPhone,
+                'test_phone' => $testAccountPhone === null ? null : $data['phone'],
                 'password' => Hash::make($data['password']), 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
             ]);
             $centerId = DB::table('training_centers')->insertGetId([
                 'training_partner_id' => null,
                 'code' => 'EXO-CTR-'.str_pad((string) (DB::table('training_centers')->max('id') + 1), 4, '0', STR_PAD_LEFT),
-                'name' => $data['center_name'], 'spoc_phone' => $data['phone'], 'spoc_email' => strtolower($data['email']), 'state' => $data['state'], 'district' => $data['district'], 'status' => 'pending',
+                'name' => $data['center_name'], 'spoc_phone' => $accountPhone, 'spoc_email' => strtolower($data['email']), 'state' => $data['state'], 'district' => $data['district'], 'status' => 'pending',
                 'onboarding_step' => 0, 'created_at' => now(), 'updated_at' => now(),
             ]);
             $roleId = DB::table('roles')->where('key', 'training_partner')->value('id');
@@ -44,7 +47,7 @@ class TrainingCenterRegistrationController extends Controller
         });
         Auth::guard('candidate')->logout();
         Auth::guard('web')->loginUsingId($userId);
-        app(\App\Services\AuthVerification::class)->consume($request);
+        $verification->consume($request);
         $request->session()->regenerate();
         return response()->json(['destination' => '/center/onboarding', 'csrf_token' => csrf_token()], 201);
     }

@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import axios from 'axios';
-import {ArrowRight} from 'lucide-react';
+import {ArrowRight, Inbox, Mail, RotateCw, ShieldCheck} from 'lucide-react';
 import {useTranslation} from '../../../i18n/LocaleProvider.jsx';
 import {WhatsAppIcon} from './PhoneVerification.jsx';
 
@@ -105,12 +105,18 @@ export default function AccountCodeForm({role, channel, purpose, onVerified}) {
 
     return <form className="account-code-form" onSubmit={submit} noValidate aria-busy={busy}>
         {challenge ? <>
-            <p role="status">{isEmail
-                ? t('If {contact} is on your account, check your inbox and spam folder for a 6-digit code.', {contact})
-                : t('If +91 {contact} is on your account, check WhatsApp for a 6-digit code.', {contact})}</p>
+            <div className="auth-result" id="account-code-notice" role="status">
+                <span className="auth-result-icon">{isEmail ? <Inbox aria-hidden="true" /> : <WhatsAppIcon />}</span>
+                <div>
+                    <strong>{t(isEmail ? 'Check your email' : 'Check your WhatsApp')}</strong>
+                    <p>{isEmail
+                        ? t('If {contact} is on your account, check your inbox and spam folder for a 6-digit code.', {contact})
+                        : t('If +91 {contact} is on your account, check WhatsApp for a 6-digit code.', {contact})}</p>
+                </div>
+            </div>
             <label>{t('Verification code')}
-                <input key="code" ref={input} value={code} inputMode="numeric" autoComplete="one-time-code"
-                    aria-describedby={error ? 'account-code-error' : undefined} aria-invalid={Boolean(error)}
+                <input className="auth-code-input" key="code" ref={input} value={code} inputMode="numeric" autoComplete="one-time-code"
+                    aria-describedby={error ? 'account-code-error' : 'account-code-notice'} aria-invalid={Boolean(error)}
                     onChange={event => {setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); setError('');}} />
             </label>
         </> : <label>{t(isEmail ? 'Registered email address' : 'WhatsApp mobile number')}
@@ -124,14 +130,14 @@ export default function AccountCodeForm({role, channel, purpose, onVerified}) {
         {error && <p id="account-code-error" className="auth-notice error" role="alert">{t(error)}</p>}
         <button className={`btn primary block${!challenge && !isEmail ? ' whatsapp-button' : ''}`} type="submit"
             disabled={busy || (challenge ? code.length !== 6 || expired : wait > 0)}>
-            {!challenge && !isEmail && <WhatsAppIcon />}
+            {challenge ? <ShieldCheck size={18} aria-hidden="true" /> : isEmail ? <Mail size={18} aria-hidden="true" /> : <WhatsAppIcon />}
             {busy ? t('Please wait…') : challenge ? t(purpose === 'login' ? 'Log in' : 'Check code') : wait
                 ? t('Try again in {seconds}s', {seconds: wait}) : t(isEmail ? 'Email me a code' : 'Send code on WhatsApp')}
-            {!busy && <ArrowRight size={18} />}
+            {!busy && <ArrowRight size={18} aria-hidden="true" />}
         </button>
         {challenge && <div className="otp-actions">
             <button type="button" disabled={busy || wait > 0} onClick={send}>
-                {wait ? t('Resend code in {seconds}s', {seconds: wait}) : t('Resend code')}
+                <RotateCw size={16} aria-hidden="true" />{wait ? t('Resend code in {seconds}s', {seconds: wait}) : t('Resend code')}
             </button>
             <button type="button" disabled={busy} onClick={() => {setChallenge(''); setCode(''); setError(''); setWait(0);}}>
                 {t(isEmail ? 'Change email' : 'Change number')}

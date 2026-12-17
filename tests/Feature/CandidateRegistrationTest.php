@@ -25,6 +25,48 @@ class CandidateRegistrationTest extends TestCase
         $this->seed(CandidateMasterDataSeeder::class);
     }
 
+    public function test_reusing_a_test_phone_preserves_candidate_drafts_and_opens_the_latest_account(): void
+    {
+        $this->app->instance('env', 'local');
+        config(['app.url' => 'http://localhost']);
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->withCredentials();
+        $phone = $this->validPayload()['whatsapp'];
+        app(\App\Services\CommunicationSettings::class)->save('authentication', ['test_phone_numbers' => [$phone]]);
+        $this->mock(\App\Services\WhatsAppOtpSender::class)->shouldNotReceive('send');
+
+        foreach (['Asha', 'Diya'] as $name) {
+            $this->travel(61)->seconds();
+            $challenge = $this->postJson('/auth/otp/send', ['phone' => $phone, 'role' => 'candidate', 'purpose' => 'registration'])
+                ->assertOk()->json('challenge_id');
+            $this->withCookie(config('session.cookie'), session()->getId());
+            $token = $this->postJson('/auth/otp/verify', ['challenge_id' => $challenge, 'code' => '123456'])
+                ->assertOk()->assertJsonPath('phone', $phone)->json('verification_token');
+            $this->getJson('/auth/candidate-progress')->assertOk()->assertJsonPath('draft', null);
+            $this->putJson('/auth/candidate-progress', ['data' => ['firstName' => $name], 'last_step' => 2])
+                ->assertOk()->assertJsonPath('draft.data.whatsapp', $phone);
+            $this->getJson('/auth/registration-session?role=candidate')
+                ->assertOk()->assertJsonPath('proof.registration_url', '/register/candidate?step=2');
+            $this->postJson('/api/candidates', array_replace($this->validPayload(), [
+                'first_name' => $name, 'email' => strtolower($name).'@example.test', 'aadhaar_number' => null,
+                'verification_token' => $token,
+            ]))->assertCreated();
+            $this->withCookie(config('session.cookie'), session()->getId());
+            $this->postJson('/auth/logout')->assertOk();
+        }
+
+        $this->assertCount(2, Candidate::where('test_phone', $phone)->pluck('whatsapp')->unique());
+        $this->assertDatabaseMissing('candidates', ['whatsapp' => $phone]);
+        $this->assertDatabaseCount('candidate_drafts', 0);
+        $this->travel(61)->seconds();
+        $challenge = $this->postJson('/auth/otp/send', ['phone' => $phone, 'role' => 'candidate', 'purpose' => 'login'])
+            ->assertOk()->json('challenge_id');
+        $this->withCookie(config('session.cookie'), session()->getId());
+        $this->postJson('/auth/otp/verify', ['challenge_id' => $challenge, 'code' => '123456'])
+            ->assertOk()->assertJsonPath('destination', '/candidate/opportunities');
+        $this->assertAuthenticatedAs(Candidate::where('email', 'diya@example.test')->firstOrFail(), 'candidate');
+    }
+
     public function test_registration_stores_coordinates(): void
     {
         $payload = array_merge($this->validPayload(), ['latitude' => 26.9124, 'longitude' => 75.7873, 'google_place_id' => 'example-place', 'location_source' => 'google_places', 'relocation_preference' => 'Yes - within state', 'preferred_locations' => ['Jaipur, Rajasthan', 'Ajmer, Rajasthan']]);

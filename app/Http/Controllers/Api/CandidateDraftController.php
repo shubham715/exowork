@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveCandidateDraftRequest;
 use App\Models\CandidateDraft;
+use App\Services\AuthVerification;
+use App\Services\CandidateProgress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -14,12 +16,14 @@ class CandidateDraftController extends Controller
     private function progressIdentity(\Illuminate\Http\Request $request): array
     {
         $token = $request->session()->get('registration_verifications.candidate');
-        $proof = $token ? \Illuminate\Support\Facades\Cache::get('registration-proof:'.hash('sha256', $token)) : null;
-        abort_unless($proof && $proof['role'] === 'candidate', 401, 'Verify your mobile number to resume registration.');
-        abort_if(app(\App\Services\AuthVerification::class)->phoneIsRegistered($proof['phone']), 409, 'Your profile is already registered. Please log in.');
+        $verification = app(AuthVerification::class);
+        $proof = $verification->registrationProof($request, 'candidate', $token);
+        abort_unless($proof, 401, 'Verify your mobile number to resume registration.');
+        abort_if($verification->phoneIsRegistered($proof['phone']), 409, 'Your profile is already registered. Please log in.');
         \Illuminate\Support\Facades\Cache::put('registration-proof:'.hash('sha256', $token), $proof, now()->addHours(2));
         $scope = $request->validate(['invite_token' => ['nullable', 'string', 'max:2048']])['invite_token'] ?? '';
-        return [hash_hmac('sha256', 'candidate-progress:'.$proof['phone'].':'.$scope, config('app.key')), $proof['phone']];
+        $accountPhone = $proof['test_account_phone'] ?? $proof['phone'];
+        return [hash_hmac('sha256', 'candidate-progress:'.$accountPhone.':'.$scope, config('app.key')), $proof['phone'], CandidateProgress::phoneHash($accountPhone)];
     }
 
     private function photoUrl(\Illuminate\Http\Request $request, ?CandidateDraft $draft): ?string
@@ -30,7 +34,7 @@ class CandidateDraftController extends Controller
 
     public function photo(\Illuminate\Http\Request $request)
     {
-        [$hash, $phone] = $this->progressIdentity($request);
+        [$hash, $phone, $phoneHash] = $this->progressIdentity($request);
         $draft = CandidateDraft::where('token_hash', $hash)->where('expires_at', '>', now())->first();
         if ($request->isMethod('get')) {
             abort_unless($draft?->photo_path && \Illuminate\Support\Facades\Storage::exists($draft->photo_path), 404);
@@ -43,7 +47,7 @@ class CandidateDraftController extends Controller
         }
         $request->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'], 'name' => ['nullable', 'string', 'max:160']]);
         $bytes = app(\App\Services\ProfilePhoto::class)->thumbnail($request->file('photo'));
-        $draft ??= CandidateDraft::updateOrCreate(['token_hash' => $hash], ['phone_hash' => \App\Services\CandidateProgress::phoneHash($phone), 'payload' => ['whatsapp' => $phone], 'last_step' => 1, 'expires_at' => now()->addDays(30)]);
+        $draft ??= CandidateDraft::updateOrCreate(['token_hash' => $hash], ['phone_hash' => $phoneHash, 'payload' => ['whatsapp' => $phone], 'last_step' => 1, 'expires_at' => now()->addDays(30)]);
         $name = Str::slug((string) $request->input('name')) ?: 'candidate';
         $path = app(\App\Services\ProfilePhoto::class)->store($bytes, 'candidate-drafts/'.$hash.'/'.$name.'-draft-'.$draft->id.'-'.Str::uuid().'-profile.jpg');
         $old = $draft->photo_path;
@@ -55,12 +59,12 @@ class CandidateDraftController extends Controller
 
     public function progress(\Illuminate\Http\Request $request): JsonResponse
     {
-        [$hash, $phone] = $this->progressIdentity($request);
+        [$hash, $phone, $phoneHash] = $this->progressIdentity($request);
         $draft = CandidateDraft::where('token_hash', $hash)->where('expires_at', '>', now())->first();
         if ($request->isMethod('put')) {
             $validated = $request->validate(['data' => ['required', 'array'], 'last_step' => ['required', 'integer', 'between:1,5']]);
             $draft = CandidateDraft::updateOrCreate(['token_hash' => $hash], [
-                'phone_hash' => \App\Services\CandidateProgress::phoneHash($phone),
+                'phone_hash' => $phoneHash,
                 'payload' => [...Arr::only($validated['data'], [...self::ALLOWED_FIELDS, 'aadhaar']), 'whatsapp' => $phone, '_invite_token' => (string) $request->input('invite_token', '')],
                 'last_step' => $validated['last_step'], 'registration_source' => 'public', 'expires_at' => now()->addDays(30),
             ]);

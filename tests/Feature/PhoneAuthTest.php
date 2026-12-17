@@ -8,6 +8,110 @@ use App\Models\User;
 use Database\Seeders\PlatformRolesSeeder;
 class PhoneAuthTest extends TestCase {
  use RefreshDatabase;
+
+ public function test_admin_can_configure_up_to_three_unused_test_phones_locally(): void
+ {
+  $this->localPhoneTesting();
+  $this->seed(\Database\Seeders\LocalSuperAdminSeeder::class);
+  $this->actingAs(User::where('email', 'exowork@gmail.com')->firstOrFail());
+  User::factory()->create(['phone' => '9876543210']);
+
+  $this->putJson('/admin-api/authentication', ['test_phone_numbers' => ['9876543210']])
+   ->assertUnprocessable()->assertJsonValidationErrors('test_phone_numbers.0');
+  $this->putJson('/admin-api/authentication', ['test_phone_numbers' => ['9876543211', '9876543211']])
+   ->assertUnprocessable()->assertJsonValidationErrors('test_phone_numbers.1');
+  $this->putJson('/admin-api/authentication', ['test_phone_numbers' => ['9876543211', '9876543212', '9876543213', '9876543214']])
+   ->assertUnprocessable()->assertJsonValidationErrors('test_phone_numbers');
+  $this->putJson('/admin-api/authentication', ['test_phone_numbers' => ['9876543211', '9876543212', '9876543213'], 'test_phone_send_whatsapp' => true])
+   ->assertOk()->assertJsonPath('test_phone_send_whatsapp', true);
+  $this->getJson('/auth/settings')->assertExactJson(['login_enabled' => true, 'registration_enabled' => true]);
+  $this->putJson('http://exowork.example.test/admin-api/authentication', ['test_phone_send_whatsapp' => false])->assertForbidden();
+ }
+
+ public function test_test_phone_can_register_repeatedly_and_log_in_to_the_selected_role(): void
+ {
+  $this->localPhoneTesting();
+  $this->seed(PlatformRolesSeeder::class);
+  $phone = '9876543211';
+  app(CommunicationSettings::class)->save('authentication', ['test_phone_numbers' => [$phone]]);
+  $this->mock(\App\Services\WhatsAppOtpSender::class)->shouldNotReceive('send');
+
+  foreach (['first', 'second'] as $account) {
+   $token = $this->verifyTestPhone($phone, 'center', 'registration')->assertOk()->json('verification_token');
+   $this->getJson('/auth/registration-session?role=center')
+    ->assertJsonPath('proof.phone', $phone)->assertJsonMissingPath('proof.test_account_phone');
+   $this->postJson('/auth/register/training-center', [
+    'center_name' => 'Test Center '.$account, 'email' => $account.'@example.test', 'phone' => $phone,
+    'password' => 'SecurePass123', 'password_confirmation' => 'SecurePass123', 'state' => 'Delhi',
+    'district' => 'Central', 'verification_token' => $token,
+   ])->assertCreated();
+   $this->withCookie(config('session.cookie'), session()->getId());
+   $this->postJson('/auth/logout')->assertOk();
+  }
+  $token = $this->verifyTestPhone($phone, 'employer', 'registration')->assertOk()->json('verification_token');
+  $this->postJson('/auth/register/employer', [
+   'account_name' => 'Test Owner', 'name' => 'Test Employer', 'legal_name' => 'Test Employer Ltd',
+   'email' => 'employer@example.test', 'phone' => $phone, 'password' => 'SecurePass123',
+   'password_confirmation' => 'SecurePass123', 'terms_accepted' => true, 'privacy_accepted' => true,
+   'verification_token' => $token,
+  ])->assertCreated();
+  $this->withCookie(config('session.cookie'), session()->getId());
+  $this->postJson('/auth/logout')->assertOk();
+  $this->assertCount(3, User::where('test_phone', $phone)->pluck('phone')->unique());
+  $this->assertDatabaseMissing('users', ['phone' => $phone]);
+  $this->postJson('/auth/otp/send', ['phone' => $phone, 'role' => 'candidate', 'purpose' => 'login'])
+   ->assertUnprocessable()->assertJsonPath('code', 'ACCOUNT_NOT_FOUND');
+  $this->verifyTestPhone($phone, 'center', 'login')->assertOk()->assertJsonPath('destination', '/center/onboarding');
+  $this->assertAuthenticatedAs(User::where('email', 'second@example.test')->firstOrFail(), 'web');
+  $this->postJson('/auth/logout')->assertOk();
+  $this->verifyTestPhone($phone, 'employer', 'login')->assertOk()->assertJsonPath('destination', '/employer/dashboard');
+  $this->assertAuthenticatedAs(User::where('email', 'employer@example.test')->firstOrFail(), 'web');
+ }
+
+ public function test_whatsapp_can_send_the_fixed_code_and_removing_the_number_revokes_the_challenge(): void
+ {
+  $this->localPhoneTesting();
+  config(['whatsapp.dev_mode' => true]);
+  $phone = '9876543211';
+  $settings = ['test_phone_numbers' => [$phone], 'test_phone_send_whatsapp' => true];
+  app(CommunicationSettings::class)->save('authentication', $settings);
+  $this->mock(\App\Services\WhatsAppOtpSender::class)->shouldReceive('send')->twice()
+   ->with($phone, 'registration', '123456')->andReturn(100);
+
+  $challenge = $this->postJson('/auth/otp/send', ['phone' => $phone, 'role' => 'candidate', 'purpose' => 'registration'])
+   ->assertOk()->assertJsonPath('delivery_status', 'accepted')->json('challenge_id');
+  $this->withCookie(config('session.cookie'), session()->getId());
+  $this->postJson('/auth/otp/verify', ['challenge_id' => $challenge, 'code' => '123456'])
+   ->assertOk()->assertJsonPath('phone', $phone);
+
+  $this->travel(61)->seconds();
+  $challenge = $this->postJson('/auth/otp/send', ['phone' => $phone, 'role' => 'candidate', 'purpose' => 'registration'])
+   ->assertOk()->json('challenge_id');
+  $this->withCookie(config('session.cookie'), session()->getId());
+  app(CommunicationSettings::class)->save('authentication', ['test_phone_numbers' => []]);
+  $this->postJson('/auth/otp/verify', ['challenge_id' => $challenge, 'code' => '123456'])->assertUnprocessable();
+ }
+
+ private function localPhoneTesting(): void
+ {
+  $this->app->instance('env', 'local');
+  config(['app.url' => 'http://localhost']);
+  $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+  $this->withCredentials();
+ }
+
+ private function verifyTestPhone(string $phone, string $role, string $purpose): \Illuminate\Testing\TestResponse
+ {
+  $this->travel(61)->seconds();
+  $challenge = $this->postJson('/auth/otp/send', compact('phone', 'role', 'purpose'))
+   ->assertOk()->assertJsonPath('delivery_status', 'delivered')->json('challenge_id');
+
+  $this->withCookie(config('session.cookie'), session()->getId());
+  $response = $this->postJson('/auth/otp/verify', ['challenge_id' => $challenge, 'code' => '123456']);
+  $this->withCookie(config('session.cookie'), session()->getId());
+
+  return $response;
+ }
  public function test_access_switches_and_template_settings_save_independently(): void {
   $this->seed(\Database\Seeders\LocalSuperAdminSeeder::class);
   $this->actingAs(User::where('email','exowork@gmail.com')->firstOrFail());

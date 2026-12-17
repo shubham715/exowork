@@ -1,0 +1,96 @@
+.seo-layout,
+.seo-fields {
+  display: grid;
+  gap: 16px;
+}
+
+.seo-card {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  padding: 24px;
+}
+
+.seo-grid,
+.seo-file-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.seo-grid {
+  align-items: start;
+}
+
+.seo-card fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.seo-card legend {
+  margin-bottom: 12px;
+  color: var(--color-heading);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.seo-card fieldset > p {
+  margin: 0 0 16px;
+}
+
+.seo-card .field-label {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.seo-card .field-label :is(input, textarea) {
+  min-height: 46px;
+  width: 100%;
+}
+
+.seo-card .seo-code textarea {
+  font-family: ui-monospace, monospace;
+  resize: vertical;
+}
+
+.seo-card .field-error {
+  font-size: 12px;
+}
+
+.seo-favicon {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.seo-reset,
+.seo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.seo-actions {
+  align-self: end;
+}
+
+.seo-actions p {
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .seo-grid,
+  .seo-file-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seo-card {
+    padding: 18px;
+  }
+}

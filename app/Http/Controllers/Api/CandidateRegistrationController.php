@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCandidateRequest;
 use App\Models\Candidate;
 use App\Models\CandidateDraft;
+use App\Services\AuthVerification;
 use App\Services\CandidateMasterData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Arr;
@@ -17,8 +18,13 @@ class CandidateRegistrationController extends Controller
 {
     public function store(StoreCandidateRequest $request): JsonResponse
     {
-        app(\App\Services\AuthVerification::class)->requireRegistration($request, 'candidate', (string)$request->input('whatsapp'));
+        $verification = app(AuthVerification::class);
+        $testAccountPhone = $verification->requireRegistration($request, 'candidate', (string) $request->input('whatsapp'));
         [$validated, $languageIds] = CandidateMasterData::resolve($request->validated());
+        if ($testAccountPhone !== null) {
+            $validated['test_phone'] = $validated['whatsapp'];
+            $validated['whatsapp'] = $testAccountPhone;
+        }
         $validated['age'] = (int) \Carbon\CarbonImmutable::parse($validated['date_of_birth'])->diffInYears(\Carbon\CarbonImmutable::today());
         $inviteFields = [];
         if ($request->filled('invite_token')) {
@@ -28,8 +34,8 @@ class CandidateRegistrationController extends Controller
         }
         $storedFiles = [];
         $photoBytes = $request->hasFile('photo') ? app(\App\Services\ProfilePhoto::class)->thumbnail($request->file('photo')) : null;
-        $proof = \Illuminate\Support\Facades\Cache::get('registration-proof:'.hash('sha256', (string) $request->input('verification_token')));
-        if (! $photoBytes && ($proof['role'] ?? null) === 'candidate' && ($proof['phone'] ?? null) === $validated['whatsapp']) {
+        $proof = $verification->registrationProof($request, 'candidate', (string) $request->input('verification_token'));
+        if (! $photoBytes && ($proof['test_account_phone'] ?? $proof['phone'] ?? null) === $validated['whatsapp']) {
             $hash = hash_hmac('sha256', 'candidate-progress:'.$validated['whatsapp'].':'.($validated['invite_token'] ?? ''), config('app.key'));
             $draftPhoto = CandidateDraft::where('token_hash', $hash)->where('expires_at', '>', now())->first()?->photo_path;
             if ($draftPhoto && Storage::exists($draftPhoto)) $photoBytes = Storage::get($draftPhoto);
@@ -135,7 +141,7 @@ class CandidateRegistrationController extends Controller
         $progressHash = hash_hmac('sha256', 'candidate-progress:'.$candidate->whatsapp.':'.($validated['invite_token'] ?? ''), config('app.key'));
         $progressDrafts = CandidateDraft::where('token_hash', $progressHash)->orWhere('phone_hash', \App\Services\CandidateProgress::phoneHash($candidate->whatsapp))->get();
         foreach ($progressDrafts as $progressDraft) {if ($progressDraft->photo_path) Storage::delete($progressDraft->photo_path); $progressDraft->delete();}
-        app(\App\Services\AuthVerification::class)->consume($request);
+        $verification->consume($request);
         Auth::guard('web')->logout();
         Auth::guard('candidate')->login($candidate);
         $request->session()->regenerate();

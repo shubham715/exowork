@@ -22,7 +22,8 @@ class EmployerWorkspaceController extends Controller
         ];
     }
     public function register(Request $request) {
-        app(\App\Services\AuthVerification::class)->requireRegistration($request, 'employer', (string)$request->input('phone'));
+        $verification = app(\App\Services\AuthVerification::class);
+        $testAccountPhone = $verification->requireRegistration($request, 'employer', (string) $request->input('phone'));
         $request->merge(['email' => strtolower(trim((string)$request->input('email'))), 'gstin' => ($request->filled('gstin') ? strtoupper(trim((string)$request->input('gstin'))) : null)]);
         $data = $request->validate([...$this->profileRules(),
             'industry'=>['nullable','string','max:80'], 'description'=>['nullable','string','max:5000'],
@@ -40,8 +41,12 @@ class EmployerWorkspaceController extends Controller
         $path = $request->hasFile('document') ? $request->file('document')->store('employer-documents', 'local') : null;
         if ($request->hasFile('document')) abort_unless($path, 500, 'Document could not be stored.');
         try {
-            $userId = DB::transaction(function () use ($request,$data,$path) {
-                $userId = DB::table('users')->insertGetId(['name'=>($data['account_name'] ?? $data['contact_name'] ?? $data['name']),'email'=>$data['email'],'phone'=>($data['phone'] ?? null),'password'=>Hash::make($data['password']),'status'=>'active','created_at'=>now(),'updated_at'=>now()]);
+            $userId = DB::transaction(function () use ($request,$data,$path,$testAccountPhone) {
+                if ($testAccountPhone !== null) {
+                    $data['test_phone'] = $data['phone'];
+                    $data['phone'] = $testAccountPhone;
+                }
+                $userId = DB::table('users')->insertGetId(['name'=>($data['account_name'] ?? $data['contact_name'] ?? $data['name']),'email'=>$data['email'],'phone'=>($data['phone'] ?? null),'test_phone'=>($data['test_phone'] ?? null),'password'=>Hash::make($data['password']),'status'=>'active','created_at'=>now(),'updated_at'=>now()]);
                 $profile = array_intersect_key($data, $this->profileRules()); unset($profile['document']);
                 $profile['contact_name'] = $data['contact_name'] ?? $data['account_name'];
                 $profile['contact_phone'] = $data['contact_phone'] ?? $data['phone'] ?? null;
@@ -56,7 +61,7 @@ class EmployerWorkspaceController extends Controller
                 return $userId;
             });
         } catch (\Throwable $e) { if ($path) Storage::disk('local')->delete($path); throw $e; }
-        Auth::guard('candidate')->logout(); Auth::guard('web')->loginUsingId($userId); app(\App\Services\AuthVerification::class)->consume($request);
+        Auth::guard('candidate')->logout(); Auth::guard('web')->loginUsingId($userId); $verification->consume($request);
         $request->session()->regenerate();
         return response()->json(['destination'=>'/employer/dashboard','csrf_token'=>csrf_token()],201);
     }
