@@ -95,7 +95,7 @@ class CenterCandidateController extends Controller
         if ($code && !preg_match('/^EXO-CAN-\d{6,}$/', $code)) throw \Illuminate\Validation\ValidationException::withMessages(['candidate_code' => 'Use an EXO-CAN candidate ID or leave it blank for a new candidate.']);
         $data = \Illuminate\Support\Arr::except($row, ['candidate_code']);
         foreach (['preferred_locations', 'languages'] as $field) $data[$field] = array_values(array_filter(array_map('trim', explode(';', $data[$field] ?? ''))));
-        $rules = (new \App\Http\Requests\StoreCandidateRequest)->rules();
+        $rules = (new \App\Http\Requests\StoreCandidateRequest)->candidateRules(true);
         unset($rules['date_of_birth']);
         $rules['age'] = ['required', 'integer', 'between:15,80'];
         foreach (['password', 'registration_source', 'draft_token', 'training_partner', 'training_center', 'batch_end_date', 'aadhaar_number', 'photo', 'resume', 'certificate', 'terms_accepted', 'privacy_accepted', 'location_consent', 'photo_consent', 'call_consent', 'sms_consent', 'whatsapp_consent', 'email_consent'] as $field) unset($rules[$field]);

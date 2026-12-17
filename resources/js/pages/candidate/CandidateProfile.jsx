@@ -11,7 +11,7 @@ import axios from'axios';
 import{Camera,MapPin,LocateFixed,ShieldCheck,Pencil,CheckCircle2,EyeOff,Save,BriefcaseBusiness,GraduationCap,Phone,LoaderCircle,ArrowRight,Languages}from'lucide-react';
 import{PageHead,Status}from'../../components/UI';
 import{useToast}from'../../App';
-import{useNavigate}from'react-router-dom';
+import{useNavigate,useLocation}from'react-router-dom';
 
 const optionsFor=(masters,key)=>masters?.[key]||[];
 const displayValue=(key,value)=>{
@@ -28,9 +28,9 @@ const matchingSkills=(choices,value)=>{
 
 export default function CandidateProfile(){
   const {t} = useTranslation();
-  const toast=useToast(),nav=useNavigate();
+  const toast=useToast(),nav=useNavigate(),location=useLocation();
   const[profile,setProfile]=useState(null),[form,setForm]=useState({}),[masters,setMasters]=useState(null),[districts,setDistricts]=useState([]);
-  const[edit,setEdit]=useState(false),[saving,setSaving]=useState(false),[loading,setLoading]=useState(true),[message,setMessage]=useState('');
+  const[edit,setEdit]=useState(location.state?.completeProfile?'all':false),[saving,setSaving]=useState(false),[loading,setLoading]=useState(true),[message,setMessage]=useState('');
   useEffect(()=>{let active=true;Promise.all([axios.get('/candidate-api/profile/details'),axios.get('/api/master-data')]).then(([profileResponse,masterResponse])=>{if(!active)return;const candidate=profileResponse.data.candidate;setProfile(candidate);setForm({...candidate});setMasters(masterResponse.data)}).catch(error=>{if(!active)return;if(error.response?.status===401)nav('/login',{replace:true});else setMessage('Your profile could not be loaded. Please try again.')}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[nav]);
   const stateOption=masters?.states?.find(x=>x.id===Number(form.state_id));
   useEffect(()=>{let active=true;if(!stateOption){setDistricts([]);return()=>{active=false}}axios.get(`/api/master-data/states/${encodeURIComponent(stateOption.slug)}/districts`).then(({data})=>{if(active)setDistricts(data.districts||[])}).catch(()=>{if(active)setDistricts([])});return()=>{active=false}},[stateOption?.slug]);
@@ -76,7 +76,7 @@ export default function CandidateProfile(){
     {message&&<div className="profile-error" role="alert">{message}</div>}
     <div className="profile-layout"><aside className="profile-identity-column"><section className="candidate-profile-cover">
       <div className="candidate-photo"><div className="photo-person">{profile.photo_url?<img src={profile.photo_url} alt={t("Profile")} style={{width:"100%",height:"100%",objectFit:"cover"}}/>:profile.initials||`${profile.first_name?.[0]||''}${profile.last_name?.[0]||''}`}</div></div>
-      <div><Status tone={profile.availability==='No'?'pending':'active'}>{status}</Status><h2>{profile.full_name}</h2><p>{profile.candidate_code} · {profile.preferred_industry||t("Candidate profile")}</p><span><MapPin/>{[...new Set([profile.current_location,profile.district,profile.state].filter(Boolean))].join(', ')||t("Location not provided")}</span></div>
+      <div><Status tone={profile.availability==='No'?'pending':'active'}>{status}</Status><h2>{profile.full_name||t("My profile")}</h2><p>{profile.candidate_code} · {profile.preferred_industry||t("Candidate profile")}</p><span><MapPin/>{[...new Set([profile.current_location,profile.district,profile.state].filter(Boolean))].join(', ')||t("Location not provided")}</span></div>
       <div className="cover-score"><div><span>{t("Profile completeness")}</span><b>{strength}%</b></div><progress value={strength} max="100" aria-label={t("Profile completeness")}/><small>{t("Keep your details up to date for better matches.")}</small></div>
     </section><section className="panel profile-contact-summary"><header><h3>{t("Contact details")}</h3></header><dl><div><dt>{t("Mobile number")}</dt><dd>{profile.whatsapp||t("Not provided")}</dd></div><div><dt>{t("Email address")}</dt><dd>{profile.email||t("Not provided")}</dd></div><div><dt>{t("Current location")}</dt><dd>{profile.current_location||t("Not provided")}</dd></div></dl><button className="btn ghost" onClick={()=>setEdit('personal-contact')}><Pencil size={14}/>{t("Edit personal details")}</button></section>
     <div className="profile-sidebar">
@@ -87,7 +87,7 @@ export default function CandidateProfile(){
     <div className="profile-sections">
       <section className="panel" aria-labelledby="job-preferences">{sectionHead('job-preferences','Job preferences','Where and how you want to work',BriefcaseBusiness)}<div className="panel-body profile-field-grid">
         {editing('job-preferences')?<label className="wide">{t("Preferred job locations")}<textarea placeholder={t("Enter preferred locations separated by semicolons")} rows="2" value={preferredLocations(form.preferred_locations)} onChange={e=>set('preferred_locations',e.target.value.split(';').map(x=>x.trim()).filter(Boolean))}/><small>{t("Separate locations with semicolons.")}</small></label>:field('Preferred job locations','preferred_locations','text',null,true)}
-        {editing('job-preferences')?<label>{t("Willing to relocate")}<select value={form.relocation_preference??''} onChange={e=>set('relocation_preference',e.target.value)}>{['No','Yes - within district','Yes - within state','Yes - anywhere in India'].map(x=><option key={x}>{x}</option>)}</select></label>:field('Willing to relocate','relocation_preference')}
+        {editing('job-preferences')?<label>{t("Willing to relocate")}<select value={form.relocation_preference??''} onChange={e=>set('relocation_preference',e.target.value)}><option value="">{t('Select')}</option>{['No','Yes - within district','Yes - within state','Yes - anywhere in India'].map(x=><option key={x} value={x}>{t(x)}</option>)}</select></label>:field('Willing to relocate','relocation_preference')}
         {field('Expected monthly salary','expected_monthly_salary','number')}{editing('job-preferences')?<label>{t("Available for job")}<select value={form.availability??''} onChange={e=>set('availability',e.target.value)}>{['Yes','No','Available after training'].map(x=><option key={x}>{x}</option>)}</select></label>:field('Available for job','availability')}
 
       </div></section>

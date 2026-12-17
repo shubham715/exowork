@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import axios from 'axios';
 import {KeyRound, Mail, MessageCircle, Save, X} from 'lucide-react';
-import {WorkspaceAction as Action} from './WorkspaceUI.jsx';
+import {WorkspaceAction as Action, WorkspaceHeader} from './WorkspaceUI.jsx';
 import {useTranslation} from '../i18n/LocaleProvider.jsx';
 
 const url = '/auth/profile-password';
@@ -16,10 +16,18 @@ const errors = {
     delivery: 'Could not send the code. Try again later or choose another method.',
 };
 
-export default function ProfilePassword() {
+export function ProfilePasswordPage() {
+    const {t} = useTranslation();
+    return <>
+        <WorkspaceHeader title={t('Password')}/>
+        <ProfilePassword initiallyOpen/>
+    </>;
+}
+
+export default function ProfilePassword({initiallyOpen = false}) {
     const {t, intlLocale} = useTranslation();
     const [account, setAccount] = useState(null);
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(initiallyOpen);
     const [busy, setBusy] = useState(false);
     const [sent, setSent] = useState('');
     const [error, setError] = useState('');
@@ -34,17 +42,26 @@ export default function ProfilePassword() {
 
     useEffect(() => {
         const controller = new AbortController();
-        axios.get(url, {signal: controller.signal}).then(({data}) => setAccount(data))
-            .catch(e => {
-                if (!controller.signal.aborted && e.response?.status !== 403)
+        axios.get(url, {signal: controller.signal})
+            .then(({data}) => {
+                if (typeof data?.has_password !== 'boolean' || !Array.isArray(data.channels)) {
                     setError('Could not load password settings.');
+                    return;
+                }
+                setAccount(data);
+            })
+            .catch(e => {
+                if (controller.signal.aborted) return;
+                setError(e.response?.status === 403
+                    ? 'Password settings are unavailable in this session. Sign in directly to your account.'
+                    : 'Could not load password settings.');
             });
         return () => controller.abort();
     }, [retry]);
 
     if (!account) return error ? <div role="alert">{t(error)} <Action variant="secondary" onClick={() => {
         setError(''); setRetry(value => value + 1);
-    }}>{t('Try again')}</Action></div> : null;
+    }}>{t('Try again')}</Action></div> : <span role="status">{t('Loading password settings…')}</span>;
 
     const change = account.has_password;
     const label = change ? t('Change password') : t('Set password');

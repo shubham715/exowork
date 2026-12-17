@@ -8,15 +8,15 @@ const Venus = props => <GenderSymbol {...props} female/>;
 
 const options = [['Male', Mars], ['Female', Venus], ['Other', UserRound]];
 
-export default function GenderOptions({value, onChange, error}) {
+export default function GenderOptions({optional=false, value, onChange, error}) {
     const {t} = useTranslation();
     const id = useId();
     const message = Array.isArray(error) ? error[0] : error;
     return <fieldset className={`reg-gender ${message ? 'has-error' : ''}`} aria-describedby={message ? `${id}-error` : undefined} aria-invalid={Boolean(message)}>
-        <legend>{t("Gender ")}<em>*</em></legend>
+        <legend>{t("Gender ")}{!optional && <em>*</em>}</legend>
         <div className="reg-gender-options">
             {options.map(([label, Icon]) => <label key={label} className={`reg-gender-option ${value === label ? 'is-selected' : ''}`}>
-                <input type="radio" name="gender" value={label} checked={value === label} onChange={() => onChange(label)} required/>
+                <input type="radio" name="gender" value={label} checked={value === label} onChange={() => onChange(label)} required={!optional}/>
                 <span className="reg-gender-content"><Icon aria-hidden="true"/><span>{t(label)}</span><span className="reg-gender-check" aria-hidden="true">{value === label && <Check/>}</span></span>
             </label>)}
         </div>

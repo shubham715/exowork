@@ -3,7 +3,7 @@ import React from 'react';
 import RegistrationSelect from './RegistrationSelect.jsx';
 import {educationFields, specializationOptions} from '../features/auth/education.mjs';
 
-export default function EducationDetails({qualification, education = {}, options, onChange, errors = {}}) {
+export default function EducationDetails({optional=false, qualification, education = {}, options, onChange, errors = {}}) {
     const {t} = useTranslation();
     const change = (key, value) => onChange(qualification, {...education, [key]: value, ...(key === 'course' ? {specialization: ''} : {})});
     const fields = educationFields(qualification);
@@ -12,11 +12,11 @@ export default function EducationDetails({qualification, education = {}, options
             const error = errors[`education.${field.key}`];
             const suggestions = field.key === 'specialization' ? specializationOptions(education.course) : [];
             const choices = field.options || (suggestions.length ? suggestions : null);
-            return choices ? <RegistrationSelect key={field.key} name={`education-${field.key}`} label={t(field.label)} required={Boolean(field.required)} value={education[field.key] || ''} onChange={value => change(field.key, value)} options={choices} allowOther={!['completionMonth', 'completionYear'].includes(field.key)} error={error}/> : <label key={field.key} className={`reg-field form-label ${error ? 'has-error' : ''}`}><span>{t(field.label)}{field.required && <em>*</em>}</span><input disabled={field.key === 'specialization' && !education.course} name={`education-${field.key}`} value={education[field.key] || ''} maxLength={200} placeholder={field.key === 'specialization' && !education.course ? t("Choose a degree or course first") : t('Enter {label}', {label: t(field.label).toLowerCase()})} onChange={event => change(field.key, event.target.value)}/>{error && <small className="reg-error">{t(error[0])}</small>}</label>;
+            return choices ? <RegistrationSelect key={field.key} name={`education-${field.key}`} label={t(field.label)} required={!optional && Boolean(field.required)} value={education[field.key] || ''} onChange={value => change(field.key, value)} options={choices} allowOther={!['completionMonth', 'completionYear'].includes(field.key)} error={error}/> : <label key={field.key} className={`reg-field form-label ${error ? 'has-error' : ''}`}><span>{t(field.label)}{!optional && field.required && <em>*</em>}</span><input disabled={field.key === 'specialization' && !education.course} name={`education-${field.key}`} value={education[field.key] || ''} maxLength={200} placeholder={field.key === 'specialization' && !education.course ? t("Choose a degree or course first") : t('Enter {label}', {label: t(field.label).toLowerCase()})} onChange={event => change(field.key, event.target.value)}/>{error && <small className="reg-error">{t(error[0])}</small>}</label>;
     };
     return <section className="reg-education wide" aria-labelledby="education-title">
         <fieldset className="reg-education-levels" aria-invalid={Boolean(errors.qualification)}>
-            <legend id="education-title">{t("Highest education ")}<em>*</em></legend>
+            <legend id="education-title">{t("Highest education ")}{!optional && <em>*</em>}</legend>
             <div>{options.map(option => <label key={option}>
                 <input type="radio" name="qualification" value={option} checked={qualification === option} onChange={() => onChange(option, {})}/>
                 <span>{t(option)}</span>

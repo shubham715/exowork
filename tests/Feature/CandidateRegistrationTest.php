@@ -167,14 +167,15 @@ class CandidateRegistrationTest extends TestCase
         $this->assertSame('Yes', $candidate->availability);
     }
 
-    public function test_experienced_candidate_still_needs_expected_salary(): void
+    public function test_experienced_candidate_can_skip_expected_salary(): void
     {
         $payload = $this->validPayload();
         $payload['experience_type'] = 'Experienced';
         $payload['experience_level_option_id'] = DB::table('master_options')->where('type', 'experience_level')->where('slug', 'experienced')->value('id');
         $payload['experience_details'] = 'Worked as an operator.';
         unset($payload['expected_monthly_salary']);
-        $this->postJson('/api/candidates', $payload)->assertUnprocessable()->assertJsonValidationErrors('expected_monthly_salary');
+        $this->postJson('/api/candidates', $payload)->assertCreated();
+        $this->assertNull(Candidate::firstOrFail()->expected_monthly_salary);
     }
 
     public function test_degree_education_is_saved_and_used_in_the_generated_resume(): void
@@ -197,8 +198,7 @@ class CandidateRegistrationTest extends TestCase
         $payload['qualification'] = '10th pass';
         $payload['qualification_option_id'] = DB::table('master_options')->where('type', 'qualification')->where('slug', '10th-pass')->value('id');
         $payload['education_details'] = ['institution' => 'Test School', 'course' => 'BSc', 'completionYear' => '2020'];
-        $this->postJson('/api/candidates', $payload)->assertUnprocessable()->assertJsonValidationErrors('education_details.board');
-        $payload['education_details']['board'] = 'RBSE / BSER (Rajasthan Board)';
+
         $this->postJson('/api/candidates', $payload)->assertCreated();
         $this->assertArrayNotHasKey('course', Candidate::firstOrFail()->education_details);
     }
@@ -471,6 +471,28 @@ class CandidateRegistrationTest extends TestCase
         $this->assertArrayNotHasKey('unrelated', $candidate->fresh()->education_details);
         $profile['work_started_month'] = now()->addYear()->format('Y-m');
         $this->patchJson('/candidate-api/profile', $profile)->assertUnprocessable()->assertJsonValidationErrors('work_started_month');
+    }
+
+    public function test_can_skip_every_profile_section_and_open_dashboard(): void
+    {
+        $payload = array_intersect_key($this->validPayload(), array_flip([
+            'whatsapp', 'location_consent', 'photo_consent', 'call_consent', 'sms_consent',
+            'whatsapp_consent', 'email_consent', 'terms_accepted', 'privacy_accepted', 'registration_source',
+        ]));
+        $this->postJson('/api/candidates', $payload + ['full_name' => '', 'skill_option_ids' => [], 'relocation_preference' => 'No'])->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $this->assertNull($candidate->age);
+        $this->assertSame('', $candidate->skills);
+        $this->assertSame([], $candidate->preferred_locations);
+        $this->assertSame([], $candidate->languages);
+        $this->getJson('/candidate-api/dashboard')->assertOk()->assertJsonPath('profile.completion', 0);
+        $profile = $this->getJson('/candidate-api/profile/details')->assertOk()->json('candidate');
+
+        $filled = array_replace($profile, $this->validPayload(), [
+            'age' => null, 'last_name' => '', 'expected_monthly_salary' => null,
+        ]);
+        $this->patchJson('/candidate-api/profile', $filled)->assertOk()->assertJsonPath('candidate.age', 24);
+        $this->getJson('/candidate-api/dashboard')->assertOk()->assertJsonPath('profile.completion', 100);
     }
 
     private function validPayload(): array

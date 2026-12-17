@@ -14,7 +14,7 @@ class StoreCandidateRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        if (in_array($this->input('relocation_preference'), ['No', 'Yes - within district'], true)) {
+        if ($this->filled('district') && in_array($this->input('relocation_preference'), ['No', 'Yes - within district'], true)) {
             $this->merge(['preferred_locations' => [implode(', ', array_filter([(string) $this->input('district'), (string) $this->input('state')]))]]);
         }
         if (is_string($this->input('full_name'))) {
@@ -46,8 +46,14 @@ class StoreCandidateRequest extends FormRequest
 
     public function rules(): array
     {
+        return $this->candidateRules(false);
+    }
+
+    public function candidateRules(bool $requireProfile): array
+    {
+        $profile = $requireProfile ? 'required' : 'nullable';
         $school = in_array(\App\Services\CandidateEducation::type((string) $this->qualification), ['school', 'seniorSchool']);
-        $education = $this->has('education_details');
+        $education = $requireProfile && $this->has('education_details');
         return [
             'education_details' => ['sometimes', 'array'],
             'education_details.institution' => [Rule::requiredIf($education), 'nullable', 'string', 'max:200'],
@@ -58,29 +64,29 @@ class StoreCandidateRequest extends FormRequest
             'education_details.completionMonth' => ['nullable', Rule::in(['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'])],
             'education_details.completionYear' => [Rule::requiredIf($education), 'nullable', 'integer', 'between:1950,'.(now()->year + 10)],
             'education_details.medium' => ['nullable', 'string', 'max:200'],
-            'full_name' => ['sometimes', 'required', 'string', 'max:160'],
-            'first_name' => ['required', 'string', 'max:80'],
-            'last_name' => ['required_without:full_name', 'nullable', 'string', 'max:80'],
+            'full_name' => ['sometimes', $profile, 'string', 'max:160'],
+            'first_name' => [$profile, 'string', 'max:80'],
+            'last_name' => [Rule::requiredIf($requireProfile && ! $this->filled('full_name')), 'nullable', 'string', 'max:80'],
             'whatsapp' => ['required', 'digits:10', 'unique:candidates,whatsapp'],
             'alternate_mobile' => ['nullable', 'digits:10', 'different:whatsapp'],
             'email' => ['nullable', 'email:rfc', 'max:255', 'unique:candidates,email'],
             'password' => ['nullable', 'confirmed', 'min:8', 'max:72'],
-            'gender' => ['required', Rule::in(['Female', 'Male', 'Other', 'Prefer not to say'])],
-            'date_of_birth' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now()->subYears(15)->toDateString(), 'after:'.now()->subYears(81)->toDateString()],
-            'qualification' => ['required', 'string', 'max:60'],
-            'qualification_option_id' => ['required', 'integer'],
-            'state' => ['required', 'string', 'max:80'],
+            'gender' => [$profile, Rule::in(['Female', 'Male', 'Other', 'Prefer not to say'])],
+            'date_of_birth' => [$profile, 'date_format:Y-m-d', 'before_or_equal:'.now()->subYears(15)->toDateString(), 'after:'.now()->subYears(81)->toDateString()],
+            'qualification' => [$profile, 'string', 'max:60'],
+            'qualification_option_id' => [$profile, 'integer'],
+            'state' => [$profile, 'string', 'max:80'],
             'state_id' => ['nullable', 'integer'],
-            'district' => ['required', 'string', 'max:80'],
-            'district_id' => [Rule::requiredIf(! $this->boolean('district_is_custom')), 'nullable', 'integer'],
-            'district_is_custom' => ['required', 'boolean'],
+            'district' => [$profile, 'string', 'max:80'],
+            'district_id' => [Rule::requiredIf(($requireProfile || $this->filled('district')) && ! $this->boolean('district_is_custom')), 'nullable', 'integer'],
+            'district_is_custom' => [$profile, 'boolean'],
             'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
             'google_place_id' => ['nullable', 'string', 'max:255'],
             'location_source' => ['sometimes', \Illuminate\Validation\Rule::in(['manual', 'google_places', 'device'])],
-            'current_location' => ['required', 'string', 'max:255'],
-            'permanent_location' => ['required', 'string', 'max:255'],
-            'preferred_locations' => ['required', 'array', 'min:1', 'max:10'],
+            'current_location' => [$profile, 'string', 'max:255'],
+            'permanent_location' => [$profile, 'string', 'max:255'],
+            'preferred_locations' => [$profile, 'array', $requireProfile ? 'min:1' : 'min:0', 'max:10'],
             'preferred_locations.*' => ['string', 'max:120', function ($attribute, $value, $fail) {
                 if ($this->input('relocation_preference') !== 'Yes - within state' || ! is_string($value)) return;
                 $parts = explode(', ', $value);
@@ -90,22 +96,22 @@ class StoreCandidateRequest extends FormRequest
                     ->where('d.name', $district)->where('s.name', $state)->where('d.is_active', true)->where('s.is_active', true)->exists();
                 if (! $valid || (count($parts) > 1 && implode(', ', array_slice($parts, 1)) !== $state)) $fail('Choose a district within your current state.');
             }],
-            'relocation_preference' => ['required', 'string', 'max:40'],
-            'skills' => ['required', 'string', 'max:2000'],
-            'skill_option_ids' => ['sometimes', 'array', 'min:1', 'max:20'],
+            'relocation_preference' => [$profile, 'string', 'max:40'],
+            'skills' => [$profile, 'string', 'max:2000'],
+            'skill_option_ids' => ['sometimes', 'array', $requireProfile ? 'min:1' : 'min:0', 'max:20'],
             'skill_option_ids.*' => ['integer', 'distinct'],
-            'experience_type' => ['required', 'string', 'max:20'],
-            'experience_level_option_id' => ['required', 'integer'],
+            'experience_type' => [$profile, 'string', 'max:20'],
+            'experience_level_option_id' => [$profile, 'integer'],
             'recent_company' => ['nullable', 'string', 'max:200'],
             'work_started_month' => ['nullable', 'date_format:Y-m', 'after_or_equal:1950-01', 'before_or_equal:'.now()->format('Y-m')],
             'experience_details' => ['nullable', 'string', 'max:2000'],
-            'expected_monthly_salary' => [Rule::requiredIf($this->experience_type !== 'Fresher'), 'nullable', 'integer', 'between:0,10000000'],
+            'expected_monthly_salary' => [Rule::requiredIf($requireProfile && $this->experience_type !== 'Fresher'), 'nullable', 'integer', 'between:0,10000000'],
             'availability' => ['required', Rule::in(['Yes', 'No', 'Available after training'])],
-            'preferred_industry' => ['required', 'string', 'max:60'],
-            'industry_option_id' => ['required', 'integer'],
-            'languages' => ['required', 'array', 'min:1', 'max:10'],
+            'preferred_industry' => [$profile, 'string', 'max:60'],
+            'industry_option_id' => [$profile, 'integer'],
+            'languages' => [$profile, 'array', $requireProfile ? 'min:1' : 'min:0', 'max:10'],
             'languages.*' => ['string', 'max:40'],
-            'language_option_ids' => ['required', 'array', 'min:1', 'max:10'],
+            'language_option_ids' => [$profile, 'array', $requireProfile ? 'min:1' : 'min:0', 'max:10'],
             'language_option_ids.*' => ['integer'],
             'training_status' => ['required', Rule::in(['Ongoing', 'Completed', 'Not enrolled'])],
             'training_partner' => ['nullable', 'string', 'max:255'],

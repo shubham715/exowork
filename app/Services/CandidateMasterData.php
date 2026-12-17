@@ -7,8 +7,9 @@ use Illuminate\Validation\ValidationException;
 
 class CandidateMasterData
 {
-    public static function resolve(array $data): array
+    public static function resolve(array $data, bool $allowPartial = false): array
     {
+        if ($allowPartial && empty($data['skill_option_ids'])) unset($data['skill_option_ids']);
         if (array_key_exists('skill_option_ids', $data)) {
             $skillIds = array_values(array_unique(array_map('intval', $data['skill_option_ids'])));
             $skills = DB::table('master_options')->where('type', 'skill')->where('is_active', true)
@@ -53,7 +54,7 @@ class CandidateMasterData
             }
             $data['district'] = $district->name;
             $data['district_is_custom'] = false;
-        } elseif (! empty($data['state_id'])) {
+        } elseif (! empty($data['state_id']) && (! $allowPartial || filled($data['district'] ?? null))) {
             if (empty($data['district_is_custom'])) {
                 throw ValidationException::withMessages(['district_id' => 'Select a district or choose Other.']);
             }

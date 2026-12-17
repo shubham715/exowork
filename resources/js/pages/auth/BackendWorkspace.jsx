@@ -1,8 +1,12 @@
-import ProfilePassword from '../../components/ProfilePassword.jsx';
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { ProfilePasswordPage } from '../../components/ProfilePassword.jsx';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
+    ArrowLeft,
+    ChevronDown,
+    KeyRound,
+    UserRound,
     BriefcaseBusiness,
     Building2,
     Contact,
@@ -361,7 +365,49 @@ function Listing({ type }) {
     );
 }
 
-export default function BackendWorkspace() {
+function BackendProfileMenu({ identity, logout }) {
+    const { t } = useTranslation();
+    const [open, setOpen] = useState(false);
+    const menu = useRef(null);
+    const trigger = useRef(null);
+
+    useEffect(() => {
+        if (!open) return;
+        const dismiss = event => {
+            if (!menu.current?.contains(event.target)) setOpen(false);
+        };
+        document.addEventListener('pointerdown', dismiss);
+        return () => document.removeEventListener('pointerdown', dismiss);
+    }, [open]);
+
+    return (
+        <div className="profile-wrap bm-profile" ref={menu}
+            onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+            }}
+            onKeyDown={event => {
+                if (event.key === 'Escape') {
+                    setOpen(false);
+                    trigger.current?.focus();
+                }
+            }}>
+            <button className="profile-btn" type="button" ref={trigger}
+                aria-expanded={open} onClick={() => setOpen(value => !value)}>
+                <span><UserRound size={18} aria-hidden="true"/></span>
+                <b>{identity?.name || t('Profile')}</b>
+                <ChevronDown size={16} aria-hidden="true"/>
+            </button>
+            {open && <div className="profile-menu">
+                {identity && <Link to="/backend/password" onClick={() => setOpen(false)}>
+                    <KeyRound size={16}/>{t('Password')}
+                </Link>}
+                <button type="button" onClick={logout}><LogOut size={16}/>{t('Sign out')}</button>
+            </div>}
+        </div>
+    );
+}
+
+export default function BackendWorkspace({ passwordPage = false }) {
     const { t } = useTranslation(),
         nav = useNavigate();
     const [identity, setIdentity] = useState(null),
@@ -393,17 +439,17 @@ export default function BackendWorkspace() {
         <div className="bm bm-shell admin-page">
             <div className="bm-bar bm-top">
                 <BrandLogo />
-                <strong>{identity?.name}</strong>
                 <LanguageSelector />
-                <Action icon={LogOut} variant="secondary" onClick={logout}>
-                    {t('Sign out')}
-                </Action>
+                <BackendProfileMenu identity={identity} logout={logout} />
             </div>
             <main>
-                {identity && <ProfilePassword />}
+                {passwordPage && <Action to="/backend/workspace" variant="secondary" icon={ArrowLeft}>
+                    {t('Back to workspace')}
+                </Action>}
+                {passwordPage && identity && <ProfilePasswordPage />}
                 {error && <p role="alert">{t(error)}</p>}
                 {!identity && !error && <p>{t('Loading…')}</p>}
-                {identity?.permissions.length > 1 && (
+                {!passwordPage && identity?.permissions.length > 1 && (
                     <div className="bm-bar bm-tabs">
                         {identity.permissions.map((key) => (
                             <Action
@@ -418,7 +464,7 @@ export default function BackendWorkspace() {
                         ))}
                     </div>
                 )}
-                {type && <Listing key={type} type={type} />}
+                {!passwordPage && type && <Listing key={type} type={type} />}
             </main>
         </div>
     );

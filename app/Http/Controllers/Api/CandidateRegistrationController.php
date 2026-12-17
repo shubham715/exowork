@@ -20,12 +20,19 @@ class CandidateRegistrationController extends Controller
     {
         $verification = app(AuthVerification::class);
         $testAccountPhone = $verification->requireRegistration($request, 'candidate', (string) $request->input('whatsapp'));
-        [$validated, $languageIds] = CandidateMasterData::resolve($request->validated());
+        [$validated, $languageIds] = CandidateMasterData::resolve($request->validated(), allowPartial: true);
         if ($testAccountPhone !== null) {
             $validated['test_phone'] = $validated['whatsapp'];
             $validated['whatsapp'] = $testAccountPhone;
         }
-        $validated['age'] = (int) \Carbon\CarbonImmutable::parse($validated['date_of_birth'])->diffInYears(\Carbon\CarbonImmutable::today());
+        // The candidate table stores missing text as empty strings and lists as JSON arrays.
+        foreach (['first_name', 'gender', 'qualification', 'state', 'district', 'current_location', 'permanent_location', 'relocation_preference', 'skills', 'experience_type', 'preferred_industry'] as $field) {
+            $validated[$field] ??= '';
+        }
+        $validated['preferred_locations'] ??= [];
+        $validated['languages'] ??= [];
+        $validated['district_is_custom'] ??= false;
+        $validated['age'] = empty($validated['date_of_birth']) ? null : (int) \Carbon\CarbonImmutable::parse($validated['date_of_birth'])->diffInYears(\Carbon\CarbonImmutable::today());
         $inviteFields = [];
         if ($request->filled('invite_token')) {
             $center = \App\Services\CenterInvite::resolve($request->invite_token);
@@ -143,7 +150,7 @@ class CandidateRegistrationController extends Controller
         foreach ($progressDrafts as $progressDraft) {if ($progressDraft->photo_path) Storage::delete($progressDraft->photo_path); $progressDraft->delete();}
         $verification->consume($request);
         Auth::guard('web')->logout();
-        Auth::guard('candidate')->login($candidate);
+        Auth::guard('candidate')->login($candidate->refresh());
         $request->session()->regenerate();
         return response()->json([
             'message' => 'Candidate profile created successfully.',

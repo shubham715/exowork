@@ -1,15 +1,101 @@
-import ProfilePassword from '../../components/ProfilePassword.jsx';
-import {useTranslation} from '../../i18n/LocaleProvider.jsx';
-import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
-import React,{useEffect,useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import axios from 'axios';
-import {Link} from 'react-router-dom';
-import {ShieldCheck,UserRound,MessageCircle,FileText,ArrowUpRight} from 'lucide-react';
-import './employment-journey.css';
-export default function CandidatePrivacy(){
- const {t} = useTranslation();
- const [candidate,setCandidate]=useState(null),[error,setError]=useState('');
- const load=()=>{setError('');axios.get('/candidate-api/profile').then(({data})=>setCandidate(data.candidate)).catch(()=>setError('Could not load your account details. Please try again.'));};
- useEffect(()=>{load();},[]);
- return <div className="ej-workspace"><header className="ej-heading"><div><span className="ej-eyebrow">{t("YOUR INFORMATION, YOUR CHOICES")}</span><h1>{t("Privacy & account")}</h1><p>{t("Review your account and manage how you share information with EXOWORK.")}</p></div><ShieldCheck size={32}/></header>{candidate&&<ProfilePassword/>}{error&&<p className="ej-alert error" role="alert">{error} <button onClick={load}>{t("Try again")}</button></p>}{!candidate&&!error&&<LoadingSkeleton label={t("Loading your account…")}/>}{candidate&&<div className="ej-grid"><section className="ej-card"><span className="ej-icon"><UserRound/></span><h3>{t("Your account")}</h3><dl><dt>{t("Name")}</dt><dd>{candidate.full_name||[candidate.first_name,candidate.last_name].filter(Boolean).join(' ')}</dd><dt>{t("Candidate ID")}</dt><dd>{candidate.candidate_code||t("Not assigned")}</dd><dt>{t("Mobile")}</dt><dd>{candidate.whatsapp||t("Not recorded")}</dd><dt>{t("Email")}</dt><dd>{candidate.email||t("Not recorded")}</dd></dl><Link className="ej-action" to="../profile">{t("Manage personal profile ")}<ArrowUpRight size={16}/></Link></section><section className="ej-card"><span className="ej-icon"><MessageCircle/></span><h3>{t("Communication choices")}</h3><p>{t("Choose whether you are looking for work and which communication channels EXOWORK can use.")}</p><p>{t("You can review and change your saved preferences at any time.")}</p><Link className="ej-action" to="../consent">{t("Manage consent & preferences ")}<ArrowUpRight size={16}/></Link></section><section className="ej-card"><span className="ej-icon"><FileText/></span><h3>{t("Your resume & documents")}</h3><p>{t("Review the information in your resume before using it for a job application.")}</p><Link className="ej-action" to="../resume">{t("Open resume & documents ")}<ArrowUpRight size={16}/></Link></section><section className="ej-card"><span className="ej-icon"><ShieldCheck/></span><h3>{t("Account support")}</h3><p>{t("For account access, a copy of your information or a deletion request, contact EXOWORK support. Include your candidate ID so the team can locate your account.")}</p><a className="ej-action" href="mailto:contact@exowork.in">{t("Contact support ")}<ArrowUpRight size={16}/></a></section></div>}</div>;
+import {Check, FileText, Mail, MessageCircle, Minus, Pencil, ShieldCheck, UserRound} from 'lucide-react';
+import ProfilePassword from '../../components/ProfilePassword.jsx';
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
+import {WorkspaceAction, WorkspaceHeader} from '../../components/WorkspaceUI.jsx';
+import {useTranslation} from '../../i18n/LocaleProvider.jsx';
+import './candidate-privacy.css';
+
+export default function CandidatePrivacy() {
+    const {t} = useTranslation();
+    const [candidate, setCandidate] = useState(null);
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        axios.get('/candidate-api/profile/details', {signal: controller.signal})
+            .then(({data}) => {
+                if (data.candidate) setCandidate(data.candidate);
+                else setFailed(true);
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setFailed(true);
+            });
+        return () => controller.abort();
+    }, [attempt]);
+
+    return <>
+        <WorkspaceHeader title={t('Privacy & account')}
+            description={t('Review your account details and choose how EXOWORK can contact you.')}/>
+        {failed ? <div className="privacy-panel privacy-resource" role="alert">
+            <span>{t('Could not load your account details. Please try again.')}</span>
+            <WorkspaceAction variant="secondary" onClick={() => {
+                setFailed(false);
+                setAttempt(value => value + 1);
+            }}>{t('Try again')}</WorkspaceAction>
+        </div> : candidate ? <PrivacySettings candidate={candidate}/> :
+            <LoadingSkeleton label={t('Loading your account…')}/>}
+    </>;
+}
+
+function PrivacySettings({candidate}) {
+    const {t} = useTranslation();
+    const name = candidate.full_name || [candidate.first_name, candidate.last_name].filter(Boolean).join(' ');
+    const channels = [
+        [t('WhatsApp'), candidate.whatsapp_consent],
+        [t('Phone calls'), candidate.call_consent],
+        [t('SMS'), candidate.sms_consent],
+        [t('Email'), candidate.email_consent],
+    ];
+
+    return <div className="candidate-privacy">
+        <section className="privacy-panel">
+            <h2><UserRound aria-hidden="true"/>{t('Your account')}</h2>
+            <dl>
+                <div><dt>{t('Name')}</dt><dd>{name || t('Not recorded')}</dd></div>
+                <div><dt>{t('Candidate ID')}</dt><dd>{candidate.candidate_code || t('Not assigned')}</dd></div>
+                <div><dt>{t('Mobile')}</dt><dd>{candidate.whatsapp || t('Not recorded')}</dd></div>
+                <div><dt>{t('Email')}</dt><dd>{candidate.email || t('Not recorded')}</dd></div>
+            </dl>
+            <div className="privacy-actions">
+                <WorkspaceAction to="../profile" variant="secondary" icon={Pencil}>{t('Edit profile')}</WorkspaceAction>
+                <ProfilePassword/>
+            </div>
+        </section>
+        <section className="privacy-panel">
+            <h2><MessageCircle aria-hidden="true"/>{t('How we contact you')}</h2>
+            <dl>
+                {channels.map(([label, allowed]) => <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{allowed == null ? t('Not recorded') : allowed ?
+                        <span className="status active"><Check size={14} aria-hidden="true"/>{t('Allowed')}</span> :
+                        <span className="status"><Minus size={14} aria-hidden="true"/>{t('Not allowed')}</span>}
+                    </dd>
+                </div>)}
+            </dl>
+            <div className="privacy-actions">
+                <WorkspaceAction to="../consent" icon={ShieldCheck}>{t('Manage preferences')}</WorkspaceAction>
+            </div>
+        </section>
+        <div className="privacy-panel privacy-resources">
+            <section className="privacy-resource">
+                <FileText aria-hidden="true"/>
+                <div>
+                    <h2>{t('Resume & documents')}</h2>
+                    <p>{t('Check your resume and documents before applying for a job.')}</p>
+                </div>
+                <WorkspaceAction to="../resume" variant="secondary" icon={FileText}>{t('View resume')}</WorkspaceAction>
+            </section>
+            <section className="privacy-resource">
+                <ShieldCheck aria-hidden="true"/>
+                <div>
+                    <h2>{t('Account support')}</h2>
+                    <p>{t('For help signing in, a copy of your data or account deletion, email EXOWORK with your candidate ID.')}</p>
+                </div>
+                <a className="btn ghost" href="mailto:contact@exowork.in"><Mail aria-hidden="true"/>{t('Contact support')}</a>
+            </section>
+        </div>
+    </div>;
 }

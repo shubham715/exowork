@@ -25,10 +25,10 @@ class CandidateDashboardController extends Controller
             ->join('job_posts as j', 'j.id', '=', 'a.job_post_id')->where('a.candidate_id', $candidate->id);
 
         $checks = [
-            ['label' => 'Personal details', 'complete' => filled($candidate->first_name) && filled($candidate->last_name) && filled($candidate->gender) && filled($candidate->age)],
+            ['label' => 'Personal details', 'complete' => filled($candidate->first_name) && filled($candidate->gender) && filled($candidate->age)],
             ['label' => 'Location & preferences', 'complete' => filled($candidate->current_location) && filled($candidate->preferred_locations) && filled($candidate->relocation_preference)],
             ['label' => 'Skills & qualification', 'complete' => filled($candidate->skills) && filled($candidate->qualification) && filled($candidate->experience_type)],
-            ['label' => 'Job preferences', 'complete' => filled($candidate->availability) && filled($candidate->preferred_industry) && $candidate->expected_monthly_salary !== null],
+            ['label' => 'Job preferences', 'complete' => filled($candidate->availability) && filled($candidate->preferred_industry) && ($candidate->experience_type === 'Fresher' || $candidate->expected_monthly_salary !== null)],
             ['label' => 'Languages', 'complete' => filled($candidate->languages)],
         ];
         $jobs = [];
