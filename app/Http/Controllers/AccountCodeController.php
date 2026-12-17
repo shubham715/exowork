@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AuthVerification;
 use App\Services\CommunicationSettings;
 use App\Services\PublicAccount;
 use Illuminate\Auth\Events\PasswordReset;
@@ -33,16 +34,17 @@ class AccountCodeController extends Controller
             return $this->error('email_unavailable', 503);
         }
 
+        $testMode = $isEmail ? null : app(AuthVerification::class)->testMode((string) $contact);
         $limit = 'account-code:'.hash('sha256', $data['channel'].'|'.$contact);
-        if (RateLimiter::tooManyAttempts($limit, 1)) {
+        if ($testMode === null && RateLimiter::tooManyAttempts($limit, 1)) {
             return $this->error('wait', 429)->header('Retry-After', RateLimiter::availableIn($limit));
         }
-        RateLimiter::hit($limit, 60);
+        if ($testMode === null) RateLimiter::hit($limit, 60);
 
-        $account = $this->accounts->forCode($data['role'], $data['channel'], $contact);
-        $code = (string) random_int(100000, 999999);
+        $account = $this->accounts->forCode($data['role'], $data['channel'], $contact, $testMode);
+        $code = $testMode ? '123456' : (string) random_int(100000, 999999);
         $hash = Hash::make($code);
-        if ($account) {
+        if ($account && ! $testMode) {
             try {
                 app(\App\Services\AccountCodeDelivery::class)->send($data['channel'], $isEmail ? $account->email : $contact, $data['purpose'], $code);
             } catch (Throwable) {
@@ -57,13 +59,13 @@ class AccountCodeController extends Controller
             Cache::forget('account-code-challenge:'.$previous);
         }
         Cache::put('account-code-challenge:'.$id, [
-            'role' => $data['role'], 'purpose' => $data['purpose'], 'channel' => $data['channel'], 'contact' => $contact,
+            'role' => $data['role'], 'purpose' => $data['purpose'], 'channel' => $data['channel'], 'contact' => $contact, 'test_mode' => $testMode,
             'account' => $account?->getKey(), 'password' => hash('sha256', (string) $account?->password),
             'hash' => $hash, 'attempts' => 0, 'expires_at' => now()->addMinutes(5),
         ], now()->addMinutes(5));
         $request->session()->put($slot, $id);
 
-        return response()->json(['challenge_id' => $id, 'retry_after' => 60])->header('Cache-Control', 'no-store, private');
+        return response()->json(['challenge_id' => $id, 'retry_after' => $testMode === null ? 60 : 0, 'fixed_test_code' => $testMode === true])->header('Cache-Control', 'no-store, private');
     }
 
     public function verify(Request $request, AuthSessionController $sessions): JsonResponse
@@ -92,7 +94,7 @@ class AccountCodeController extends Controller
 
         $request->session()->forget($slot);
         Cache::forget($key);
-        $account = $this->accounts->forCode($challenge['role'], $challenge['channel'], $challenge['contact']);
+        $account = $this->accounts->forCode($challenge['role'], $challenge['channel'], $challenge['contact'], $challenge['test_mode'] ?? null);
         if ($account?->getKey() !== $challenge['account'] || hash('sha256', (string) $account?->password) !== $challenge['password']) {
             return $this->error('code_expired');
         }
@@ -120,7 +122,7 @@ class AccountCodeController extends Controller
             return $this->error('reset_expired');
         }
 
-        $account = $this->accounts->forCode($proof['role'], $proof['channel'], $proof['contact']);
+        $account = $this->accounts->forCode($proof['role'], $proof['channel'], $proof['contact'], $proof['test_mode'] ?? null);
         if ($account?->getKey() !== $proof['account'] || hash('sha256', (string) $account?->password) !== $proof['password']) {
             return $this->error('reset_expired');
         }

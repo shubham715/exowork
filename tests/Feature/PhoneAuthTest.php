@@ -29,6 +29,29 @@ class PhoneAuthTest extends TestCase {
    ->assertOk()->assertJsonPath('test_phone_fixed_code', false)->assertJsonCount(3, 'test_phone_numbers');
  }
 
+ public function test_independent_delivery_and_immediate_resends_for_first_login(): void
+ {
+  $this->seed(\Database\Seeders\LocalSuperAdminSeeder::class);
+  $this->actingAs(User::where('email', 'exowork@gmail.com')->firstOrFail());
+  $phones = ['9876543211', '9876543212', '9876543213'];
+  $this->putJson('/admin-api/authentication', [
+   'test_phone_numbers' => $phones, 'test_phone_whatsapp_numbers' => [$phones[1]],
+  ])->assertOk()->assertJsonPath('test_phone_whatsapp_numbers', [$phones[1]]);
+  auth()->logout();
+  $this->withCredentials();
+  $this->mock(\App\Services\WhatsAppOtpSender::class)->shouldReceive('send')->once()
+   ->with($phones[1], 'registration', \Mockery::type('string'))->andReturn(100);
+  foreach ([$phones[0], $phones[2], $phones[0], $phones[0], $phones[0], $phones[0]] as $phone) {
+   $challenge = $this->postJson('/auth/otp/send', ['phone' => $phone, 'role' => 'candidate', 'purpose' => 'login'])
+    ->assertOk()->assertJsonPath('retry_after', 0)->assertJsonPath('delivery_status', 'delivered')->json('challenge_id');
+   $this->withCookie(config('session.cookie'), session()->getId());
+  }
+  $this->postJson('/auth/otp/verify', ['challenge_id' => $challenge, 'code' => '123456'])
+   ->assertOk()->assertJsonStructure(['verification_token', 'registration_url']);
+  $this->postJson('/auth/otp/send', ['phone' => $phones[1], 'role' => 'candidate', 'purpose' => 'login'])
+   ->assertOk()->assertJsonPath('delivery_status', 'accepted');
+ }
+
  public function test_superadmin_can_move_the_conflicting_public_account_to_an_unused_phone(): void
  {
   $this->seed(\Database\Seeders\LocalSuperAdminSeeder::class);
@@ -42,6 +65,8 @@ class PhoneAuthTest extends TestCase {
   ]);
   $this->putJson('/admin-api/authentication', ['test_phone_numbers' => [$phone]])
    ->assertUnprocessable()->assertJsonPath('code', 'TEST_PHONE_IN_USE')->assertJsonPath('accounts.0.id', $owner->id);
+  $this->postJson('/admin-api/test-phone-account/check', compact('phone'))
+   ->assertOk()->assertJsonPath('used', true)->assertJsonPath('accounts.0.id', $owner->id);
   $move = ['type' => 'user', 'id' => $owner->id, 'phone' => $phone, 'replacement_phone' => '9876543211'];
   $this->patchJson('/admin-api/test-phone-account', [...$move, 'current_password' => 'wrong'])
    ->assertUnprocessable()->assertJsonValidationErrors('current_password');
@@ -51,11 +76,11 @@ class PhoneAuthTest extends TestCase {
   $this->putJson('/admin-api/authentication', ['test_phone_numbers' => [$phone]])->assertOk()->assertJsonPath('test_phone_numbers.0', $phone);
  }
 
- public function test_test_numbers_on_a_live_host_send_a_fresh_code_even_with_the_local_checkbox_off(): void
+ public function test_live_host_sends_a_fresh_code_for_an_enabled_number(): void
  {
   $phone = '9876543211';
   app(CommunicationSettings::class)->save('authentication', [
-   'test_phone_numbers' => [$phone], 'test_phone_send_whatsapp' => false,
+   'test_phone_numbers' => [$phone], 'test_phone_whatsapp_numbers' => [$phone],
   ]);
   $sentCode = null;
   $this->mock(\App\Services\WhatsAppOtpSender::class)->shouldReceive('send')->once()
@@ -102,10 +127,20 @@ class PhoneAuthTest extends TestCase {
   ])->assertCreated();
   $this->withCookie(config('session.cookie'), session()->getId());
   $this->postJson('/auth/logout')->assertOk();
+  $this->mock(\App\Services\AccountCodeDelivery::class)->shouldNotReceive('send');
+  $challenge = $this->postJson('/auth/account-code/send', [
+   'purpose' => 'reset', 'channel' => 'whatsapp', 'role' => 'center', 'phone' => $phone,
+  ])->assertOk()->assertJsonPath('retry_after', 0)->json('challenge_id');
+  $reset = $this->postJson('/auth/account-code/verify', [
+   'purpose' => 'reset', 'challenge_id' => $challenge, 'code' => '123456',
+  ])->assertOk()->json('reset_token');
+  $this->postJson('/auth/account-code/reset', [
+   'reset_token' => $reset, 'password' => 'NewPassword123', 'password_confirmation' => 'NewPassword123',
+  ])->assertOk();
+  $this->assertTrue(Hash::check('NewPassword123', User::where('email', 'second@example.test')->value('password')));
   $this->assertCount(3, User::where('test_phone', $phone)->pluck('phone')->unique());
   $this->assertDatabaseMissing('users', ['phone' => $phone]);
-  $this->postJson('/auth/otp/send', ['phone' => $phone, 'role' => 'candidate', 'purpose' => 'login'])
-   ->assertUnprocessable()->assertJsonPath('code', 'ACCOUNT_NOT_FOUND');
+  $this->verifyTestPhone($phone, 'candidate', 'login')->assertOk()->assertJsonStructure(['verification_token', 'registration_url']);
   $this->verifyTestPhone($phone, 'center', 'login')->assertOk()->assertJsonPath('destination', '/center/onboarding');
   $this->assertAuthenticatedAs(User::where('email', 'second@example.test')->firstOrFail(), 'web');
   $this->postJson('/auth/logout')->assertOk();
@@ -113,7 +148,7 @@ class PhoneAuthTest extends TestCase {
   $this->assertAuthenticatedAs(User::where('email', 'employer@example.test')->firstOrFail(), 'web');
  }
 
- public function test_whatsapp_can_send_the_fixed_code_and_removing_the_number_revokes_the_challenge(): void
+ public function test_whatsapp_sends_a_fresh_code_and_removing_the_number_revokes_the_challenge(): void
  {
   $this->localPhoneTesting();
   config(['whatsapp.dev_mode' => true]);
@@ -121,12 +156,15 @@ class PhoneAuthTest extends TestCase {
   $settings = ['test_phone_numbers' => [$phone], 'test_phone_send_whatsapp' => true];
   app(CommunicationSettings::class)->save('authentication', $settings);
   $this->mock(\App\Services\WhatsAppOtpSender::class)->shouldReceive('send')->twice()
-   ->with($phone, 'registration', '123456')->andReturn(100);
+   ->withArgs(function ($recipient, $purpose, $code) use ($phone, &$sentCode) {
+    $sentCode = $code;
+    return $recipient === $phone && $purpose === 'registration';
+   })->andReturn(100);
 
   $challenge = $this->postJson('/auth/otp/send', ['phone' => $phone, 'role' => 'candidate', 'purpose' => 'registration'])
    ->assertOk()->assertJsonPath('delivery_status', 'accepted')->json('challenge_id');
   $this->withCookie(config('session.cookie'), session()->getId());
-  $this->postJson('/auth/otp/verify', ['challenge_id' => $challenge, 'code' => '123456'])
+  $this->postJson('/auth/otp/verify', ['challenge_id' => $challenge, 'code' => $sentCode])
    ->assertOk()->assertJsonPath('phone', $phone);
 
   $this->travel(61)->seconds();

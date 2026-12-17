@@ -28,6 +28,7 @@ export default function AccountCodeForm({role, channel, purpose, onVerified}) {
     const [code, setCode] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
+    const [fixed, setFixed] = useState(false);
     const [wait, setWait] = useState(0);
     const [expired, setExpired] = useState(false);
     const input = useRef(null);
@@ -68,6 +69,7 @@ export default function AccountCodeForm({role, channel, purpose, onVerified}) {
             setChallenge(data.challenge_id);
             setCode('');
             setExpired(false);
+            setFixed(data.fixed_test_code);
             setWait(data.retry_after);
         } catch (err) {
             if (signal.aborted) return;
@@ -108,8 +110,8 @@ export default function AccountCodeForm({role, channel, purpose, onVerified}) {
             <div className="auth-result" id="account-code-notice" role="status">
                 <span className="auth-result-icon">{isEmail ? <Inbox aria-hidden="true" /> : <WhatsAppIcon />}</span>
                 <div>
-                    <strong>{t(isEmail ? 'Check your email' : 'Check your WhatsApp')}</strong>
-                    <p>{isEmail
+                    <strong>{t(fixed ? 'Verification code' : isEmail ? 'Check your email' : 'Check your WhatsApp')}</strong>
+                    <p>{fixed ? t('Enter test code 123456. No WhatsApp message was sent.') : isEmail
                         ? t('If {contact} is on your account, check your inbox and spam folder for a 6-digit code.', {contact})
                         : t('If +91 {contact} is on your account, check WhatsApp for a 6-digit code.', {contact})}</p>
                 </div>

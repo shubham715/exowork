@@ -14,8 +14,13 @@ class PublicAccount
 
     public const STAFF_ROLES = ['admin', 'superadmin', 'agent'];
 
-    public function forCode(string $role, string $channel, string $contact): Candidate|User|null
+    public function forCode(string $role, string $channel, string $contact, ?bool $testMode = null): Candidate|User|null
     {
+        if ($testMode !== null) {
+            if ($channel !== 'whatsapp' || ! app(AuthVerification::class)->validTestMode($contact, $testMode)) return null;
+            $contact = app(PhoneLoginAccount::class)->latestTestAccountPhone($contact, $role);
+            if (! $contact) return null;
+        }
         $query = $role === 'candidate' ? Candidate::query() : User::query();
         $phoneField = $role === 'candidate' ? 'whatsapp' : 'phone';
         $account = $channel === 'email' ? $this->byEmail($query, $contact) : $this->single($query->where($phoneField, $contact));

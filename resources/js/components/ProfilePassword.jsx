@@ -29,6 +29,7 @@ export default function ProfilePassword({initiallyOpen = false}) {
     const [account, setAccount] = useState(null);
     const [open, setOpen] = useState(initiallyOpen);
     const [busy, setBusy] = useState(false);
+    const [fixed, setFixed] = useState(false);
     const [sent, setSent] = useState('');
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
@@ -77,9 +78,10 @@ export default function ProfilePassword({initiallyOpen = false}) {
         setError('');
         try {
             if (channel) {
-                await axios.post(url + '/code', {channel});
+                const {data} = await axios.post(url + '/code', {channel});
+                setFixed(data.fixed_test_code);
                 setSent(channel);
-                setCooldown(60);
+                setCooldown(data.retry_after ?? 60);
             } else {
                 await axios.put(url, fields);
                 setSuccess(change ? 'Password changed.' : 'Password set. You can now sign in with it.');
@@ -126,7 +128,7 @@ export default function ProfilePassword({initiallyOpen = false}) {
                             : channel === 'email' ? t('Send email OTP') : t('Send WhatsApp OTP')}
                     </Action>)}
                 </div>
-                {sent && <span role="status">{sent === 'email' ? t('Code sent by email.') : t('Code sent by WhatsApp.')}</span>}
+                {sent && <span role="status">{fixed ? t('Enter test code 123456. No WhatsApp message was sent.') : sent === 'email' ? t('Code sent by email.') : t('Code sent by WhatsApp.')}</span>}
             </>}
             {(change || sent) && <>
                 {change ? <label>{t('Current password')}<input required name="current_password" type="password" autoComplete="current-password"/></label>

@@ -111,3 +111,10 @@
 .industry-skills-preview strong{font-weight:500;color:#344054}
 @media(max-width:800px){.industry-skills-columns{display:none}.industry-skills-row{grid-template-columns:minmax(0,1fr) auto;gap:16px;padding:18px}.industry-skills-tags{grid-column:1/-1;grid-row:2}.industry-skills-row>.btn{grid-column:2;grid-row:1}.industry-skills-head{align-items:flex-start;flex-wrap:wrap}}
 @media(max-width:480px){.master-settings{padding:16px}.dropdown-dataset-nav{gap:4px;margin-bottom:20px;padding-bottom:16px}.dropdown-dataset-nav button{font-size:12px;padding:8px 10px}.industry-skills-head h3{font-size:18px}.industry-skills-toolbar{flex-wrap:wrap;gap:8px}.industry-skills-toolbar>label{width:100%}.industry-skills-row{padding:14px;gap:14px 8px}.industry-type-icon{display:none}.industry-skills-name h4{font-size:13px}.industry-skills-row>.btn{font-size:12px;min-height:38px}.industry-skills-tags>span{font-size:11px}}
+
+.test-phone-slots{grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:16px;margin-bottom:16px}
+.test-phone-slots>div{min-width:0}
+.auth-settings .test-phone-slots .auth-setting-toggle{display:flex;gap:10px;padding:14px}
+.test-phone-slots .auth-setting-toggle input[type=checkbox]{min-height:0;flex:none;width:18px;height:18px}
+.test-phone-slots small{display:block;margin-top:6px}
+.test-phone-card select{max-width:100%}

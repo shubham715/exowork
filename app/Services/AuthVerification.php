@@ -9,11 +9,14 @@ class AuthVerification
 {
     public function settings(): array
     {
-        return array_replace([
+        $settings = array_replace([
             'login_enabled' => true, 'registration_enabled' => true, 'template_name' => '',
             'template_language' => 'en_US', 'gupshup_template_id' => '',
             'test_phone_numbers' => [], 'test_phone_send_whatsapp' => false,
         ], app(CommunicationSettings::class)->get('authentication'));
+        $settings['test_phone_whatsapp_numbers'] ??= $settings['test_phone_send_whatsapp'] ? $settings['test_phone_numbers'] : [];
+
+        return $settings;
     }
 
     public const REGISTERED_PHONE = 'This mobile number is already registered. Log in or use a different number.';
@@ -40,6 +43,24 @@ class AuthVerification
             && ! $this->phoneIsRegistered($phone);
     }
 
+    public function fixedCode(string $phone, array $settings): bool
+    {
+        return ! in_array($phone, $settings['test_phone_whatsapp_numbers'], true);
+    }
+
+    // null means a regular number, false means a test number with WhatsApp enabled.
+    public function testMode(string $phone): ?bool
+    {
+        $settings = $this->settings();
+
+        return $this->isTestPhone($phone, $settings) ? $this->fixedCode($phone, $settings) : null;
+    }
+
+    public function validTestMode(string $phone, bool $fixed): bool
+    {
+        return $this->testMode($phone) === $fixed;
+    }
+
     public function registrationProof(Request $request, string $role, ?string $token): ?array
     {
         $proof = $token ? Cache::get('registration-proof:'.hash('sha256', $token)) : null;
@@ -50,8 +71,7 @@ class AuthVerification
         if (isset($proof['test_account_phone']) && (
             ! $request->hasSession()
             || $request->session()->get('registration_verifications.'.$role) !== $token
-            || (($proof['fixed_test_code'] ?? true) && ! $this->localPhoneTesting($request))
-            || ! $this->isTestPhone($proof['phone'], $this->settings())
+            || ! $this->validTestMode($proof['phone'], $proof['fixed_test_code'] ?? true)
             || $this->phoneIsRegistered($proof['test_account_phone'])
         )) {
             return null;

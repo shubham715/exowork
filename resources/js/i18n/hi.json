@@ -1,4 +1,11 @@
 {
+  "Use up to three numbers for repeat registration, login and password reset. Only use dedicated test accounts.": "बार-बार पंजीकरण, लॉगिन और पासवर्ड रीसेट के लिए अधिकतम तीन नंबर जोड़ें। केवल टेस्ट के लिए बनाए गए खातों का उपयोग करें।",
+  "Send test code on WhatsApp for number {number}": "नंबर {number} के लिए WhatsApp पर टेस्ट कोड भेजें",
+  "Use the fresh code sent on WhatsApp.": "WhatsApp पर भेजा गया नया कोड डालें।",
+  "Default OTP is 123456. No WhatsApp message will be sent.": "डिफ़ॉल्ट OTP 123456 है। WhatsApp संदेश नहीं भेजा जाएगा।",
+  "Enter test code 123456. No WhatsApp message was sent.": "टेस्ट कोड 123456 डालें। WhatsApp संदेश नहीं भेजा गया है।",
+  "This number is already linked to an account.": "यह नंबर पहले से एक खाते से जुड़ा है।",
+  "Could not check this number. Save to try again.": "इस नंबर की जाँच नहीं हो सकी। फिर से कोशिश करने के लिए सहेजें।",
   "Add up to three 10-digit numbers for repeat registration and login tests. Live testing always sends a fresh WhatsApp code.": "बार-बार पंजीकरण और लॉगिन की जाँच के लिए अधिकतम तीन 10 अंकों वाले नंबर जोड़ें। लाइव साइट हर बार WhatsApp पर नया कोड भेजती है।",
   "Change account number": "खाते का नंबर बदलें",
   "Change the existing account number": "मौजूदा खाते का नंबर बदलें",

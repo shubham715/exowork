@@ -132,7 +132,7 @@ class CandidateProfileController extends Controller
             'resume_settings' => $candidate->resume_settings,
             'full_name' => trim($candidate->first_name.' '.$candidate->last_name),
             'candidate_code' => $candidate->candidate_code,
-            'whatsapp' => $candidate->whatsapp,
+            'whatsapp' => $candidate->test_phone ?? $candidate->whatsapp,
             'email' => $candidate->email,
             'alternate_mobile' => $candidate->alternate_mobile,
             'gender' => $candidate->gender,
