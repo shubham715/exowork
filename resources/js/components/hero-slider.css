@@ -17,10 +17,14 @@
 }
 
 .ex-hero-read-more {display:none;}
+/* Clip sliding text horizontally while leaving Devanagari marks visible. */
+.ex-home:lang(hi) .ex-slide-copy-stack {
+  overflow: clip visible;
+}
 .ex-home:lang(hi) .ex-slide-copy h1 {
   max-width: none;
   letter-spacing: normal;
-  line-height: 1.2;
+  line-height: 1.35;
   overflow-wrap: break-word;
 }
 @media (max-width:720px) {
