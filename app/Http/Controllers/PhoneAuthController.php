@@ -76,14 +76,12 @@ class PhoneAuthController extends Controller
         if ($data['purpose'] === 'registration' && app(AuthVerification::class)->phoneIsRegistered($data['phone'])) {
             return response()->json(['message'=>AuthVerification::REGISTERED_PHONE, 'code'=>'PHONE_ALREADY_REGISTERED'], 422);
         }
-        if ($data['purpose'] === 'login' && $testPhone && ! $accounts->latestTestAccountPhone($data['phone'], $data['role'])) {
-            abort_unless($settings['registration_enabled'], 403, 'Registration is disabled.');
-            $data['purpose'] = 'registration';
-        }
-        if ($data['purpose'] === 'login' && ! $testPhone) {
-            $role = $accounts->resolveRole($data['phone'], $data['role']);
+        if ($data['purpose'] === 'login') {
+            $role = $testPhone
+                ? ($accounts->latestTestAccountPhone($data['phone'], $data['role']) ? $data['role'] : null)
+                : $accounts->resolveRole($data['phone'], $data['role']);
             if ($role) $data['role'] = $role;
-            elseif (app(AuthVerification::class)->phoneIsRegistered($data['phone'])) {
+            elseif ($verification->phoneIsRegistered($data['phone'])) {
                 return response()->json(['message'=>'This account cannot use public phone login.'], 422);
             } else {
                 abort_unless($settings['registration_enabled'], 403, 'Registration is disabled.');
@@ -160,6 +158,20 @@ class PhoneAuthController extends Controller
             $this->checkTestChallenge($request, $challenge, $settings);
             abort_unless(Hash::check($data['code'],$challenge['hash']),422,'Incorrect verification code.');
             Cache::forget($key);
+            $accounts = app(PhoneLoginAccount::class);
+            if ($challenge['purpose'] === 'login' && ($challenge['test_phone'] ?? false)) {
+                $role = $challenge['role'];
+                $phone = $accounts->latestTestAccountPhone($challenge['phone'], $role);
+                if ($phone) {
+                    $account = app(PublicAccount::class)->forCode($role, 'phone', $phone);
+                    abort_unless($account, 422, __('test_phone.account_unavailable'));
+
+                    return app(AuthSessionController::class)->signIn($request, $account, $role);
+                }
+                // The test account may have been removed while the code was in transit.
+                abort_unless($settings['registration_enabled'], 403, 'Registration is disabled.');
+                $challenge['purpose'] = 'registration';
+            }
             if ($challenge['purpose']==='registration') {
                 if (app(AuthVerification::class)->phoneIsRegistered($challenge['phone'])) {
                     return response()->json(['message'=>AuthVerification::REGISTERED_PHONE, 'code'=>'PHONE_ALREADY_REGISTERED'], 422);
@@ -175,15 +187,6 @@ class PhoneAuthController extends Controller
                 Cache::put('registration-proof:'.hash('sha256',$token), $proof, now()->addHours(2));
                 $request->session()->put('registration_verifications.'.$challenge['role'], $token);
                 return response()->json(['verification_token'=>$token,'phone'=>$challenge['phone'],'role'=>$challenge['role'],'registration_url'=>$challenge['role']==='candidate' ? CandidateProgress::resumeUrl($proof['test_account_phone'] ?? $proof['phone']) : '/register/'.($challenge['role']==='center'?'training-center':$challenge['role'])]);
-            }
-            $accounts = app(PhoneLoginAccount::class);
-            if ($challenge['test_phone'] ?? false) {
-                $role = $challenge['role'];
-                $phone = $accounts->latestTestAccountPhone($challenge['phone'], $role);
-                $account = $phone ? app(PublicAccount::class)->forCode($role, 'phone', $phone) : null;
-                abort_unless($account, 422, __('test_phone.account_missing'));
-
-                return app(AuthSessionController::class)->signIn($request, $account, $role);
             }
             $role = $accounts->resolveRole($challenge['phone'], $challenge['role']);
             abort_unless($role, 422, 'This account is no longer available.');

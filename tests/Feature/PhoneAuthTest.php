@@ -76,7 +76,7 @@ class PhoneAuthTest extends TestCase {
   $this->putJson('/admin-api/authentication', ['test_phone_numbers' => [$phone]])->assertOk()->assertJsonPath('test_phone_numbers.0', $phone);
  }
 
- public function test_live_host_sends_a_fresh_code_for_an_enabled_number(): void
+ public function test_live_host_sends_a_fresh_registration_code_for_new_test_employer_login(): void
  {
   $phone = '9876543211';
   app(CommunicationSettings::class)->save('authentication', [
@@ -89,13 +89,26 @@ class PhoneAuthTest extends TestCase {
     return $recipient === $phone && $purpose === 'registration';
    })->andReturn(100);
   $this->withCredentials();
-  $challenge = $this->postJson('https://exowork.example.test/auth/otp/send', ['phone' => $phone, 'role' => 'candidate', 'purpose' => 'registration'])
+  $challenge = $this->postJson('https://exowork.example.test/auth/otp/send', ['phone' => $phone, 'role' => 'employer', 'purpose' => 'login'])
    ->assertOk()->assertJsonPath('delivery_status', 'accepted')->json('challenge_id');
   $this->withCookie(config('session.cookie'), session()->getId());
   $this->assertFalse(Cache::get('otp:'.$challenge)['fixed_test_code']);
   $token = $this->postJson('https://exowork.example.test/auth/otp/verify', ['challenge_id' => $challenge, 'code' => $sentCode])
-   ->assertOk()->json('verification_token');
+   ->assertOk()->assertJsonPath('registration_url', '/register/employer')->assertJsonPath('phone', $phone)->json('verification_token');
   $this->assertArrayHasKey('test_account_phone', Cache::get('registration-proof:'.hash('sha256', $token)));
+ }
+
+ public function test_test_account_removed_during_login_can_continue_to_registration(): void
+ {
+  $this->localPhoneTesting();
+  $phone = '9876543211';
+  app(CommunicationSettings::class)->save('authentication', ['test_phone_numbers' => [$phone]]);
+  $this->mock(\App\Services\PhoneLoginAccount::class)->shouldReceive('latestTestAccountPhone')
+   ->twice()->with($phone, 'employer')->andReturn('012345678901234', null);
+  $this->verifyTestPhone($phone, 'employer', 'login')->assertOk()
+   ->assertJsonPath('registration_url', '/register/employer')->assertJsonStructure(['verification_token']);
+  $this->getJson('/auth/registration-session?role=employer')->assertJsonPath('proof.phone', $phone);
+  $this->assertGuest('web');
  }
 
  public function test_test_phone_can_register_repeatedly_and_log_in_to_the_selected_role(): void
@@ -118,7 +131,8 @@ class PhoneAuthTest extends TestCase {
    $this->withCookie(config('session.cookie'), session()->getId());
    $this->postJson('/auth/logout')->assertOk();
   }
-  $token = $this->verifyTestPhone($phone, 'employer', 'registration')->assertOk()->json('verification_token');
+  $token = $this->verifyTestPhone($phone, 'employer', 'login')->assertOk()
+   ->assertJsonPath('registration_url', '/register/employer')->json('verification_token');
   $this->postJson('/auth/register/employer', [
    'account_name' => 'Test Owner', 'name' => 'Test Employer', 'legal_name' => 'Test Employer Ltd',
    'email' => 'employer@example.test', 'phone' => $phone, 'password' => 'SecurePass123',
