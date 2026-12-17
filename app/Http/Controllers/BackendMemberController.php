@@ -57,7 +57,7 @@ class BackendMemberController extends Controller
             'status' => 'required|in:active,inactive',
             'permissions' => 'required|array|min:1|max:3',
             'permissions.*' => 'required|distinct|in:candidates,employers,jobs',
-            'candidate_sources' => 'required|array|min:1|max:3',
+            'candidate_sources' => ['present', 'array', Rule::when(in_array('candidates', (array) $request->input('permissions')), 'min:1'), 'max:3'],
             'candidate_sources.*' => 'required|distinct|in:admin,public,center',
         ]);
         DB::transaction(function () use ($data, $member, $request) {
@@ -96,14 +96,21 @@ class BackendMemberController extends Controller
         $request->validate(['search' => 'nullable|string|max:255', 'page' => 'nullable|integer|min:1']);
         $this->member($request, $type);
         if ($type === 'candidates') {
-            $query = $this->candidates($request)->visibleInListings()->select('id', 'candidate_code', 'first_name', 'last_name', 'whatsapp', 'email', 'qualification', 'skills', 'state', 'district', 'training_center', 'registration_source', 'call_status');
-            $fields = ['first_name', 'last_name', 'candidate_code', 'whatsapp', 'email'];
+            $request->validate(['outcome' => ['nullable', Rule::in(['uncalled', ...self::STATUSES])]]);
+            $query = $this->candidates($request)->visibleInListings()->select('id', 'candidate_code', 'first_name', 'last_name', 'whatsapp', 'alternate_mobile', 'email', 'qualification', 'skills', 'state', 'district', 'training_center', 'registration_source', 'call_status');
+            if ($request->input('outcome') === 'uncalled') {
+                $query->whereNull('call_status');
+            } elseif ($request->filled('outcome')) {
+                $query->where('call_status', $request->input('outcome'));
+            }
+            $fields = ['first_name', 'last_name', 'candidate_code', 'whatsapp', 'alternate_mobile', 'email'];
         } else {
             $query = DB::table($type === 'jobs' ? 'job_posts' : 'employers')->whereNull('deleted_at');
             $query->select($type === 'jobs' ? ['id', 'title', 'industry', 'state', 'district', 'status', 'openings', 'description', 'skills', 'education', 'experience'] : ['id', 'name', 'legal_name', 'status', 'email', 'phone', 'address', 'industry']);
             $fields = $type === 'jobs' ? ['title', 'industry', 'district'] : ['name', 'legal_name'];
         }
-        if ($search = $request->input('search')) $query->where(function ($q) use ($fields, $search) {
+        $search = $request->input('search');
+        if ($request->filled('search')) $query->where(function ($q) use ($fields, $search) {
             foreach ($fields as $field) $q->orWhere($field, 'like', '%'.$search.'%');
         });
         return response()->json($query->orderByDesc('id')->paginate(25));
@@ -113,11 +120,11 @@ class BackendMemberController extends Controller
     {
         $data = $request->validate(['status' => ['required', Rule::in(self::STATUSES)], 'notes' => 'nullable|required_if:status,other|string|max:2000']);
         DB::transaction(function () use ($request, $code, $data) {
-            $candidate = $this->candidates($request)->where('candidate_code', $code)->lockForUpdate()->firstOrFail();
+            $candidate = $this->candidates($request)->visibleInListings()->where('candidate_code', $code)->lockForUpdate()->firstOrFail();
             DB::table('candidate_call_logs')->insert(['user_id' => $request->user()->id, 'candidate_id' => $candidate->id, 'status' => $data['status'], 'notes' => $data['notes'] ?? null, 'created_at' => now()]);
             $candidate->update(['call_status' => $data['status']]);
         });
-        return response()->json(['message' => 'Call outcome saved.']);
+        return response()->json(['message' => __('backend.saved')]);
     }
 
     public function detail(Request $request, string $code)
@@ -129,7 +136,7 @@ class BackendMemberController extends Controller
     public function stats(Request $request)
     {
         $this->admin($request);
-        $filters = $request->validate(['from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d|after_or_equal:from', 'user_id' => 'nullable|integer|exists:users,id']);
+        $filters = $request->validate(['from' => 'nullable|date_format:Y-m-d', 'to' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('from'), 'after_or_equal:from')], 'user_id' => 'nullable|integer|exists:users,id']);
         $query = DB::table('candidate_call_logs as l')->join('users as u', 'u.id', '=', 'l.user_id');
         if (!empty($filters['from'])) $query->where('l.created_at', '>=', \Carbon\Carbon::parse($filters['from'], 'Asia/Kolkata')->utc());
         if (!empty($filters['to'])) $query->where('l.created_at', '<', \Carbon\Carbon::parse($filters['to'], 'Asia/Kolkata')->addDay()->utc());

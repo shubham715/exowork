@@ -1,1 +1,338 @@
-.backend-page{padding:24px;max-width:1500px;width:100%;min-width:0}.backend-page h1,.backend-shell aside button{text-transform:capitalize}.backend-page h2{margin:24px 0 12px}.backend-page label{display:flex;flex-direction:column;gap:6px;margin:12px 0}.backend-page input,.backend-page select,.backend-page textarea{padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#16243b;max-width:100%}.backend-page textarea{min-height:90px}.backend-fields{display:flex;gap:18px;flex-wrap:wrap}.backend-fields label{flex:1;min-width:180px}.backend-card{padding:20px;background:#f8fafc;border:1px solid #dbe3ef;border-radius:12px;margin:18px 0}.backend-card fieldset{padding:12px;margin:15px 0;border:1px solid #cbd5e1}.backend-card fieldset label{display:inline-flex;flex-direction:row;align-items:center;margin-right:20px}.backend-table{overflow:auto;margin:20px 0}.backend-table table{border-collapse:collapse;width:100%;background:white}.backend-table th,.backend-table td{text-align:left;padding:12px;border-bottom:1px solid #e2e8f0;vertical-align:top}.backend-table th{background:#f1f5f9}.backend-error{color:#991b1b;background:#fef2f2;padding:12px}.backend-shell{display:flex;min-height:100vh;background:#f5f7fb}.backend-shell aside{width:230px;flex-shrink:0;background:#142b48;color:white;padding:24px}.backend-shell aside button{display:block;padding:12px;width:100%;text-align:left;background:transparent;color:white;border:0;border-radius:8px;cursor:pointer}.backend-shell aside button.selected{background:#285584}.backend-shell main{flex:1}.backend-page button:disabled{opacity:.5;cursor:default}@media(max-width:700px){.backend-shell{display:block}.backend-shell aside{width:100%;padding:15px}.backend-shell aside button{display:inline-block;width:auto}.backend-page{padding:14px}}
+.bm-shell.admin-page,
+.login-page.bm-login {
+    display: block;
+    min-height: 100dvh;
+    background: var(--color-page);
+    padding: 0;
+}
+.bm-shell > main,
+.bm-shell > .bm-top {
+    padding: clamp(16px, 3vw, 40px);
+}
+.bm .bm-top {
+    background: var(--surface);
+    border-bottom: 1px solid var(--color-border);
+    padding-block: 12px;
+}
+.bm-top strong {
+    margin-left: auto;
+    overflow-wrap: anywhere;
+}
+.bm-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.bm-bar .exowork-logo {
+    width: 156px;
+    max-width: 50%;
+}
+.bm-login.login-page > main {
+    display: grid;
+    place-items: center;
+    min-height: 100dvh;
+    padding: 16px;
+    background: radial-gradient(ellipse at top, var(--color-primary-050), var(--color-page) 70%);
+}
+.bm-login .bm-access.admin-page {
+    width: min(448px, calc(100vw - 32px));
+    padding: clamp(20px, 4vw, 36px);
+    background: var(--surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-surface);
+}
+.bm-access .bm-bar {
+    justify-content: space-between;
+    margin-bottom: 30px;
+}
+.bm-login.login-page .bm-access form {
+    padding: 0;
+    width: 100%;
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+}
+.bm-login .login-form > .btn {
+    width: 100%;
+}
+.bm-tabs {
+    margin-bottom: var(--workspace-section-gap);
+}
+.bm-panel,
+.bm-dialog {
+    background: var(--surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--workspace-card-radius);
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+}
+.bm-panel {
+    container-type: inline-size;
+}
+.bm-panel > .bm-bar,
+.bm-empty {
+    padding: 16px;
+}
+.bm-panel .bm-bar > strong {
+    margin-left: auto;
+}
+.bm .bm-row {
+    display: grid;
+    grid-template-columns: 1.35fr 0.9fr 1fr 1.2fr 0.8fr;
+    gap: 18px;
+    padding: 18px;
+    align-items: center;
+    border-top: 1px solid var(--color-border);
+    line-height: 1.55;
+}
+.bm .bm-candidates .bm-row {
+    grid-template-columns: 1fr 1.65fr 1fr 0.95fr 152px;
+}
+.bm .bm-row:has(> div:nth-child(4):last-child),
+.bm .bm-row:has(> strong:nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bm .bm-labels {
+    background: var(--color-page);
+    padding-block: 12px;
+}
+.bm .bm-row > div,
+.bm-fields > * {
+    min-width: 0;
+}
+.bm .bm-row small,
+.bm-summary small {
+    display: block;
+    color: var(--workspace-muted);
+    margin-block: 3px;
+}
+.bm .bm-row .bm-mobile {
+    display: none;
+}
+.bm.admin-page .status,
+.bm .bm-row .status,
+.bm-dialog .status {
+    white-space: normal;
+    line-height: 1.4;
+    font-size: var(--text-sm);
+    padding: 5px 9px;
+}
+.bm-top .exowork-logo {
+    width: 116px;
+}
+.bm .bm-top {
+    padding-block: 6px;
+}
+.bm-dialog > .bm-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface);
+}
+.bm .bm-contact a {
+    min-height: 26px;
+}
+.bm-stack,
+.bm-actions,
+.bm-contact {
+    display: grid;
+    gap: 8px;
+}
+.bm-contact a {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--color-primary-600);
+    text-decoration: none;
+}
+.bm-contact a:hover {
+    text-decoration: underline;
+}
+.bm-contact svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+.bm .bm-pages,
+.bm-summary {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.bm .bm-dialog {
+    margin: auto;
+    padding: 0;
+    width: min(660px, 94vw);
+    max-height: 92dvh;
+    box-shadow: var(--shadow-surface);
+}
+.bm-dialog::backdrop {
+    background: #16244388;
+}
+.bm-dialog .exo-language--inline,
+.bm-access .exo-language--inline,
+.bm-top .exo-language--inline {
+    display: inline-flex;
+}
+body:has(.bm-login, .bm-shell) .exo-language--floating {
+    display: none;
+}
+.bm-dialog > .bm-bar {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--color-border);
+}
+.bm-dialog h2 {
+    margin: 0 auto 0 0;
+}
+.bm-dialog > .bm-stack {
+    padding: 20px;
+}
+.bm-stack {
+    gap: 18px;
+    grid-template-columns: minmax(0, 1fr);
+}
+.bm-fields,
+.bm-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: 12px;
+}
+.bm-fields dt,
+.bm-fields small {
+    color: var(--workspace-muted);
+}
+.bm-fields dd {
+    margin: 3px 0;
+}
+.bm fieldset {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    border: 0;
+}
+.bm legend {
+    margin-bottom: 10px;
+}
+.bm label,
+.bm legend,
+.bm summary {
+    display: grid;
+    gap: 6px;
+    color: var(--color-heading);
+    font-weight: 600;
+}
+.bm summary {
+    display: list-item;
+    cursor: pointer;
+    color: var(--color-primary-600);
+}
+.bm :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    min-height: var(--control-height);
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--workspace-control-border);
+    background: var(--surface);
+    color: var(--color-heading);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font: inherit;
+}
+.bm input[type='search'] {
+    flex: 1 1 280px;
+    max-width: min(440px, 100%);
+}
+.bm .bm-options label {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    cursor: pointer;
+}
+.bm .bm-options label:has(:checked) {
+    color: var(--color-primary-600);
+    border-color: currentColor;
+    background: var(--color-primary-050);
+}
+.bm-options input {
+    accent-color: var(--color-primary-600);
+    width: 17px;
+    height: 17px;
+    flex: none;
+}
+.bm :is([role='alert'], p[role='status'], .bm-warning) {
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    background: var(--color-danger-soft);
+    color: #ad3140;
+}
+.bm p[role='status'] {
+    background: var(--color-success-soft);
+    color: #16744f;
+}
+.bm .bm-warning {
+    background: var(--color-warning-soft);
+    color: #865207;
+}
+@container (max-width:900px) {
+    .bm .bm-records .bm-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        align-items: start;
+    }
+    .bm .bm-row.bm-labels {
+        display: none;
+    }
+    .bm .bm-row .bm-mobile {
+        display: block;
+    }
+    .bm .bm-row > div:last-child {
+        grid-column: 1/-1;
+    }
+    .bm-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@container (max-width:540px) {
+    .bm .bm-records .bm-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .bm-panel .bm-bar > :is(label, select) {
+        width: 100%;
+    }
+}
+@media (max-width: 600px) {
+    .bm .bm-top {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 6px;
+    }
+    .bm-top .exowork-logo {
+        max-width: 100%;
+    }
+    .bm .bm-contact a {
+        min-height: 36px;
+    }
+    .bm .bm-dialog > .bm-bar {
+        padding: 12px;
+        gap: 8px;
+    }
+    .bm .bm-dialog h2 {
+        flex: 1;
+        min-width: 100px;
+    }
+    .bm-top strong {
+        order: 3;
+        margin: 0;
+    }
+    .bm-top .exo-language {
+        margin-left: auto;
+    }
+    .bm-top .btn {
+        order: 4;
+        margin-left: auto;
+    }
+}

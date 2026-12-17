@@ -70,6 +70,31 @@ class BackendMemberTest extends TestCase
         $this->getJson('/backend-api/candidates')->assertForbidden();
     }
 
+    public function test_jobs_only_member_needs_no_candidate_sources(): void
+    {
+        $this->actingAs($this->admin());
+        $data = ['name' => 'Jobs', 'email' => 'jobs@example.com', 'password' => 'password1234',
+            'status' => 'active', 'permissions' => ['jobs'], 'candidate_sources' => []];
+        $this->postJson('/admin-api/backend-members', [...$data, 'permissions' => ['candidates']])
+            ->assertUnprocessable()->assertJsonValidationErrors('candidate_sources');
+        $id = $this->postJson('/admin-api/backend-members', $data)->assertOk()->json('members.0.user_id');
+        $this->actingAs(User::findOrFail($id))->getJson('/backend-api/candidates')->assertForbidden();
+        $this->getJson('/backend-api/jobs')->assertOk();
+    }
+
+    public function test_call_queue_filters_and_alternate_phone_search(): void
+    {
+        $candidate = $this->candidate('public');
+        $candidate->update(['alternate_mobile' => '9000000012', 'email' => 'lead@example.com']);
+        $this->actingAs($this->member());
+        $this->getJson('/backend-api/candidates?search=9000000012&outcome=uncalled')->assertOk()
+            ->assertJsonPath('data.0.alternate_mobile', '9000000012')->assertJsonPath('data.0.email', 'lead@example.com');
+        $this->postJson('/backend-api/candidates/'.$candidate->candidate_code.'/calls', ['status' => 'wrong_number'])->assertOk();
+        $this->getJson('/backend-api/candidates?outcome=uncalled')->assertJsonPath('total', 0);
+        $this->getJson('/backend-api/candidates?outcome=wrong_number')->assertJsonPath('total', 1);
+        $this->getJson('/backend-api/candidates?outcome=invalid')->assertUnprocessable();
+    }
+
     public function test_call_history_counts_attempts_and_hides_not_looking_candidates(): void
     {
         $admin = $this->admin();
@@ -80,6 +105,7 @@ class BackendMemberTest extends TestCase
             $this->postJson('/backend-api/candidates/'.$candidate->candidate_code.'/calls', ['status' => $status])->assertOk();
         }
         $this->getJson('/backend-api/candidates')->assertJsonPath('total', 0);
+        $this->postJson('/backend-api/candidates/'.$candidate->candidate_code.'/calls', ['status' => 'other', 'notes' => 'Late update'])->assertNotFound();
         $this->assertSame(0, Candidate::visibleInListings()->count());
         $this->assertDatabaseCount('candidate_call_logs', 3);
         $this->actingAs($admin)->getJson('/admin-api/candidates')->assertOk()->assertJsonPath('total', 0);

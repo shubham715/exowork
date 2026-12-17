@@ -40,7 +40,10 @@ class ImpersonationTest extends TestCase
         $this->getJson('/auth/impersonation')->assertJsonPath('active',true)->assertJsonPath('session.read_only',false)->assertJsonMissingPath('session.actor_id')->assertJsonMissingPath('session.actor_password');
         $this->getJson('/admin-api/candidates')->assertForbidden();
         $this->postJson('/auth/impersonation/start',['type'=>'candidate','id'=>$candidate->id])->assertForbidden();
-        $this->patchJson('/candidate-api/profile',['first_name'=>'Changed'])->assertUnprocessable()->assertJsonValidationErrors('last_name');
+        $this->patchJson('/candidate-api/profile',['first_name'=>'Changed'])->assertUnprocessable()->assertJsonValidationErrors('gender');
+        $this->getJson('/auth/profile-password')->assertForbidden();
+        $this->postJson('/auth/profile-password/code', ['channel' => 'email'])->assertForbidden();
+        $this->putJson('/auth/profile-password')->assertForbidden();
         $this->postJson('/auth/login',['role'=>'admin'])->assertForbidden();
         $this->postJson('/auth/employer/password/email',['email'=>'test@example.test'])->assertForbidden();
         $this->assertDatabaseHas('candidates',['id'=>$candidate->id,'first_name'=>'Asha']);

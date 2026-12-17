@@ -1,3 +1,4 @@
+import ProfilePassword from '../../components/ProfilePassword.jsx';
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import SelectOther from '../../components/SelectOther.jsx';
@@ -129,6 +130,7 @@ export default function CenterProfile({ onboarding = false }) {
       <h1>{onboarding ? 'Complete your center registration' : 'Center profile and verification'}</h1>
       <p>{onboarding ? 'One short profile for your coaching center, training institute or individual practice. Add your students as candidates after course completion.' : 'Keep your contact and location details accurate.'}</p>
     </div>
+    {!onboarding && center && <ProfilePassword/>}
     {loading ? <LoadingSkeleton label="Loading center profile…"/> : !center
       ? <div className="center-profile-loading" role="alert">{message}</div>
       : <div className="center-profile-layout">

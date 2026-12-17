@@ -108,6 +108,74 @@ class AccountCodeTest extends TestCase
         $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
     }
 
+    #[DataProvider('roles')]
+    public function test_profile_password_change_requires_current_password(string $role, string $destination, string $guard): void
+    {
+        $account = $this->account($role);
+        $url = '/auth/profile-password';
+        $this->actingAs($account, $guard)->getJson($url)->assertOk()->assertJsonPath('has_password', true);
+        $this->postJson($url.'/code', ['channel' => 'email'])->assertUnprocessable();
+        $data = ['password' => 'NewPassword123', 'password_confirmation' => 'NewPassword123'];
+        $this->putJson($url, $data + ['current_password' => 'wrong'])->assertJsonPath('code', 'incorrect');
+        $this->putJson($url, $data + ['current_password' => 'OldPassword123'])->assertOk();
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('NewPassword123', $account->fresh()->password));
+        $this->assertAuthenticatedAs($account, $guard);
+    }
+
+    public function test_setup_uses_saved_email_and_requires_valid_otp_and_confirmation(): void
+    {
+        $account = $this->account('candidate');
+        $account->update(['password' => null]);
+        $url = '/auth/profile-password';
+        $this->getJson($url)->assertUnauthorized();
+        $this->actingAs($account, 'candidate')->getJson($url)->assertJsonPath('has_password', false);
+        $data = ['password' => 'NewPassword123', 'password_confirmation' => 'NewPassword123'];
+        $this->putJson($url, $data)->assertJsonPath('code', 'code_expired');
+        $this->postJson($url.'/code', ['channel' => 'email', 'email' => 'other@example.com'])->assertOk();
+        $code = $this->emailCode($account->email);
+        $this->putJson($url, $data + ['code' => '000000'])->assertJsonPath('code', 'wrong_code');
+        $this->putJson($url, ['password_confirmation' => 'bad'] + $data)->assertJsonPath('code', 'mismatch');
+        $this->assertNull($account->fresh()->password);
+        $this->putJson($url, $data + ['code' => $code])->assertOk();
+        $this->getJson($url)->assertJsonPath('has_password', true);
+        $this->putJson($url, $data + ['code' => $code])->assertJsonPath('code', 'incorrect');
+    }
+
+    public function test_whatsapp_setup_expires_and_resend_is_throttled(): void
+    {
+        $account = $this->account('candidate');
+        $account->update(['password' => null]);
+        $url = '/auth/profile-password';
+        $this->mock(WhatsAppOtpSender::class)->shouldReceive('send')->twice()
+            ->withArgs(function ($phone, $purpose, $value) use ($account, &$code) {
+                $code = $value;
+                return $phone === $account->whatsapp && $purpose === 'setup';
+            })->andReturn(1);
+        $this->actingAs($account, 'candidate')->postJson($url.'/code', ['channel' => 'whatsapp'])->assertOk();
+        $this->postJson($url.'/code', ['channel' => 'whatsapp'])->assertStatus(429);
+        $this->travel(6)->minutes();
+        $data = ['password' => 'NewPassword123', 'password_confirmation' => 'NewPassword123'];
+        $this->putJson($url, $data + ['code' => $code])->assertJsonPath('code', 'code_expired');
+        $this->postJson($url.'/code', ['channel' => 'whatsapp'])->assertOk();
+        $this->putJson($url, $data + ['code' => $code])->assertOk();
+    }
+
+    public function test_password_setup_locks_after_five_incorrect_codes(): void
+    {
+        $account = $this->account('candidate');
+        $account->update(['password' => null]);
+        $url = '/auth/profile-password';
+        $this->actingAs($account, 'candidate')->postJson($url.'/code', ['channel' => 'email'])->assertOk();
+        $code = $this->emailCode($account->email);
+        $data = ['password' => 'NewPassword123', 'password_confirmation' => 'NewPassword123'];
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->putJson($url, $data + ['code' => '000000'])
+                ->assertJsonPath('code', $attempt === 5 ? 'code_expired' : 'wrong_code');
+        }
+        $this->putJson($url, $data + ['code' => $code])->assertJsonPath('code', 'code_expired');
+        $this->assertNull($account->fresh()->password);
+    }
+
     private function emailCode(string $address): string
     {
         $mail = Mail::mailer('array')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();

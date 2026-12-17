@@ -1,3 +1,4 @@
+import ProfilePassword from '../../components/ProfilePassword.jsx';
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import SkillsSelect from '../../components/SkillsSelect.jsx';
@@ -71,6 +72,7 @@ export default function CandidateProfile(){
       <button className="btn primary" disabled={saving} onClick={()=>edit?submit():setEdit('all')}>{edit?<><Save/>{saving?t("Saving…"):t("Save changes")}</>:<><Pencil/>{t("Edit profile")}</>}</button>
       {edit&&<button className="btn ghost" disabled={saving} onClick={()=>{setForm({...profile});setEdit(false);setMessage('')}}>{t("Cancel")}</button>}
     </PageHead>
+    <ProfilePassword/>
     {message&&<div className="profile-error" role="alert">{message}</div>}
     <div className="profile-layout"><aside className="profile-identity-column"><section className="candidate-profile-cover">
       <div className="candidate-photo"><div className="photo-person">{profile.photo_url?<img src={profile.photo_url} alt={t("Profile")} style={{width:"100%",height:"100%",objectFit:"cover"}}/>:profile.initials||`${profile.first_name?.[0]||''}${profile.last_name?.[0]||''}`}</div></div>

@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthSessionController;
 use App\Http\Controllers\AccountCodeController;
+use App\Http\Controllers\ProfilePasswordController;
 use App\Http\Controllers\CenterCandidateController;
 use App\Http\Controllers\AdminMasterDataController;
 use App\Http\Controllers\CandidateSessionController;
@@ -27,6 +28,11 @@ Route::get('/auth/csrf-token', function () {
 Route::view('/reset-password/{token}', 'app')->name('password.reset');
 Route::post('/auth/employer/password/email', [\App\Http\Controllers\EmployerPasswordController::class, 'email'])->middleware('throttle:5,1');
 Route::post('/auth/employer/password/reset', [\App\Http\Controllers\EmployerPasswordController::class, 'reset'])->middleware('throttle:5,1');
+Route::middleware('auth:web,candidate')->prefix('auth/profile-password')->group(function () {
+    Route::get('/', [ProfilePasswordController::class, 'show']);
+    Route::post('/code', [ProfilePasswordController::class, 'send'])->middleware('throttle:5,1,profile-code:')->block(30, 5);
+    Route::put('/', [ProfilePasswordController::class, 'update'])->middleware('throttle:10,1,profile-password:')->block();
+});
 Route::post('/auth/account-code/send', [AccountCodeController::class, 'send'])->middleware('throttle:5,1,account-code-send:')->block(30, 5);
 Route::post('/auth/account-code/verify', [AccountCodeController::class, 'verify'])->middleware('throttle:15,1,account-code-verify:')->block();
 Route::post('/auth/account-code/reset', [AccountCodeController::class, 'reset'])->middleware('throttle:10,1,account-code-reset:')->block();

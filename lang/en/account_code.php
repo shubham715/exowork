@@ -11,4 +11,11 @@ return [
     'code_expired' => 'This code is no longer valid. Ask for a new one.',
     'reset_expired' => 'Your reset session has expired. Ask for a new code.',
     'password_changed' => 'Your password was changed. Log in with your new password.',
+    'setup' => 'set your password',
+    'unavailable' => 'Account details changed. Refresh the page and try again.',
+    'delivery' => 'Could not send the code. Try again later or choose another method.',
+    'invalid_password' => 'Check the password length and try again.',
+    'mismatch' => 'Passwords do not match.',
+    'incorrect' => 'The current password is incorrect.',
+    'unchanged' => 'Choose a different password.',
 ];

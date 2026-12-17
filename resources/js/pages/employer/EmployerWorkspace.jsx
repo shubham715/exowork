@@ -1,3 +1,4 @@
+import ProfilePassword from '../../components/ProfilePassword.jsx';
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import SelectOther from '../../components/SelectOther.jsx';
@@ -314,14 +315,11 @@ function CompanyProfile({ data, setData, error, setError, page }) {
                 sub="Saved company details. Profile changes require a new review and return published jobs to drafts."
             />
             <Verification employer={data.employer} />
+            {page !== "onboarding" && <ProfilePassword />}
             {page === "settings" && (
                 <Panel title={t("Account access")}>
                     <p>Work email: {data.employer.email}</p>
                     <p>Mobile: {data.employer.phone}</p>
-                    <p>
-                        Contact EXOWORK support for changes to your account
-                        credentials.
-                    </p>
                 </Panel>
             )}
             <form className="employer-profile-form" onSubmit={save}>

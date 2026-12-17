@@ -1,15 +1,425 @@
-import {LanguageSelector, useTranslation} from '../../i18n/LocaleProvider.jsx';
-import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
-import React,{useEffect,useState} from 'react';
+import ProfilePassword from '../../components/ProfilePassword.jsx';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import {useNavigate} from 'react-router-dom';
-import {outcomes} from '../admin/BackendMembers.jsx';
-import '../../backend.css';
-export default function BackendWorkspace(){
- const {t} = useTranslation();
- const [detail,setDetail]=useState(null),[identity,setIdentity]=useState(null),[type,setType]=useState(''),[search,setSearch]=useState(''),[page,setPage]=useState(1),[rows,setRows]=useState(null),[error,setError]=useState(''),[call,setCall]=useState(null),[busy,setBusy]=useState(false),[version,setVersion]=useState(0);const nav=useNavigate();
- useEffect(()=>{axios.get('/backend-api/identity').then(({data})=>{setIdentity(data);setType(data.permissions[0])}).catch(e=>{if(e.response?.status===401)nav('/backend');else setError('Your backend account is disabled or unavailable.')})},[]);
- useEffect(()=>{if(!type)return;let live=true;setRows(null);const timer=setTimeout(()=>axios.get('/backend-api/'+type,{params:{search,page}}).then(({data})=>{if(live){setRows(data);setError('')}}).catch(()=>{if(live)setError('Could not load this listing.')}),250);return()=>{live=false;clearTimeout(timer)}},[type,search,page,version]);
- const save=async e=>{e.preventDefault();if(busy)return;setBusy(true);setError('');try{await axios.post('/backend-api/candidates/'+encodeURIComponent(call.candidate_code)+'/calls',{status:call.status,notes:call.notes});setCall(null);setDetail(null);setPage(1);setVersion(v=>v+1)}catch(e){setError(Object.values(e.response?.data?.errors||{}).flat().join(' ')||'Could not save call outcome.')}finally{setBusy(false)}};
- return <div className="backend-shell"><aside><h2>EXOWORK</h2><p>{t("Backend workspace")}</p>{identity?.permissions.map(p=><button className={type===p?'selected':''} key={p} onClick={()=>{setType(p);setPage(1);setSearch('');setCall(null);setDetail(null)}}>{p}</button>)}<p>{identity?.name}</p><button onClick={async()=>{try{const {data}=await axios.post('/auth/logout');const meta=document.querySelector('meta[name="csrf-token"]');if(meta)meta.content=data.csrf_token;nav('/backend')}catch{setError('Could not sign out. Please retry.')}}}>{t("Sign out")}</button><LanguageSelector/></aside><main className="backend-page"><h1>{type||t("Backend workspace")}</h1>{error&&<p className="backend-error" role="alert">{error}</p>}{identity&&<><label>{t("Search")}<input value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}} placeholder={'Search '+type}/></label>{detail&&<section className="backend-card"><h2>{t("Candidate details")}</h2><button className="btn" onClick={()=>setDetail(null)}>{t("Close details")}</button><dl>{Object.entries(detail).filter(([k,v])=>v!==null&&!["id","is_demo","demo_batch","registration_source","import_source","consent_notice_version","profile_status","job_interest_status"].includes(k)&&!k.endsWith("_id")&&!k.endsWith("_at")).map(([k,v])=><div key={k}><dt>{k.replaceAll("_"," ")}</dt><dd>{Array.isArray(v)?v.join(", "):typeof v==="boolean"?(v?t("Yes"):t("No")):String(v)}</dd></div>)}</dl></section>}{call&&<form onSubmit={save} className="backend-card"><h2>{t("Record call: ")}{call.first_name} {call.last_name}</h2><label>{t("Outcome")}<select value={call.status} onChange={e=>setCall({...call,status:e.target.value})}>{Object.entries(outcomes).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>{call.status==='other'?t("Describe outcome (required)"):t("Notes")}<textarea maxLength={2000} required={call.status==='other'} value={call.notes} onChange={e=>setCall({...call,notes:e.target.value})}/></label>{call.status==='not_looking'&&<p>{t("This candidate will be hidden from candidate listings.")}</p>}<button className="btn primary" disabled={busy}>{busy?t("Saving…"):t("Save call outcome")}</button> <button type="button" className="btn" disabled={busy} onClick={()=>setCall(null)}>{t("Cancel")}</button></form>}{rows?<><p>{rows.total}{t(" records")}</p><div className="backend-table"><table><thead><tr>{(type==='candidates'?['Candidate','Contact','Details','Last outcome','Action']:type==='jobs'?['Job','Industry','Location','Status','Openings']:['Employer','Contact','Status']).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.data.map(r=><tr key={r.id}>{type==='candidates'?<><td>{r.first_name} {r.last_name}<br/>{r.candidate_code}</td><td><a href={'tel:'+r.whatsapp}>{r.whatsapp}</a><br/>{r.email}</td><td>{r.qualification}<br/>{r.skills}<br/>{r.district}, {r.state}<br/>{r.training_center}</td><td>{outcomes[r.call_status]||t("Not called")}</td><td><button className="btn" onClick={async()=>{try{const {data}=await axios.get("/backend-api/candidates/"+encodeURIComponent(r.candidate_code));setDetail(data.candidate)}catch{setError("Could not load candidate details.")}}}>{t("View details")}</button> <button className="btn" onClick={()=>setCall({...r,status:'did_not_respond',notes:''})}>{t("Record call")}</button></td></>:type==='jobs'?<><td>{r.title}<details><summary>{t("Job details")}</summary><p>{r.description}</p><p>{r.skills}</p><p>{r.education} · {r.experience}</p></details></td><td>{r.industry}</td><td>{r.district}, {r.state}</td><td>{r.status}</td><td>{r.openings}</td></>:<><td>{r.name}</td><td>{r.legal_name}<br/>{r.email}<br/>{r.phone}<br/>{r.address}</td><td>{r.status}</td></>}</tr>)}</tbody></table></div>{!rows.total&&<p>{t("No records found.")}</p>}<button className="btn" disabled={page<=1} onClick={()=>setPage(page-1)}>{t("Previous")}</button>{t(" Page ")}{page}{t(" of ")}{rows.last_page} <button className="btn" disabled={page>=rows.last_page} onClick={()=>setPage(page+1)}>{t("Next")}</button></>:<LoadingSkeleton label={t("Loading…")}/>}</>}</main></div>;
+import {
+    BriefcaseBusiness,
+    Building2,
+    Contact,
+    LogOut,
+    Mail,
+    MessageCircle,
+    Phone,
+    PhoneCall,
+    Save,
+    Users,
+} from 'lucide-react';
+import BrandLogo from '../../components/BrandLogo.jsx';
+import { LanguageSelector, useTranslation } from '../../i18n/LocaleProvider.jsx';
+import { WorkspaceAction as Action, WorkspaceHeader } from '../../components/WorkspaceUI.jsx';
+import {
+    Dialog,
+    Outcome,
+    Pager,
+    Records,
+    Results,
+    outcomes,
+    permissions,
+    useListing,
+} from '../../components/BackendUI.jsx';
+
+const icons = { jobs: BriefcaseBusiness, employers: Building2, candidates: Users };
+const endpoint = (r) => '/backend-api/candidates/' + encodeURIComponent(r.candidate_code);
+const place = (r) => [r.district, r.state].filter(Boolean).join(', ');
+const profile = {
+    current_location: 'Current location',
+    preferred_locations: 'Preferred locations',
+    relocation_preference: 'Relocation preference',
+    qualification: 'Qualification',
+    skills: 'Skills',
+    experience_type: 'Experience',
+    experience_details: 'Experience details',
+    preferred_industry: 'Preferred industry',
+    expected_monthly_salary: 'Expected monthly salary',
+    availability: 'Availability',
+    languages: 'Languages',
+    training_status: 'Training status',
+    training_partner: 'Training partner',
+    training_center: 'Training center',
+    batch_code: 'Batch code',
+    age: 'Age',
+    gender: 'Gender',
+    call_consent: 'Call consent',
+    whatsapp_consent: 'WhatsApp consent',
+    email_consent: 'Email consent',
+};
+
+function ContactLinks({ row }) {
+    const { t } = useTranslation();
+    const digits = row.whatsapp?.replace(/\D/g, '');
+    return (
+        <div className="bm-contact">
+            {digits && (
+                <>
+                    <a href={'tel:' + row.whatsapp}>
+                        <Phone />
+                        {t('Call')} {row.whatsapp}
+                    </a>
+                    <a
+                        target="_blank"
+                        rel="noreferrer"
+                        href={'https://wa.me/' + (digits.length === 10 ? '91' : '') + digits}
+                    >
+                        <MessageCircle />
+                        {t('WhatsApp')} {row.whatsapp}
+                    </a>
+                </>
+            )}
+            {row.alternate_mobile && (
+                <a href={'tel:' + row.alternate_mobile}>
+                    <Phone />
+                    {t('Alternate')} {row.alternate_mobile}
+                </a>
+            )}
+            {row.email ? (
+                <a href={'mailto:' + row.email}>
+                    <Mail />
+                    {row.email}
+                </a>
+            ) : (
+                <small>{t('No email provided')}</small>
+            )}
+        </div>
+    );
+}
+
+function CandidateDialog({ row, close, saved, showDetails }) {
+    const { t, intlLocale } = useTranslation();
+    const [status, setStatus] = useState(''),
+        [notes, setNotes] = useState(''),
+        [busy, setBusy] = useState(false),
+        [error, setError] = useState('');
+    const detail = useListing(endpoint(row), {});
+    function display(value) {
+        if (typeof value === 'boolean') return value ? t('Yes') : t('No');
+        if (typeof value === 'number') return new Intl.NumberFormat(intlLocale).format(value);
+        return Array.isArray(value) ? value.join(', ') : value;
+    }
+    async function save(e) {
+        e.preventDefault();
+        if (busy) return;
+        if (!status) return setError('Choose a call outcome.');
+        if (status === 'other' && !notes.trim()) return setError('Describe the outcome.');
+        setBusy(true);
+        try {
+            await axios.post(endpoint(row) + '/calls', { status, notes: notes.trim() });
+            saved(status);
+        } catch {
+            setError('Could not save call outcome.');
+            setBusy(false);
+        }
+    }
+    return (
+        <Dialog title={row.first_name + ' ' + row.last_name} close={close} busy={busy}>
+            <div className="bm-stack">
+                <div className="bm-summary">
+                    <ContactLinks row={row} />
+                    <div>
+                        {row.candidate_code}
+                        <small>{place(row)}</small>
+                        <Outcome value={row.call_status} />
+                    </div>
+                </div>
+                <details open={showDetails}>
+                    <summary>{t('Candidate details')}</summary>
+                    <Results result={detail}>
+                        {({ candidate }) => (
+                            <dl className="bm-fields">
+                                {Object.entries(profile).map(([key, label]) => {
+                                    const value = display(candidate[key]);
+                                    return value != null && value !== '' ? (
+                                        <div key={key}>
+                                            <dt>{t(label)}</dt>
+                                            <dd>{value}</dd>
+                                        </div>
+                                    ) : null;
+                                })}
+                            </dl>
+                        )}
+                    </Results>
+                </details>
+                <form className="bm-stack" onSubmit={save} noValidate>
+                    <fieldset>
+                        <legend>{t('Record call')}</legend>
+                        <div className="bm-options">
+                            {Object.entries(outcomes).map(([key, label]) => (
+                                <label key={key}>
+                                    <input
+                                        type="radio"
+                                        name="outcome"
+                                        required
+                                        checked={status === key}
+                                        onChange={() => {
+                                            setStatus(key);
+                                            setError('');
+                                        }}
+                                    />
+                                    {t(label)}
+                                </label>
+                            ))}
+                        </div>
+                    </fieldset>
+                    {status === 'not_looking' && (
+                        <p className="bm-warning">
+                            {t('This candidate will be hidden from candidate listings.')}
+                        </p>
+                    )}
+                    <label>
+                        {status === 'other' ? t('Describe outcome (required)') : t('Notes')}
+                        <textarea
+                            rows={3}
+                            required={status === 'other'}
+                            maxLength={2000}
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                        />
+                    </label>
+                    {error && <p role="alert">{t(error)}</p>}
+                    <Action icon={Save} type="submit" disabled={busy}>
+                        {busy ? t('Saving…') : t('Save call outcome')}
+                    </Action>
+                </form>
+            </div>
+        </Dialog>
+    );
+}
+
+function Listing({ type }) {
+    const { t, intlLocale } = useTranslation();
+    const [search, setSearch] = useState(''),
+        [outcome, setOutcome] = useState(''),
+        [page, setPage] = useState(1),
+        [dialog, setDialog] = useState(null),
+        [version, refresh] = useState(0),
+        [notice, setNotice] = useState('');
+    const candidates = type === 'candidates',
+        jobs = type === 'jobs';
+    const result = useListing(
+        '/backend-api/' + type,
+        { search, page, outcome: outcome || undefined },
+        version,
+    );
+    function saved(status) {
+        setNotice(candidateName(dialog.row));
+        setDialog(null);
+        if (
+            page > 1 &&
+            result.data?.data.length === 1 &&
+            (status === 'not_looking' || (outcome && outcome !== status))
+        )
+            setPage(page - 1);
+        refresh((v) => v + 1);
+    }
+    function candidateName(r) {
+        return r.first_name + ' ' + r.last_name;
+    }
+    function cells(r) {
+        if (jobs)
+            return [
+                <details>
+                    <summary>{r.title}</summary>
+                    <p>{r.description}</p>
+                    <p>{r.skills}</p>
+                    <p>
+                        {r.education} · {r.experience}
+                    </p>
+                </details>,
+                r.industry,
+                place(r),
+                t(r.status),
+                r.openings,
+            ];
+        if (!candidates)
+            return [
+                <>
+                    <strong>{r.name}</strong>
+                    <small>{r.legal_name}</small>
+                </>,
+                <>
+                    {r.email}
+                    <small>{r.phone}</small>
+                </>,
+                r.address,
+                t(r.status),
+            ];
+        return [
+            <>
+                <strong>{candidateName(r)}</strong>
+                <small>{r.candidate_code}</small>
+                {place(r)}
+            </>,
+            <ContactLinks row={r} />,
+            <>
+                {r.qualification}
+                <small>{r.skills}</small>
+                {r.training_center}
+            </>,
+            <Outcome value={r.call_status} />,
+            <div className="bm-actions">
+                <Action icon={PhoneCall} onClick={() => setDialog({ row: r })}>
+                    {t('Record call')}
+                </Action>
+                <Action
+                    icon={Contact}
+                    variant="secondary"
+                    onClick={() => setDialog({ row: r, showDetails: true })}
+                >
+                    {t('View details')}
+                </Action>
+            </div>,
+        ];
+    }
+    const columns = candidates
+        ? ['Candidate', 'Contact', 'Profile', 'Last outcome', 'Action']
+        : jobs
+          ? ['Job', 'Industry', 'Location', 'Status', 'Openings']
+          : ['Employer', 'Contact', 'Address', 'Status'];
+    const hint = candidates
+        ? t('Search by name, code, phone or email')
+        : jobs
+          ? t('Search by job, industry or district')
+          : t('Search employers');
+    return (
+        <>
+            <WorkspaceHeader
+                title={t(permissions[type])}
+                description={
+                    candidates ? t('Call candidates and record the outcome after each attempt.') : null
+                }
+            />
+            {dialog && <CandidateDialog {...dialog} close={() => setDialog(null)} saved={saved} />}
+            {notice && <p role="status">{t('Call saved for {name}.', { name: notice })}</p>}
+            <section className={'bm-panel bm-' + type}>
+                <div className="bm-bar">
+                    <input
+                        type="search"
+                        aria-label={hint}
+                        placeholder={hint}
+                        maxLength={255}
+                        value={search}
+                        onChange={(e) => {
+                            setSearch(e.target.value);
+                            setPage(1);
+                            setNotice('');
+                        }}
+                    />
+                    {candidates && (
+                        <select
+                            aria-label={t('Last outcome')}
+                            value={outcome}
+                            onChange={(e) => {
+                                setOutcome(e.target.value);
+                                setPage(1);
+                                setNotice('');
+                            }}
+                        >
+                            <option value="">{t('All outcomes')}</option>
+                            <option value="uncalled">{t('Not called')}</option>
+                            {Object.entries(outcomes)
+                                .filter(([key]) => key !== 'not_looking')
+                                .map(([key, label]) => (
+                                    <option key={key} value={key}>
+                                        {t(label)}
+                                    </option>
+                                ))}
+                        </select>
+                    )}
+                    {result.data && (
+                        <strong>
+                            {t('Records found: {count}', {
+                                count: new Intl.NumberFormat(intlLocale).format(result.data.total),
+                            })}
+                        </strong>
+                    )}
+                </div>
+                <Results result={result}>
+                    {(rows) => (
+                        <>
+                            <Records columns={columns} rows={rows.data} render={cells} />
+                            <Pager
+                                rows={rows}
+                                change={(next) => {
+                                    setPage(next);
+                                    window.scrollTo(0, 0);
+                                }}
+                            />
+                        </>
+                    )}
+                </Results>
+            </section>
+        </>
+    );
+}
+
+export default function BackendWorkspace() {
+    const { t } = useTranslation(),
+        nav = useNavigate();
+    const [identity, setIdentity] = useState(null),
+        [type, setType] = useState(''),
+        [error, setError] = useState('');
+    useEffect(() => {
+        axios
+            .get('/backend-api/identity')
+            .then(({ data }) => {
+                setIdentity(data);
+                setType(data.permissions.includes('candidates') ? 'candidates' : data.permissions[0]);
+            })
+            .catch((e) => {
+                if (e.response?.status === 401) nav('/backend', { replace: true });
+                else setError('Your backend account is disabled or unavailable.');
+            });
+    }, [nav]);
+    async function logout() {
+        try {
+            const { data } = await axios.post('/auth/logout');
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta) meta.content = data.csrf_token;
+            nav('/backend', { replace: true });
+        } catch {
+            setError('Could not sign out. Please retry.');
+        }
+    }
+    return (
+        <div className="bm bm-shell admin-page">
+            <div className="bm-bar bm-top">
+                <BrandLogo />
+                <strong>{identity?.name}</strong>
+                <LanguageSelector />
+                <Action icon={LogOut} variant="secondary" onClick={logout}>
+                    {t('Sign out')}
+                </Action>
+            </div>
+            <main>
+                {identity && <ProfilePassword />}
+                {error && <p role="alert">{t(error)}</p>}
+                {!identity && !error && <p>{t('Loading…')}</p>}
+                {identity?.permissions.length > 1 && (
+                    <div className="bm-bar bm-tabs">
+                        {identity.permissions.map((key) => (
+                            <Action
+                                key={key}
+                                icon={icons[key]}
+                                aria-pressed={type === key}
+                                variant={type === key ? 'primary' : 'secondary'}
+                                onClick={() => setType(key)}
+                            >
+                                {t(permissions[key])}
+                            </Action>
+                        ))}
+                    </div>
+                )}
+                {type && <Listing key={type} type={type} />}
+            </main>
+        </div>
+    );
 }

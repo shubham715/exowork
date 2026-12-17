@@ -5,11 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\CommunicationSettings;
 use App\Services\PublicAccount;
-use App\Services\WhatsAppOtpSender;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\{Cache, Hash, Log, Mail, Password, RateLimiter};
+use Illuminate\Support\Facades\{Cache, Hash, Log, Password, RateLimiter};
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Throwable;
@@ -45,13 +44,7 @@ class AccountCodeController extends Controller
         $hash = Hash::make($code);
         if ($account) {
             try {
-                if ($isEmail) {
-                    $action = __('account_code.'.$data['purpose']);
-                    Mail::raw(__('account_code.body', ['action' => $action, 'code' => $code]), fn ($mail) => $mail
-                        ->to($account->email)->subject(__('account_code.subject')));
-                } else {
-                    app(WhatsAppOtpSender::class)->send($contact, 'reset', $code);
-                }
+                app(\App\Services\AccountCodeDelivery::class)->send($data['channel'], $isEmail ? $account->email : $contact, $data['purpose'], $code);
             } catch (Throwable) {
                 Log::warning('Account code delivery failed.', ['channel' => $data['channel'], 'purpose' => $data['purpose']]);
                 $account = null;

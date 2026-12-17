@@ -50,6 +50,9 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
   const submit = async (event) => {
     event.preventDefault();
     const nextErrors = validateLogin(values);
+    if (backend && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.identifier.trim())) {
+      nextErrors.identifier = 'Enter a valid email address.';
+    }
 
     if (Object.keys(nextErrors).length) {
       setErrors(nextErrors);
@@ -95,11 +98,11 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
   };
   const passwordForm = (
     <form ref={validationRef} className={admin ? 'login-form' : undefined} onSubmit={submit} noValidate>
-      {admin && <Link className="login-back" to="/">
+      {!backend && <>{admin && <Link className="login-back" to="/">
         <ArrowLeft />{t(" Back to home")}</Link>
       }
-      {admin && <span className="section-kicker">{backend ? t("BACKEND PORTAL") : t("ADMIN PORTAL")}</span>}
-      {admin ? <h2 className="admin-h2">{t(backend ? 'Backend member sign in' : 'Admin sign in')}</h2> :
+      {admin && <span className="section-kicker">{t("ADMIN PORTAL")}</span>}
+      {admin ? <h2 className="admin-h2">{t('Admin sign in')}</h2> :
         <div className="auth-step-heading"><span className="auth-step-icon"><KeyRound aria-hidden="true" /></span><h2>{t('Log in with password')}</h2></div>}
       {admin ? <p>{t('Use your authorized EXOWORK operations account.')}</p> :
         state?.passwordChanged && <div className="auth-result" role="status">
@@ -114,13 +117,14 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
         </div>
       )}
 
+      </>}
       <label htmlFor="login-identifier">
         {admin ? t(role.identifierLabel) : t(role.id === 'employer' ? 'Work email or mobile number' : 'Email or mobile number')}
         <input
           ref={identifierRef}
           id="login-identifier"
           name="identifier"
-          type="text"
+          type={backend ? "email" : "text"}
           autoComplete="username"
           value={values.identifier}
           placeholder={admin ? role.identifierPlaceholder : t('Registered email or mobile number')}
@@ -165,7 +169,7 @@ export default function LoginForm({ roles, admin = false, backend = false, onCha
       </div>
 
       <button className="btn primary block" type="submit" disabled={submitting}>
-        {submitting ? t('Signing in…') : admin ? t('Sign in to {role}', {role: t(role.label)}) : t('Log in')}
+        {submitting ? t('Signing in…') : backend ? t('Sign in') : admin ? t('Sign in to {role}', {role: t(role.label)}) : t('Log in')}
         {!submitting && <ArrowRight />}
       </button>
     </form>

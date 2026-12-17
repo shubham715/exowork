@@ -54,6 +54,7 @@ import "./pages/center/center-workspace-pages.css";
 import "./features/auth/components/auth-ui.css";
 
 // Keep the shared workspace foundation after module styles.
+import "./components/profile-password.css";
 import "./workspace-standards.css";
 
 // Shared date controls and candidate layout follow legacy auth overrides.
