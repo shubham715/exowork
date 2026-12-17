@@ -36,7 +36,7 @@ class TrainingCenterRegistrationController extends Controller
             $centerId = DB::table('training_centers')->insertGetId([
                 'training_partner_id' => null,
                 'code' => 'EXO-CTR-'.str_pad((string) (DB::table('training_centers')->max('id') + 1), 4, '0', STR_PAD_LEFT),
-                'name' => $data['center_name'], 'spoc_phone' => $accountPhone, 'spoc_email' => strtolower($data['email']), 'state' => $data['state'], 'district' => $data['district'], 'status' => 'pending',
+                'name' => $data['center_name'], 'spoc_phone' => $data['phone'], 'spoc_email' => strtolower($data['email']), 'state' => $data['state'], 'district' => $data['district'], 'status' => 'pending',
                 'onboarding_step' => 0, 'created_at' => now(), 'updated_at' => now(),
             ]);
             $roleId = DB::table('roles')->where('key', 'training_partner')->value('id');

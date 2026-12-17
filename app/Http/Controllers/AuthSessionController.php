@@ -27,6 +27,11 @@ class AuthSessionController extends Controller
         $byEmail = str_contains($identifier, '@');
         $phone=preg_replace('/\D+/', '', $identifier);
         if(strlen($phone)===12 && str_starts_with($phone,'91')) $phone=substr($phone,2);
+        if (! $byEmail && ! $verifiedOtp && in_array($role, ['candidate', 'employer', 'center'], true)
+            && app(\App\Services\AuthVerification::class)->testMode($phone) !== null) {
+            $phone = app(\App\Services\PhoneLoginAccount::class)->latestTestAccountPhone($phone, $role);
+            if (! $phone) return response()->json(['message' => 'Invalid credentials.'], 422);
+        }
         if ($verifiedOtp && ($error = app(\App\Services\PhoneLoginAccount::class)->error($identifier, $data['role']))) {
             return response()->json($error, 422);
         }

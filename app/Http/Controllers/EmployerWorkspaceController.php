@@ -49,8 +49,8 @@ class EmployerWorkspaceController extends Controller
                 $userId = DB::table('users')->insertGetId(['name'=>($data['account_name'] ?? $data['contact_name'] ?? $data['name']),'email'=>$data['email'],'phone'=>($data['phone'] ?? null),'test_phone'=>($data['test_phone'] ?? null),'password'=>Hash::make($data['password']),'status'=>'active','created_at'=>now(),'updated_at'=>now()]);
                 $profile = array_intersect_key($data, $this->profileRules()); unset($profile['document']);
                 $profile['contact_name'] = $data['contact_name'] ?? $data['account_name'];
-                $profile['contact_phone'] = $data['contact_phone'] ?? $data['phone'] ?? null;
-                $employerId = DB::table('employers')->insertGetId([...$profile,'email'=>$data['email'],'phone'=>($data['phone'] ?? null),'code'=>'pending-'.Str::uuid(),'status'=>'pending','document_path'=>$path,'document_name'=>$request->file('document')?->getClientOriginalName(),'terms_accepted_at'=>now(),'privacy_accepted_at'=>now(),'notice_version'=>'employer-v1','created_at'=>now(),'updated_at'=>now()]);
+                $profile['contact_phone'] = $data['contact_phone'] ?? $data['test_phone'] ?? $data['phone'] ?? null;
+                $employerId = DB::table('employers')->insertGetId([...$profile,'email'=>$data['email'],'phone'=>($data['test_phone'] ?? $data['phone'] ?? null),'code'=>'pending-'.Str::uuid(),'status'=>'pending','document_path'=>$path,'document_name'=>$request->file('document')?->getClientOriginalName(),'terms_accepted_at'=>now(),'privacy_accepted_at'=>now(),'notice_version'=>'employer-v1','created_at'=>now(),'updated_at'=>now()]);
                 DB::table('employers')->where('id', $employerId)->update(['code' => 'EXO-EMP-'.str_pad((string) $employerId, 6, '0', STR_PAD_LEFT)]);
                 $role = DB::table('roles')->where('key','employer')->value('id');
                 if (!$role) $role = DB::table('roles')->insertGetId(['key'=>'employer','name'=>'Employer','created_at'=>now(),'updated_at'=>now()]);

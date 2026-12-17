@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{Candidate, User};
-use App\Services\{AccountCodeDelivery, AccountImpersonation, CommunicationSettings, PublicAccount};
+use App\Services\{AccountCodeDelivery, AccountImpersonation, AuthVerification, CommunicationSettings, PublicAccount};
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\{JsonResponse, Request};
 use Illuminate\Support\Facades\{Hash, Password, RateLimiter};
@@ -27,6 +27,10 @@ class ProfilePasswordController extends Controller
     private function contacts(Candidate|User $account): array
     {
         $phone = $account instanceof Candidate ? $account->whatsapp : $account->phone;
+        if ($account->test_phone && str_starts_with((string) $phone, '0')
+            && app(AuthVerification::class)->testMode($account->test_phone) !== null) {
+            $phone = $account->test_phone;
+        }
         return array_filter([
             'whatsapp' => preg_match('/^[6-9][0-9]{9}$/D', (string) $phone) ? $phone : null,
             'email' => filter_var($account->email, FILTER_VALIDATE_EMAIL),
@@ -57,27 +61,29 @@ class ProfilePasswordController extends Controller
             return $this->error('unavailable');
         }
 
+        $testMode = $channel === 'whatsapp' && $account->test_phone === $contact
+            ? app(AuthVerification::class)->testMode($contact) : null;
         $limit = 'account-code:'.hash('sha256', $channel.'|'.strtolower($contact));
-        if (!RateLimiter::attempt($limit, 1, fn () => true, 60)) {
+        if ($testMode === null && !RateLimiter::attempt($limit, 1, fn () => true, 60)) {
             return $this->error('wait', 429);
         }
-        $code = (string) random_int(100000, 999999);
+        $code = $testMode ? '123456' : (string) random_int(100000, 999999);
         try {
             app(CommunicationSettings::class)->apply();
             if ($channel === 'email' && config('mail.default') === 'log') {
                 return $this->error('delivery', 503);
             }
-            $delivery->send($channel, $contact, 'setup', $code);
+            if (! $testMode) $delivery->send($channel, $contact, 'setup', $code);
         } catch (Throwable) {
             return $this->error('delivery', 503);
         }
         $request->session()->put(self::SLOT, [
             'account' => $account->getTable().':'.$account->getKey(),
-            'channel' => $channel, 'contact' => $contact, 'hash' => Hash::make($code),
+            'test_mode' => $testMode, 'channel' => $channel, 'contact' => $contact, 'hash' => Hash::make($code),
             'expires' => now()->addMinutes(5)->timestamp, 'attempts' => 0,
         ]);
 
-        return response()->json(['sent' => true]);
+        return response()->json(['sent' => true, 'fixed_test_code' => $testMode === true, 'retry_after' => $testMode === null ? 60 : 0]);
     }
 
     public function update(Request $request): JsonResponse
@@ -117,7 +123,14 @@ class ProfilePasswordController extends Controller
                 return $this->error('wrong_code');
             }
             $field = $proof['channel'] === 'email' ? 'email' : ($account instanceof Candidate ? 'whatsapp' : 'phone');
-            $query->where($field, $proof['contact']);
+            if (isset($proof['test_mode'])) {
+                if (! app(AuthVerification::class)->validTestMode($proof['contact'], $proof['test_mode'])) {
+                    return $this->error('code_expired');
+                }
+                $query->where('test_phone', $proof['contact'])->where($field, $account->{$field});
+            } else {
+                $query->where($field, $proof['contact']);
+            }
         }
 
         if (!$query->where($account instanceof Candidate ? 'profile_status' : 'status', 'active')->update([

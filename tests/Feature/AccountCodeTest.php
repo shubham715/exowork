@@ -141,6 +141,25 @@ class AccountCodeTest extends TestCase
         $this->putJson($url, $data + ['code' => $code])->assertJsonPath('code', 'incorrect');
     }
 
+    public function test_test_profile_setup_checks_the_current_delivery_mode(): void
+    {
+        $account = $this->account('candidate');
+        $phone = $account->whatsapp;
+        $account->update(['password' => null, 'test_phone' => $phone, 'whatsapp' => '012345678901234']);
+        $settings = app(\App\Services\CommunicationSettings::class);
+        $settings->save('authentication', ['test_phone_numbers' => [$phone]]);
+        $this->mock(WhatsAppOtpSender::class)->shouldNotReceive('send');
+        $url = '/auth/profile-password';
+        $this->actingAs($account, 'candidate');
+        $data = ['password' => 'NewPassword123', 'password_confirmation' => 'NewPassword123', 'code' => '123456'];
+        $this->postJson($url.'/code', ['channel' => 'whatsapp'])->assertOk()->assertJsonPath('retry_after', 0);
+        $settings->save('authentication', ['test_phone_numbers' => [$phone], 'test_phone_whatsapp_numbers' => [$phone]]);
+        $this->putJson($url, $data)->assertJsonPath('code', 'code_expired');
+        $settings->save('authentication', ['test_phone_numbers' => [$phone]]);
+        $this->postJson($url.'/code', ['channel' => 'whatsapp'])->assertOk()->assertJsonPath('fixed_test_code', true);
+        $this->putJson($url, $data)->assertOk();
+    }
+
     public function test_whatsapp_setup_expires_and_resend_is_throttled(): void
     {
         $account = $this->account('candidate');

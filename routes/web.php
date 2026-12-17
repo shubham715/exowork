@@ -30,24 +30,25 @@ Route::post('/auth/employer/password/email', [\App\Http\Controllers\EmployerPass
 Route::post('/auth/employer/password/reset', [\App\Http\Controllers\EmployerPasswordController::class, 'reset'])->middleware('throttle:5,1');
 Route::middleware('auth:web,candidate')->prefix('auth/profile-password')->group(function () {
     Route::get('/', [ProfilePasswordController::class, 'show']);
-    Route::post('/code', [ProfilePasswordController::class, 'send'])->middleware('throttle:5,1,profile-code:')->block(30, 5);
+    Route::post('/code', [ProfilePasswordController::class, 'send'])->middleware('throttle:phone-code-send')->block(30, 5);
     Route::put('/', [ProfilePasswordController::class, 'update'])->middleware('throttle:10,1,profile-password:')->block();
 });
-Route::post('/auth/account-code/send', [AccountCodeController::class, 'send'])->middleware('throttle:5,1,account-code-send:')->block(30, 5);
+Route::post('/auth/account-code/send', [AccountCodeController::class, 'send'])->middleware('throttle:phone-code-send')->block(30, 5);
 Route::post('/auth/account-code/verify', [AccountCodeController::class, 'verify'])->middleware('throttle:15,1,account-code-verify:')->block();
 Route::post('/auth/account-code/reset', [AccountCodeController::class, 'reset'])->middleware('throttle:10,1,account-code-reset:')->block();
-Route::post('/auth/register/employer', [\App\Http\Controllers\EmployerWorkspaceController::class, 'register'])->middleware('throttle:5,1');
+Route::post('/auth/register/employer', [\App\Http\Controllers\EmployerWorkspaceController::class, 'register'])->middleware('throttle:public-registration');
 
 Route::get('/auth/settings', [\App\Http\Controllers\PhoneAuthController::class, 'settings']);
 Route::get('/auth/registration-session', [\App\Http\Controllers\PhoneAuthController::class, 'registrationSession'])->middleware('throttle:60,1,registration-session:');
-Route::post('/auth/otp/send', [\App\Http\Controllers\PhoneAuthController::class, 'send'])->middleware('throttle:5,1,otp-send:');
+Route::post('/auth/otp/send', [\App\Http\Controllers\PhoneAuthController::class, 'send'])->middleware('throttle:phone-code-send');
 Route::post('/auth/otp/verify', [\App\Http\Controllers\PhoneAuthController::class, 'verify'])->middleware('throttle:15,1,otp-verify:');
 Route::post('/auth/otp/status', [\App\Http\Controllers\PhoneAuthController::class, 'status'])->middleware('throttle:120,1,otp-status:');
 Route::match(['get','put'], '/admin-api/authentication', [\App\Http\Controllers\PhoneAuthController::class, 'admin'])->middleware('auth:web');
+Route::post('/admin-api/test-phone-account/check', [\App\Http\Controllers\TestPhoneAccountController::class, 'check'])->middleware(['auth:web', 'throttle:60,1,test-phone-check:']);
 Route::patch('/admin-api/test-phone-account', [\App\Http\Controllers\TestPhoneAccountController::class, 'update'])->middleware(['auth:web', 'throttle:5,1,test-phone-account:']);
 
 Route::post('/auth/login', [AuthSessionController::class, 'store'])->middleware('throttle:10,1');
-Route::post('/auth/register/training-center', [TrainingCenterRegistrationController::class, 'store'])->middleware('throttle:5,1');
+Route::post('/auth/register/training-center', [TrainingCenterRegistrationController::class, 'store'])->middleware('throttle:public-registration');
 Route::post('/auth/logout', [AuthSessionController::class, 'destroy']);
 Route::post('/support-api/requests', [\App\Http\Controllers\SupportRequestController::class, 'store'])
     ->middleware(['auth:web,candidate', 'throttle:5,1']);

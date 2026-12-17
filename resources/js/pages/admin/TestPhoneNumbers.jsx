@@ -1,4 +1,5 @@
 import React, {useEffect, useState} from 'react';
+import {Save, Phone} from 'lucide-react';
 import axios from 'axios';
 import {PageHead} from '../../components/UI.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
@@ -23,12 +24,33 @@ export default function TestPhoneNumbers() {
     const [password, setPassword] = useState('');
 
     useEffect(() => {
-        axios.get('/admin-api/authentication').then(response => setData(response.data))
+        axios.get('/admin-api/authentication').then(response => loadSettings(response.data))
             .catch(failure => setError(errorMessage(failure, 'Unable to load settings.')));
     }, []);
 
     const phones = [0, 1, 2].map(index => data?.test_phone_numbers?.[index] ?? '');
+    const [delivery, setDelivery] = useState([false, false, false]);
+    const [lookup, setLookup] = useState('');
+    const loadSettings = saved => {
+        setData(saved);
+        setDelivery([0, 1, 2].map(index => saved.test_phone_whatsapp_numbers.includes(saved.test_phone_numbers[index])));
+    };
+    useEffect(() => {
+        if (!/^[6-9][0-9]{9}$/.test(lookup)) return;
+        const controller = new AbortController();
+        axios.post('/admin-api/test-phone-account/check', {phone: lookup}, {headers: authHeaders(), signal: controller.signal})
+            .then(({data}) => {
+                if (!controller.signal.aborted && data.used) {
+                    setConflict(data);
+                    setError('This number is already linked to an account.');
+                }
+            }).catch(() => {
+                if (!controller.signal.aborted) setError('Could not check this number. Save to try again.');
+            });
+        return () => controller.abort();
+    }, [lookup]);
     const clearConflict = () => {
+        setLookup('');
         setConflict(null);
         setAccountIndex(0);
         setReplacement('');
@@ -43,7 +65,7 @@ export default function TestPhoneNumbers() {
         try {
             const {data: saved} = await axios.put('/admin-api/authentication', {
                 test_phone_numbers: phones.filter(Boolean),
-                test_phone_send_whatsapp: data.test_phone_send_whatsapp,
+                test_phone_whatsapp_numbers: phones.filter((phone, index) => phone && delivery[index]),
             }, {headers: authHeaders()});
             setData(saved);
             setMessage('Test phone numbers saved.');
@@ -82,30 +104,35 @@ export default function TestPhoneNumbers() {
             <form onSubmit={save}>
                 <fieldset className="auth-test-phone-settings" disabled={busy}>
                     <legend>{t('Registration and login')}</legend>
-                    <p>{t(data.test_phone_fixed_code
-                        ? 'Add up to three 10-digit numbers for local registration and login tests. Each uses code 123456.'
-                        : 'Add up to three 10-digit numbers for repeat registration and login tests. Live testing always sends a fresh WhatsApp code.')}</p>
-                    <div className="auth-test-phone-fields">
-                        {phones.map((phone, index) => <label key={index}>
+                    <p>{t('Use up to three numbers for repeat registration, login and password reset. Only use dedicated test accounts.')}</p>
+                    <div className="auth-test-phone-fields test-phone-slots">
+                        {phones.map((phone, index) => <div key={index}><label>
                             {t('Test number {number}', {number: index + 1})}
                             <input type="tel" inputMode="numeric" autoComplete="off" maxLength={10} value={phone}
                                 onChange={event => {
                                     const value = event.target.value.replace(/\D/g, '');
                                     clearConflict();
+                                    setError('');
+                                    setMessage('');
+                                    setLookup(value);
                                     setData({...data, test_phone_numbers: phones.map((item, position) => index === position ? value : item)});
                                 }}/>
-                        </label>)}
+                        </label>
+                        <label className="auth-setting-toggle">
+                            <input type="checkbox" checked={delivery[index]}
+                                aria-label={t('Send test code on WhatsApp for number {number}', {number: index + 1})}
+                                onChange={event => {
+                                    setMessage('');
+                                    setDelivery(delivery.map((enabled, i) => index === i ? event.target.checked : enabled));
+                                }}/>
+                            <WhatsAppIcon/>
+                            <span><b>{t('Send test code on WhatsApp')}</b>
+                                <small>{delivery[index] ? t('Use the fresh code sent on WhatsApp.') : t('Default OTP is 123456. No WhatsApp message will be sent.')}</small>
+                            </span>
+                        </label>
+                        </div>)}
                     </div>
-                    <label className="auth-setting-toggle">
-                        <input type="checkbox" checked={!data.test_phone_fixed_code || data.test_phone_send_whatsapp}
-                            disabled={!data.test_phone_fixed_code}
-                            onChange={event => setData({...data, test_phone_send_whatsapp: event.target.checked})}/>
-                        <WhatsAppIcon/>
-                        <span><b>{t('Send test code on WhatsApp')}</b>
-                            {data.test_phone_fixed_code && <small>{t('When enabled, Exowork sends 123456 to the test number through the configured WhatsApp provider.')}</small>}
-                        </span>
-                    </label>
-                    <button className="btn primary" type="submit">{t(busy ? 'Saving…' : 'Save test numbers')}</button>
+                    <button className="btn primary" type="submit"><Save size={16}/>{t(busy ? 'Saving…' : 'Save test numbers')}</button>
                 </fieldset>
             </form>
             {!!conflict?.accounts?.length && <form onSubmit={changeAccountPhone}>
@@ -127,7 +154,7 @@ export default function TestPhoneNumbers() {
                                 onChange={event => setPassword(event.target.value)}/>
                         </label>
                     </div>
-                    <button className="btn primary" type="submit">{t('Change account number')}</button>
+                    <button className="btn primary" type="submit"><Phone size={16}/>{t('Change account number')}</button>
                 </fieldset>
             </form>}
         </section> : !error && <LoadingSkeleton label={t('Loading settings')}/>}

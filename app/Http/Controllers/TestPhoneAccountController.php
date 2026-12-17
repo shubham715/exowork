@@ -15,6 +15,17 @@ class TestPhoneAccountController extends Controller
         return $request->user() && app(PublicAccount::class)->roles($request->user())->where('roles.key', 'superadmin')->exists();
     }
 
+    public function check(Request $request): JsonResponse
+    {
+        abort_unless($request->user()?->hasPermission('masters.manage'), 403);
+        $phone = $request->validate(['phone' => ['required', 'string', 'regex:/^[6-9][0-9]{9}$/']])['phone'];
+
+        return response()->json([
+            'phone' => $phone, 'used' => app(AuthVerification::class)->phoneIsRegistered($phone),
+            'accounts' => $this->conflicts($request, $phone),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
     public function conflicts(Request $request, string $phone): array
     {
         if (! $this->canMove($request)) return [];

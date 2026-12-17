@@ -40,6 +40,8 @@ class PhoneAuthController extends Controller
                 'template_language'=>'sometimes|required|string|max:20','gupshup_template_id'=>'sometimes|nullable|string|max:100',
                 'test_phone_numbers' => ['sometimes', 'array', 'list', 'max:3'],
                 'test_phone_numbers.*' => ['required', 'string', 'regex:/^[6-9][0-9]{9}$/', 'distinct'],
+                'test_phone_whatsapp_numbers' => ['sometimes', 'array', 'list', 'max:3'],
+                'test_phone_whatsapp_numbers.*' => ['required', 'string', 'distinct', 'in_array:test_phone_numbers.*'],
                 'test_phone_send_whatsapp' => ['sometimes', 'boolean'],
             ]);
             if (array_key_exists('test_phone_numbers', $data) || array_key_exists('test_phone_send_whatsapp', $data)) {
@@ -53,7 +55,12 @@ class PhoneAuthController extends Controller
                     }
                 }
             }
-            app(CommunicationSettings::class)->save('authentication', array_replace($verification->settings(), $data));
+            $settings = array_replace($verification->settings(), $data);
+            if (isset($data['test_phone_send_whatsapp']) && ! isset($data['test_phone_whatsapp_numbers'])) {
+                $settings['test_phone_whatsapp_numbers'] = $data['test_phone_send_whatsapp'] ? $settings['test_phone_numbers'] : [];
+            }
+            $settings['test_phone_whatsapp_numbers'] = array_values(array_intersect($settings['test_phone_whatsapp_numbers'], $settings['test_phone_numbers']));
+            app(CommunicationSettings::class)->save('authentication', $settings);
         }
         $settings = $verification->settings();
         return response()->json([...$settings, 'test_phone_fixed_code' => $local])->header('Cache-Control', 'no-store, private');
@@ -70,7 +77,8 @@ class PhoneAuthController extends Controller
             return response()->json(['message'=>AuthVerification::REGISTERED_PHONE, 'code'=>'PHONE_ALREADY_REGISTERED'], 422);
         }
         if ($data['purpose'] === 'login' && $testPhone && ! $accounts->latestTestAccountPhone($data['phone'], $data['role'])) {
-            return response()->json(['message' => __('test_phone.account_missing'), 'code' => 'ACCOUNT_NOT_FOUND'], 422);
+            abort_unless($settings['registration_enabled'], 403, 'Registration is disabled.');
+            $data['purpose'] = 'registration';
         }
         if ($data['purpose'] === 'login' && ! $testPhone) {
             $role = $accounts->resolveRole($data['phone'], $data['role']);
@@ -83,14 +91,14 @@ class PhoneAuthController extends Controller
             }
         }
         $key = 'phone-otp:'.hash('sha256', $data['phone']);
-        if (RateLimiter::tooManyAttempts($key, 1)) {
+        if (! $testPhone && RateLimiter::tooManyAttempts($key, 1)) {
             $retry = RateLimiter::availableIn($key);
             return response()->json(['message'=>'Please wait before requesting another code.', 'retry_after'=>$retry], 429)->header('Retry-After', $retry);
         }
-        RateLimiter::hit($key, 60);
+        if (! $testPhone) RateLimiter::hit($key, 60);
         $development = ! $testPhone && $this->developmentMode($request);
-        $fixedTestCode = $testPhone && $verification->localPhoneTesting($request);
-        $sendWhatsApp = ! $development && (! $fixedTestCode || $settings['test_phone_send_whatsapp']);
+        $fixedTestCode = $testPhone && $verification->fixedCode($data['phone'], $settings);
+        $sendWhatsApp = ! $development && ! $fixedTestCode;
         $code = $development || $fixedTestCode ? '123456' : (string) random_int(100000, 999999);
         $messageId = null;
         if ($sendWhatsApp) {
@@ -99,7 +107,7 @@ class PhoneAuthController extends Controller
         }
         $id = Str::random(64);
         Cache::put('otp:'.$id, [...$data, 'development'=>$development, 'test_phone'=>$testPhone, 'fixed_test_code'=>$fixedTestCode, 'hash'=>Hash::make($code), 'session'=>hash('sha256',$request->session()->getId()), 'message_id'=>$messageId, 'issued_at'=>now()->timestamp], now()->addMinutes(5));
-        return response()->json(['message'=>$sendWhatsApp ? 'We are sending your verification code to WhatsApp. It may take a moment.' : __('test_phone.code_ready'),'delivery_status'=>$sendWhatsApp ? 'accepted' : 'delivered','challenge_id'=>$id,'expires_in'=>300,'retry_after'=>60]);
+        return response()->json(['message'=>$sendWhatsApp ? 'We are sending your verification code to WhatsApp. It may take a moment.' : __('test_phone.code_ready'),'delivery_status'=>$sendWhatsApp ? 'accepted' : 'delivered','fixed_test_code'=>$fixedTestCode || $development,'challenge_id'=>$id,'expires_in'=>300,'retry_after'=>$testPhone ? 0 : 60]);
     }
     public function status(Request $request) {
         $data = $request->validate(['challenge_id'=>'required|string|size:64']);
@@ -130,7 +138,7 @@ class PhoneAuthController extends Controller
             $verification = app(AuthVerification::class);
             abort_unless(
                 $verification->isTestPhone($challenge['phone'], $settings)
-                    && (! ($challenge['fixed_test_code'] ?? true) || $verification->localPhoneTesting($request)),
+                    && ($challenge['fixed_test_code'] ?? true) === $verification->fixedCode($challenge['phone'], $settings),
                 422, __('test_phone.request_new_code')
             );
         }

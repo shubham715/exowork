@@ -22,7 +22,7 @@ Route::get('/master-data/district-options', [MasterDataController::class, 'distr
 Route::get('/master-data/states/{slug}/districts', [MasterDataController::class, 'districts']);
 
 Route::post('/candidates', [CandidateRegistrationController::class, 'store'])->middleware('web')
-    ->middleware('throttle:10,1,candidate-submit:');
+    ->middleware('throttle:public-registration');
 
 Route::prefix('candidate-drafts')->middleware('throttle:30,1,candidate-drafts:')->group(function () {
     Route::post('/', [CandidateDraftController::class, 'store']);
