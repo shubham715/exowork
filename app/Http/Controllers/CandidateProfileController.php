@@ -33,13 +33,31 @@ class CandidateProfileController extends Controller
     {
         /** @var Candidate $candidate */
         $candidate = $request->user('candidate');
-        $validated = $request->validate([
+        $personalRules = [
+            'email' => ['nullable', 'email:rfc', 'max:255', Rule::unique('candidates', 'email')->ignore($candidate->id)],
             'first_name' => ['required', 'string', 'max:80'],
             'last_name' => ['nullable', 'string', 'max:80'],
             'alternate_mobile' => ['nullable', 'digits:10', 'different:whatsapp', Rule::unique('candidates', 'alternate_mobile')->ignore($candidate->id)],
             'gender' => ['required', Rule::in(['Female', 'Male', 'Other', 'Prefer not to say'])],
             'age' => ['required_without:date_of_birth', 'nullable', 'integer', 'between:15,80'],
             'date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now()->subYears(15)->toDateString(), 'after:'.now()->subYears(81)->toDateString()],
+        ];
+        if ($request->input('section') === 'personal') {
+            $request->merge(['whatsapp' => $candidate->whatsapp]);
+            $rules = array_map(fn ($rules) => ['sometimes', ...$rules], $personalRules);
+            $details = $request->validate($rules);
+            if (! empty($details['date_of_birth'])) {
+                $details['age'] = \Carbon\Carbon::parse($details['date_of_birth'])->age;
+            }
+            if (array_key_exists('last_name', $details)) {
+                $details['last_name'] ??= '';
+            }
+            $candidate->fill($details)->save();
+
+            return response()->json(['candidate' => $this->profileData($candidate->fresh())]);
+        }
+        $validated = $request->validate([
+            ...$personalRules,
             'education_details' => ['sometimes', 'array'],
             'education_details.*' => ['nullable', 'string', 'max:200'],
             'recent_company' => ['nullable', 'string', 'max:200'],

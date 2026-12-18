@@ -77,7 +77,7 @@ function ProfilePrompt({code}) {
    </div>
    <footer>
      <button className="btn ghost" type="button" onClick={dismiss}>{t("Maybe later")}</button>
-     <Link className="btn primary" to="/candidate/profile" state={{completeProfile:true}} onClick={dismiss}>{t("Update my profile")} <ArrowRight size={17} aria-hidden="true"/></Link>
+     <Link className="btn primary" to="/candidate/profile" onClick={dismiss}>{t("Update my profile")} <ArrowRight size={17} aria-hidden="true"/></Link>
    </footer>
  </dialog>;
 }

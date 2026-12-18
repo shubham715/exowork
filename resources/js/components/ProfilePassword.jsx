@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useState, useRef} from 'react';
 import axios from 'axios';
 import {KeyRound, Mail, MessageCircle, Save, X} from 'lucide-react';
 import {WorkspaceAction as Action, WorkspaceHeader} from './WorkspaceUI.jsx';
@@ -24,7 +24,7 @@ export function ProfilePasswordPage() {
     </>;
 }
 
-export default function ProfilePassword({initiallyOpen = false}) {
+export default function ProfilePassword({initiallyOpen = false, modal = false, to, onDismiss}) {
     const {t, intlLocale} = useTranslation();
     const [account, setAccount] = useState(null);
     const [open, setOpen] = useState(initiallyOpen);
@@ -60,13 +60,21 @@ export default function ProfilePassword({initiallyOpen = false}) {
         return () => controller.abort();
     }, [retry]);
 
+    const dialog = useRef(null);
+    useEffect(() => {
+        if (modal && open && account) dialog.current?.showModal();
+    }, [modal, open, account]);
+
     if (!account) return error ? <div role="alert">{t(error)} <Action variant="secondary" onClick={() => {
         setError(''); setRetry(value => value + 1);
     }}>{t('Try again')}</Action></div> : <span role="status">{t('Loading password settings…')}</span>;
 
     const change = account.has_password;
     const label = change ? t('Change password') : t('Set password');
+    if (to) return <Action to={to} variant="secondary" icon={KeyRound}>{label}</Action>;
     const close = () => {
+        dialog.current?.close();
+        onDismiss?.();
         setOpen(false);
         setError('');
         setSent('');
@@ -109,15 +117,11 @@ export default function ProfilePassword({initiallyOpen = false}) {
         request(null, fields);
     }
 
-    return <div className="profile-password">
-        {!open && <Action variant="secondary" icon={KeyRound} onClick={() => {
-            setSuccess(''); setOpen(true);
-        }}>{label}</Action>}
-        {success && <span role="status">{t(success)}</span>}
-        {open && <form onSubmit={submit} aria-label={label}>
-            <strong>{label}</strong>
+    const form = <form onSubmit={submit} aria-label={label}>
+            <strong>{modal && <KeyRound size={20} aria-hidden="true"/>}{label}</strong>
+            {modal && change && <span>{t('Enter your current password, then choose a new one.')}</span>}
             {!change && <>
-                <span>{account.channels.length ? t('Send a code to your saved contact. It expires in 5 minutes.')
+                <span>{account.channels.length ? t('Verify your identity with a one-time code. The code expires in 5 minutes.')
                     : t('Contact support to add a phone number or email address.')}</span>
                 <div className="password-actions">
                     {account.channels.map(channel => <Action key={channel} disabled={busy || (sent === channel && cooldown > 0)}
@@ -142,6 +146,16 @@ export default function ProfilePassword({initiallyOpen = false}) {
                 {(change || sent) && <Action type="submit" icon={Save} disabled={busy}>{label}</Action>}
                 <Action variant="secondary" icon={X} disabled={busy} onClick={close}>{t('Cancel')}</Action>
             </div>
-        </form>}
+        </form>;
+
+    return <div className="profile-password">
+        {(!open || modal) && <Action variant="secondary" icon={KeyRound} onClick={() => {
+            setSuccess(''); setOpen(true);
+        }}>{label}</Action>}
+        {success && <span role="status">{t(success)}</span>}
+        {open && (modal ? <dialog className="password-dialog" aria-label={label} ref={dialog}
+            onCancel={event => {event.preventDefault(); if (!busy) close();}}>
+            {form}
+        </dialog> : form)}
     </div>;
 }

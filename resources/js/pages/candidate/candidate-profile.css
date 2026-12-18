@@ -19,6 +19,7 @@
 .candidate-profile-page .panel > header {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
   padding: 20px 24px;
@@ -160,11 +161,8 @@
 .candidate-profile-page .profile-language-options > label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 0; border: 0; font: 400 14px/1.5 var(--font-body); color: var(--ink); cursor: pointer; }
 .candidate-profile-page .profile-language-options input[type=checkbox] { width: 17px; height: 17px; margin: 0; padding: 0; accent-color: var(--color-primary-600); }
 .candidate-profile-page .profile-training-note { display: flex; gap: 10px; align-items: center; padding: 16px 0; font: 400 14px/1.5 var(--font-body); color: #667085; }
-.candidate-profile-page .profile-contact-summary dl { padding: 0 24px; margin: 0; }
-.candidate-profile-page .profile-contact-summary dl > div { padding: 14px 0; border-bottom: 1px solid #f0f2f5; }
 .candidate-profile-page dt { font: 500 14px/1.45 var(--font-body); color: #344054; }
 .candidate-profile-page dd { margin: 7px 0 0; font: 400 14px/1.5 var(--font-body); color: var(--ink); overflow-wrap: anywhere; }
-.candidate-profile-page .profile-contact-summary > button { margin: 16px 24px 20px; }
 .candidate-profile-page .profile-navigation nav { display: grid; padding: 8px 24px 14px; }
 .candidate-profile-page .profile-navigation a { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); font: 400 14px/1.5 var(--font-body); color: var(--ink); text-decoration: none; }
 .candidate-profile-page .profile-navigation a:last-child { border: 0; }
@@ -180,8 +178,6 @@
 .candidate-profile-page .profile-control-strip > div { min-width: 0; padding: 16px; flex-wrap: wrap; }
 .candidate-profile-page .profile-control-strip b { font: 500 14px/1.5 var(--font-body); }
 .candidate-profile-page .profile-control-strip small { margin-top: 6px; font: 400 12px/1.45 var(--font-body); }
-.candidate-profile-page .profile-save-bar { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 16px 20px; margin-top: 20px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 4px 24px #14244114; }
-.candidate-profile-page .profile-save-bar > span { margin-right: auto; font: 400 14px/1.5 var(--font-body); color: #667085; }
 .candidate-profile-page .profile-resume-card > header { flex-wrap: wrap; }
 .profile-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 1100px) {
@@ -191,10 +187,16 @@
 @media (max-width: 800px) {
   .candidate-profile-page .profile-layout { grid-template-columns: minmax(0,1fr); }
   .candidate-profile-page .profile-navigation { display: none; }
+  .candidate-profile-page .profile-workspace { grid-row: 1; }
 }
 @media (max-width: 600px) {
   .candidate-profile-page .profile-field-grid { grid-template-columns: minmax(0,1fr); padding: 4px 20px 14px; }
   .candidate-profile-page .panel > header { padding: 20px; }
-  .candidate-profile-page .profile-save-bar { flex-wrap: wrap; }
-  .candidate-profile-page .profile-save-bar > span { flex-basis: 100%; }
 }
+.candidate-profile-page .profile-section-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.profile-section-actions .profile-password { margin: 0; }

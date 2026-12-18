@@ -61,7 +61,7 @@ function PrivacySettings({candidate}) {
             </dl>
             <div className="privacy-actions">
                 <WorkspaceAction to="../profile" variant="secondary" icon={Pencil}>{t('Edit profile')}</WorkspaceAction>
-                <ProfilePassword/>
+                <ProfilePassword to="../profile#password"/>
             </div>
         </section>
         <section className="privacy-panel">

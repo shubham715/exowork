@@ -454,6 +454,20 @@ class CandidateRegistrationTest extends TestCase
         $this->assertSame(1, Candidate::where('district', 'like', '%District%')->count());
     }
 
+    public function test_personal_details_can_update_email_without_replacing_other_profile_fields(): void
+    {
+        $this->postJson('/api/candidates', $this->validPayload())->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $this->patchJson('/candidate-api/profile', ['section' => 'personal', 'email' => 'invalid'])
+            ->assertJsonValidationErrors('email');
+        $this->patchJson('/candidate-api/profile', [
+            'section' => 'personal', 'email' => 'new@example.com', 'whatsapp' => '9000000000', 'skills' => 'ignored',
+        ])->assertOk()->assertJsonPath('candidate.email', 'new@example.com')
+            ->assertJsonPath('candidate.whatsapp', $candidate->whatsapp);
+        $this->assertSame($candidate->skills, $candidate->fresh()->skills);
+        $this->getJson('/candidate-api/profile/details')->assertJsonPath('candidate.email', 'new@example.com');
+    }
+
     public function test_profile_updates_registration_details_and_derives_age(): void
     {
         $this->postJson('/api/candidates', $this->validPayload())->assertCreated();
