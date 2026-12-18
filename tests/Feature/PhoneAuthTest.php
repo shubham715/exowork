@@ -111,7 +111,34 @@ class PhoneAuthTest extends TestCase {
   $this->assertGuest('web');
  }
 
- public function test_test_phone_can_register_repeatedly_and_log_in_to_the_selected_role(): void
+ public function test_logout_only_retires_the_signed_in_demo_and_idle_cleanup_skips_active_sessions(): void
+ {
+  $this->seed(PlatformRolesSeeder::class);
+  $phone = '9876543211';
+  app(CommunicationSettings::class)->save('authentication', ['test_phone_numbers' => [$phone]]);
+  $regular = User::factory()->create(['phone' => '9876543212', 'status' => 'active']);
+  $roleId = \Illuminate\Support\Facades\DB::table('roles')->where('key', 'training_partner')->value('id');
+  $demos = [];
+  foreach (['012345678901234', '012345678901235'] as $alias) {
+   $demo = User::factory()->create(['phone' => $alias, 'test_phone' => $phone, 'status' => 'active']);
+   \Illuminate\Support\Facades\DB::table('user_roles')->insert(['user_id' => $demo->id, 'role_id' => $roleId]);
+   $demos[] = $demo;
+  }
+  $this->actingAs($demos[0])->postJson('/auth/logout')->assertOk();
+  $this->assertNull($demos[0]->fresh()->test_phone);
+  $this->assertSame($phone, $demos[1]->fresh()->test_phone);
+  $this->actingAs($demos[0]->fresh())->getJson('/auth/profile-password')->assertUnauthorized();
+  $this->actingAs($regular)->postJson('/auth/logout')->assertOk();
+  $this->travel(config('session.lifetime') - 1)->minutes();
+  $this->actingAs($demos[1])->getJson('/auth/profile-password')->assertOk();
+  $this->travel(2)->minutes();
+  app(\App\Services\DemoAccounts::class)->expireIdle();
+  $this->assertSame($phone, $demos[1]->fresh()->test_phone);
+  $this->assertSame($regular->email, $regular->fresh()->email);
+  $this->assertSame('active', $regular->fresh()->status);
+ }
+
+ public function test_demo_logout_and_expiry_free_the_email_and_restart_registration(): void
  {
   $this->localPhoneTesting();
   $this->seed(PlatformRolesSeeder::class);
@@ -124,23 +151,16 @@ class PhoneAuthTest extends TestCase {
    $this->getJson('/auth/registration-session?role=center')
     ->assertJsonPath('proof.phone', $phone)->assertJsonMissingPath('proof.test_account_phone');
    $this->postJson('/auth/register/training-center', [
-    'center_name' => 'Test Center '.$account, 'email' => $account.'@example.test', 'phone' => $phone,
+    'center_name' => 'Test Center '.$account, 'email' => 'demo@example.test', 'phone' => $phone,
     'password' => 'SecurePass123', 'password_confirmation' => 'SecurePass123', 'state' => 'Delhi',
     'district' => 'Central', 'verification_token' => $token,
    ])->assertCreated();
    $this->withCookie(config('session.cookie'), session()->getId());
-   $this->postJson('/auth/logout')->assertOk();
+   if ($account === 'first') {
+    $this->postJson('/auth/logout')->assertOk();
+    $this->assertDatabaseMissing('users', ['email' => 'demo@example.test']);
+   }
   }
-  $token = $this->verifyTestPhone($phone, 'employer', 'login')->assertOk()
-   ->assertJsonPath('registration_url', '/register/employer')->json('verification_token');
-  $this->postJson('/auth/register/employer', [
-   'account_name' => 'Test Owner', 'name' => 'Test Employer', 'legal_name' => 'Test Employer Ltd',
-   'email' => 'employer@example.test', 'phone' => $phone, 'password' => 'SecurePass123',
-   'password_confirmation' => 'SecurePass123', 'terms_accepted' => true, 'privacy_accepted' => true,
-   'verification_token' => $token,
-  ])->assertCreated();
-  $this->withCookie(config('session.cookie'), session()->getId());
-  $this->postJson('/auth/logout')->assertOk();
   $this->mock(\App\Services\AccountCodeDelivery::class)->shouldNotReceive('send');
   $challenge = $this->postJson('/auth/account-code/send', [
    'purpose' => 'reset', 'channel' => 'whatsapp', 'role' => 'center', 'phone' => $phone,
@@ -151,15 +171,29 @@ class PhoneAuthTest extends TestCase {
   $this->postJson('/auth/account-code/reset', [
    'reset_token' => $reset, 'password' => 'NewPassword123', 'password_confirmation' => 'NewPassword123',
   ])->assertOk();
-  $this->assertTrue(Hash::check('NewPassword123', User::where('email', 'second@example.test')->value('password')));
-  $this->assertCount(3, User::where('test_phone', $phone)->pluck('phone')->unique());
-  $this->assertDatabaseMissing('users', ['phone' => $phone]);
-  $this->verifyTestPhone($phone, 'candidate', 'login')->assertOk()->assertJsonStructure(['verification_token', 'registration_url']);
+  $this->assertTrue(Hash::check('NewPassword123', User::where('email', 'demo@example.test')->value('password')));
   $this->verifyTestPhone($phone, 'center', 'login')->assertOk()->assertJsonPath('destination', '/center/onboarding');
-  $this->assertAuthenticatedAs(User::where('email', 'second@example.test')->firstOrFail(), 'web');
+  $this->assertAuthenticatedAs(User::where('email', 'demo@example.test')->firstOrFail(), 'web');
+  $this->travel(config('session.lifetime') + 1)->minutes();
+  $this->app['auth']->forgetGuards();
+  $this->withCookie(config('session.cookie'), str_repeat('a', 40));
+  $this->verifyTestPhone($phone, 'center', 'login')->assertOk()->assertJsonStructure(['verification_token']);
+  $this->assertDatabaseMissing('users', ['email' => 'demo@example.test']);
+  $this->assertDatabaseMissing('training_centers', ['deleted_at' => null]);
+  $token = $this->verifyTestPhone($phone, 'employer', 'login')->assertOk()
+   ->assertJsonPath('registration_url', '/register/employer')->json('verification_token');
+  $this->postJson('/auth/register/employer', [
+   'account_name' => 'Test Owner', 'name' => 'Test Employer', 'legal_name' => 'Test Employer Ltd',
+   'email' => 'demo@example.test', 'phone' => $phone, 'password' => 'SecurePass123',
+   'password_confirmation' => 'SecurePass123', 'terms_accepted' => true, 'privacy_accepted' => true,
+   'verification_token' => $token,
+  ])->assertCreated();
+  $this->withCookie(config('session.cookie'), session()->getId());
   $this->postJson('/auth/logout')->assertOk();
-  $this->verifyTestPhone($phone, 'employer', 'login')->assertOk()->assertJsonPath('destination', '/employer/dashboard');
-  $this->assertAuthenticatedAs(User::where('email', 'employer@example.test')->firstOrFail(), 'web');
+  $this->assertDatabaseMissing('users', ['test_phone' => $phone]);
+  $this->assertDatabaseMissing('employers', ['deleted_at' => null]);
+  $this->verifyTestPhone($phone, 'employer', 'login')->assertOk()->assertJsonPath('registration_url', '/register/employer');
+  $this->assertGuest('web');
  }
 
  public function test_whatsapp_sends_a_fresh_code_and_removing_the_number_revokes_the_challenge(): void

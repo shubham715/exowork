@@ -3,6 +3,9 @@
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 
+\Illuminate\Support\Facades\Schedule::call(fn () => app(\App\Services\DemoAccounts::class)->expireIdle())
+    ->name('expire-demo-accounts')->everyMinute()->withoutOverlapping();
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');

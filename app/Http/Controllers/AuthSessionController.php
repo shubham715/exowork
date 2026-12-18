@@ -62,6 +62,7 @@ class AuthSessionController extends Controller
 
     public function signIn(Request $request, Candidate|User $account, string $role, bool $remember = false): JsonResponse
     {
+        if (app(\App\Services\DemoAccounts::class)->isDemo($account)) $remember = false;
         if ($account instanceof Candidate) {
             Auth::guard('web')->logout();
             Auth::guard('candidate')->login($account, $remember);
@@ -91,8 +92,11 @@ class AuthSessionController extends Controller
         foreach ((array) $request->session()->get('registration_verifications', []) as $token) {
             if (is_string($token)) \Illuminate\Support\Facades\Cache::forget('registration-proof:'.hash('sha256', $token));
         }
-        Auth::guard('web')->logout();
-        Auth::guard('candidate')->logout();
+        foreach (['web', 'candidate'] as $guard) {
+            $account = Auth::guard($guard)->user();
+            if ($account) app(\App\Services\DemoAccounts::class)->retire($account);
+            Auth::guard($guard)->logout();
+        }
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 

@@ -25,7 +25,7 @@ class CandidateRegistrationTest extends TestCase
         $this->seed(CandidateMasterDataSeeder::class);
     }
 
-    public function test_reusing_a_test_phone_preserves_candidate_drafts_and_opens_the_latest_account(): void
+    public function test_candidate_demo_restarts_after_logout_with_the_same_phone_and_email(): void
     {
         $this->app->instance('env', 'local');
         config(['app.url' => 'http://localhost']);
@@ -37,7 +37,7 @@ class CandidateRegistrationTest extends TestCase
 
         foreach (['Asha', 'Diya'] as $name) {
             $this->travel(61)->seconds();
-            $challenge = $this->postJson('/auth/otp/send', ['phone' => $phone, 'role' => 'candidate', 'purpose' => 'registration'])
+            $challenge = $this->postJson('/auth/otp/send', ['phone' => $phone, 'role' => 'candidate', 'purpose' => 'login'])
                 ->assertOk()->json('challenge_id');
             $this->withCookie(config('session.cookie'), session()->getId());
             $token = $this->postJson('/auth/otp/verify', ['challenge_id' => $challenge, 'code' => '123456'])
@@ -48,14 +48,16 @@ class CandidateRegistrationTest extends TestCase
             $this->getJson('/auth/registration-session?role=candidate')
                 ->assertOk()->assertJsonPath('proof.registration_url', '/register/candidate?step=2');
             $this->postJson('/api/candidates', array_replace($this->validPayload(), [
-                'first_name' => $name, 'email' => strtolower($name).'@example.test', 'aadhaar_number' => null,
+                'first_name' => $name, 'email' => 'demo@example.test', 'aadhaar_number' => null,
                 'verification_token' => $token,
             ]))->assertCreated();
             $this->withCookie(config('session.cookie'), session()->getId());
+            $this->assertAuthenticated('candidate');
             $this->postJson('/auth/logout')->assertOk();
+            $this->assertDatabaseMissing('candidates', ['email' => 'demo@example.test']);
         }
 
-        $this->assertCount(2, Candidate::where('test_phone', $phone)->pluck('whatsapp')->unique());
+        $this->assertDatabaseMissing('candidates', ['test_phone' => $phone]);
         $this->assertDatabaseMissing('candidates', ['whatsapp' => $phone]);
         $this->assertDatabaseCount('candidate_drafts', 0);
         $this->travel(61)->seconds();
@@ -63,8 +65,8 @@ class CandidateRegistrationTest extends TestCase
             ->assertOk()->json('challenge_id');
         $this->withCookie(config('session.cookie'), session()->getId());
         $this->postJson('/auth/otp/verify', ['challenge_id' => $challenge, 'code' => '123456'])
-            ->assertOk()->assertJsonPath('destination', '/candidate/opportunities');
-        $this->assertAuthenticatedAs(Candidate::where('email', 'diya@example.test')->firstOrFail(), 'candidate');
+            ->assertOk()->assertJsonStructure(['verification_token', 'registration_url']);
+        $this->assertGuest('candidate');
     }
 
     public function test_registration_stores_coordinates(): void

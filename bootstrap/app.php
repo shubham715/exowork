@@ -22,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToGroup('api', SetLocale::class);
         $middleware->append(ApplyCommunicationSettings::class);
         $middleware->appendToGroup('web', \App\Http\Middleware\GuardImpersonation::class);
+        $middleware->appendToGroup('web', \App\Http\Middleware\TrackDemoSession::class);
+        $middleware->prependToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\TrackDemoSession::class);
         $middleware->appendToGroup('web', \App\Http\Middleware\GuardBackendMember::class);
         $middleware->prependToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\GuardImpersonation::class);
     })
