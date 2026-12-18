@@ -15,11 +15,11 @@ class CandidateMasterData
             $skills = DB::table('master_options')->where('type', 'skill')->where('is_active', true)
                 ->whereIn('id', $skillIds)->orderBy('sort_order')->orderBy('name')->get(['id', 'name']);
             if (! $skillIds || $skills->count() !== count($skillIds)) {
-                throw ValidationException::withMessages(['skill_option_ids' => 'Select active candidate skills from the list.']);
+                throw ValidationException::withMessages(['skill_option_ids' => __('candidate_profile.skills')]);
             }
             if (isset($data['industry_option_id']) && ! DB::table('master_options')->where('id', $data['industry_option_id'])->where('type', 'industry')->where('slug', 'all-industries')->where('is_active', true)->exists()) {
                 $linked = DB::table('industry_skills')->where('industry_option_id',$data['industry_option_id'])->whereIn('skill_option_id',$skillIds)->count();
-                if ($linked !== count($skillIds)) throw ValidationException::withMessages(['skill_option_ids'=>'Select skills belonging to your chosen industry.']);
+                if ($linked !== count($skillIds)) throw ValidationException::withMessages(['skill_option_ids'=>__('candidate_profile.linked')]);
             }
             $data['skills'] = $skills->pluck('name')->implode(', ');
             unset($data['skill_option_ids']);
@@ -38,25 +38,25 @@ class CandidateMasterData
         foreach ($fields as $idField => [$type, $nameField]) {
             if (! empty($data[$idField])) {
                 $row = DB::table('master_options')->where('id', $data[$idField])->where('type', $type)->where('is_active', true)->first();
-                if (! $row) throw ValidationException::withMessages([$idField => 'Select an active option.']);
+                if (! $row) throw ValidationException::withMessages([$idField => __('candidate_profile.active')]);
                 $data[$nameField] = $row->name;
             }
         }
         if (! empty($data['state_id'])) {
             $state = DB::table('states')->where('id', $data['state_id'])->where('is_active', true)->first();
-            if (! $state) throw ValidationException::withMessages(['state_id' => 'Select an active state.']);
+            if (! $state) throw ValidationException::withMessages(['state_id' => __('candidate_profile.state')]);
             $data['state'] = $state->name;
         }
         if (! empty($data['district_id'])) {
             $district = DB::table('districts')->where('id', $data['district_id'])->where('is_active', true)->first();
             if (! $district || $district->state_id !== (int) ($data['state_id'] ?? 0)) {
-                throw ValidationException::withMessages(['district_id' => 'Select a district in the chosen state.']);
+                throw ValidationException::withMessages(['district_id' => __('candidate_profile.district')]);
             }
             $data['district'] = $district->name;
             $data['district_is_custom'] = false;
         } elseif (! empty($data['state_id']) && (! $allowPartial || filled($data['district'] ?? null))) {
             if (empty($data['district_is_custom'])) {
-                throw ValidationException::withMessages(['district_id' => 'Select a district or choose Other.']);
+                throw ValidationException::withMessages(['district_id' => __('candidate_profile.other')]);
             }
             $data['district_is_custom'] = true;
         }
@@ -65,7 +65,7 @@ class CandidateMasterData
             $rows = DB::table('master_options')->where('type', 'language')->where('is_active', true)
                 ->whereIn('id', $languageIds)->get(['id', 'name']);
             if ($rows->count() !== count($languageIds)) {
-                throw ValidationException::withMessages(['language_option_ids' => 'Select active languages.']);
+                throw ValidationException::withMessages(['language_option_ids' => __('candidate_profile.languages')]);
             }
             $data['languages'] = $rows->pluck('name')->all();
         }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Candidate;
+use App\Services\CandidateEducation;
 use App\Services\CandidateMasterData;
 use App\Services\ProfilePhoto;
 use Illuminate\Support\Facades\Storage;
@@ -74,6 +75,32 @@ class CandidateProfileController extends Controller
             return response()->json(['availability' => $candidate->availability]);
         }
 
+        if ($request->input('section') === 'education') {
+            $details = $request->validate([
+                'qualification_option_id' => ['required', 'integer'],
+                'education_details' => ['present', 'array'],
+                'education_details.*' => ['nullable', 'string', 'max:200'],
+            ], [
+                'qualification_option_id.*' => __('candidate_profile.qualification'),
+                'education_details.*' => __('candidate_profile.education'),
+            ]);
+            $qualification = DB::table('master_options')
+                ->where('id', $details['qualification_option_id'])
+                ->where('type', 'qualification')->where('is_active', true)->value('name');
+            if (! $qualification) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'qualification_option_id' => __('candidate_profile.qualification'),
+                ]);
+            }
+            $candidate->update([
+                'qualification_option_id' => $details['qualification_option_id'],
+                'qualification' => $qualification,
+                'education_details' => Arr::only($details['education_details'], CandidateEducation::fields($qualification)),
+            ]);
+
+            return response()->json(['candidate' => $this->profileData($candidate->fresh())]);
+        }
+
         $personalRules = [
             'email' => ['nullable', 'email:rfc', 'max:255', Rule::unique('candidates', 'email')->ignore($candidate->id)],
             'first_name' => ['required', 'string', 'max:80'],
@@ -96,6 +123,69 @@ class CandidateProfileController extends Controller
             $candidate->fill($details)->save();
 
             return response()->json(['candidate' => $this->profileData($candidate->fresh())]);
+        }
+        $section = $request->input('section');
+        if ($section === 'privacy-communication') {
+            $details = $request->validate(array_fill_keys([
+                'location_consent', 'photo_consent', 'call_consent', 'sms_consent', 'whatsapp_consent', 'email_consent',
+            ], ['sometimes', 'boolean']));
+
+            return $this->saveProfile($request, $candidate, $details);
+        }
+        if ($section === 'work-experience') {
+            $details = $request->validate([
+                'experience_level_option_id' => ['required', 'integer', 'min:1'],
+                'recent_company' => ['nullable', 'string', 'max:200'],
+                'work_started_month' => ['nullable', 'date_format:Y-m', 'after_or_equal:1950-01', 'before_or_equal:'.now()->format('Y-m')],
+                'experience_details' => ['nullable', 'string', 'max:2000'],
+            ]);
+            [$resolved] = CandidateMasterData::resolve($details, true);
+            if ($resolved['experience_type'] === 'Fresher') {
+                $resolved['recent_company'] = $resolved['work_started_month'] = $resolved['experience_details'] = null;
+            }
+
+            return $this->saveProfile($request, $candidate, Arr::only($resolved, [
+                'experience_level_option_id', 'experience_type', 'recent_company', 'work_started_month', 'experience_details',
+            ]));
+        }
+        if ($section === 'skills-languages') {
+            $details = $request->validate([
+                'industry_option_id' => ['required_with:skill_option_ids', 'integer', 'min:1'],
+                'skill_option_ids' => ['required_with:industry_option_id', 'array', 'list', 'min:1', 'max:20'],
+                'skill_option_ids.*' => ['required', 'integer', 'distinct'],
+                'language_option_ids' => ['sometimes', 'array', 'list', 'max:10'],
+                'language_option_ids.*' => ['required', 'integer', 'distinct'],
+            ]);
+            [$resolved, $languageIds] = CandidateMasterData::resolve($details, true);
+            $syncLanguages = array_key_exists('language_option_ids', $details);
+            if ($syncLanguages && ! $languageIds) {
+                $resolved['languages'] = [];
+            }
+
+            return $this->saveProfile($request, $candidate, Arr::only($resolved, [
+                'industry_option_id', 'preferred_industry', 'skills', 'languages',
+            ]), $syncLanguages ? $languageIds : null);
+        }
+        if ($section === 'my-locations') {
+            $details = $request->validate([
+                'state_id' => ['required', 'integer', 'min:1'],
+                'district' => ['required', 'string', 'max:80'],
+                'district_id' => [Rule::requiredIf(! $request->boolean('district_is_custom')), 'nullable', 'integer'],
+                'district_is_custom' => ['required', 'boolean'],
+                'current_location' => ['required', 'string', 'max:255'],
+                'permanent_location' => ['required', 'string', 'max:255'],
+                'location_consent' => ['sometimes', 'boolean'],
+                'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
+                'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
+                'google_place_id' => ['nullable', 'string', 'max:255'],
+                'location_source' => ['sometimes', Rule::in(['manual', 'google_places', 'device'])],
+            ]);
+            [$resolved] = CandidateMasterData::resolve($details);
+            if (($resolved['location_source'] ?? null) === 'manual') {
+                $resolved['latitude'] = $resolved['longitude'] = $resolved['google_place_id'] = null;
+            }
+
+            return $this->saveProfile($request, $candidate, $resolved);
         }
         if ($request->has('preferred_locations') && $request->preferred_locations !== $candidate->preferred_locations) {
             $request->validate([
@@ -170,20 +260,25 @@ class CandidateProfileController extends Controller
         $validated['last_name'] = $validated['last_name'] ?? '';
         [$resolved, $languageIds] = CandidateMasterData::resolve($validated);
         if (array_key_exists('education_details', $resolved)) {
-            $resolved['education_details'] = array_intersect_key($resolved['education_details'] ?? [], array_flip(\App\Services\CandidateEducation::fields($resolved['qualification'])));
+            $resolved['education_details'] = Arr::only($resolved['education_details'] ?? [], CandidateEducation::fields($resolved['qualification']));
         } elseif ($resolved['qualification'] !== $candidate->qualification) {
             $resolved['education_details'] = null;
         }
         if (! empty($resolved['date_of_birth'])) $resolved['age'] = \Carbon\Carbon::parse($resolved['date_of_birth'])->age;
+        return $this->saveProfile($request, $candidate, $resolved, $languageIds);
+    }
+
+    private function saveProfile(Request $request, Candidate $candidate, array $resolved, ?array $languageIds = null): JsonResponse
+    {
         $changes = [];
 
         DB::transaction(function () use ($request, $candidate, $resolved, $languageIds, &$changes) {
-            if (! $candidate->whatsapp_consent && $resolved['whatsapp_consent']) {
+            if (! $candidate->whatsapp_consent && ! empty($resolved['whatsapp_consent'])) {
                 DB::table('whatsapp_opt_outs')->where('recipient', app(\App\Services\WhatsAppCloud::class)->recipient($candidate->whatsapp))->delete();
             }
             foreach (['location', 'photo', 'call', 'sms', 'whatsapp', 'email'] as $purpose) {
                 $field = $purpose.'_consent';
-                if ((bool) $candidate->{$field} !== (bool) $resolved[$field]) {
+                if (array_key_exists($field, $resolved) && (bool) $candidate->{$field} !== (bool) $resolved[$field]) {
                     $changes[] = [
                         'candidate_id' => $candidate->id,
                         'purpose' => $purpose,
@@ -199,8 +294,10 @@ class CandidateProfileController extends Controller
             }
 
             $candidate->fill(Arr::except($resolved, ['language_option_ids']))->save();
-            DB::table('candidate_languages')->where('candidate_id', $candidate->id)->delete();
-            CandidateMasterData::saveLanguages($candidate->id, $languageIds);
+            if ($languageIds !== null) {
+                DB::table('candidate_languages')->where('candidate_id', $candidate->id)->delete();
+                CandidateMasterData::saveLanguages($candidate->id, $languageIds);
+            }
 
             if ($changes) {
                 DB::table('candidate_consents')->insert($changes);

@@ -40,7 +40,7 @@
 @if($type === 'education')
 @if($candidate->qualification)<section class="cv-section"><h2>Education</h2><div class="cv-entry">@php($education = $candidate->education_details ?? [])
 <h3>{{ $education['course'] ?? $candidate->qualification }}@if(!empty($education['specialization'])) — {{ $education['specialization'] }}@endif</h3>
-@php($educationMeta = array_filter([$education['institution'] ?? null, !empty($education['course']) ? $candidate->qualification : null, $education['board'] ?? null, $education['stream'] ?? null, !empty($education['completionYear']) ? trim(($education['completionMonth'] ?? '').' '.$education['completionYear']) : null]))
+@php($educationMeta = array_filter([$education['institution'] ?? null, !empty($education['course']) ? $candidate->qualification : null, $education['board'] ?? null, $education['stream'] ?? null, $education['medium'] ?? null, !empty($education['completionYear']) ? trim(($education['completionMonth'] ?? '').' '.$education['completionYear']) : null]))
 @if($educationMeta)<p>{{ implode(' · ', $educationMeta) }}</p>@endif
 </div></section>@endif
 @else

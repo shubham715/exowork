@@ -7,6 +7,7 @@ import{Link,useNavigate}from'react-router-dom';
 import{PageHead,Modal}from'../../components/UI';
 import{useToast}from'../../App';
 import './resume-builder.css';
+import {ResumeEducationModal} from './ProfileEducation.jsx';
 
 
 const text=value=>Array.isArray(value)?value.map(text).filter(Boolean).join(', '):String(value??'').trim();
@@ -163,6 +164,7 @@ export default function ResumeBuilder(){
             ['objective','Career objective',FileText,t(text(extra.objective)?'Added':'Optional')],
             ['summary','Profile summary',FileText,t(text(summary)?'Added':'Optional')],
             ['skills','Skills',CheckCircle2,t('Skills added: {count}',{count:skills.length})],
+            ['education','Education',GraduationCap,t(profile.qualification || 'Optional')],
             ...Object.entries(entryTypes).map(([type,label])=>[type,label,type==='training'?GraduationCap:BriefcaseBusiness,t('Entries: {count}',{count:visibleEntries.filter(e=>e.type===type&&hasEntryContent(e)).length})]),
             ['personal','Personal details',UserRound,t(extra.fatherName||(extra.showBirthDate&&birthDate)?'Added':'Optional')],
           ].map(([type,label,Icon,meta])=><div className="cv-menu-row" key={type}>
@@ -187,7 +189,9 @@ export default function ResumeBuilder(){
         <div className="cv-completeness"><div>{checks.map(([label,complete])=><span key={label} className={complete?'complete':''}><CheckCircle2 size={14}/>{t(label)}</span>)}</div><p>{t("Empty sections are left out. Save as PDF downloads the same resume shown in the preview.")}</p></div>
       </main>
     </div>
-    <Modal open={Boolean(editor)} onClose={()=>setEditor(null)} title={t(textSections[editor]?.[0]||sectionTitles[editor]||'Resume section')}
+    {editor==='education'&&<ResumeEducationModal profile={profile} onClose={()=>setEditor(null)}
+      onSaved={candidate=>{setProfile(candidate);setPreview('');setEditor(null);toast(t('Profile changes saved'));}}/>}
+    <Modal open={Boolean(editor)&&editor!=='education'} onClose={()=>setEditor(null)} title={t(textSections[editor]?.[0]||sectionTitles[editor]||'Resume section')}
       sub={t(textSections[editor]?.[1]||(editor==='personal'?'Only include personal details if the employer requests them.':editor==='crop'?'Zoom in and adjust the photo for this resume only.':'Add, edit or remove entries. Save changes to update your resume.'))} className="cv-manage-modal" footer={<><button type="button" className="btn ghost" onClick={()=>setEditor(null)}>{t("Cancel")}</button><button type="button" className="btn primary" disabled={Boolean(entryTypes[editor])&&editorInvalidDates} onClick={applyEditor}><CheckCircle2 size={16}/>{t("Save changes")}</button></>}>
       {editor==='crop'?<PhotoCrop src={profile.photo_url} value={editingExtra.crop} onChange={crop=>setEditingExtra({...editingExtra,crop})}/>
       :editor==='personal'?<div className="cv-entry-form">
