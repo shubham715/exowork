@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Candidate;
 use App\Services\CandidateMasterData;
+use App\Services\ProfilePhoto;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -21,6 +24,37 @@ class CandidateProfileController extends Controller
         return $disk->response($candidate->photo_path, basename($candidate->photo_path), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'], 'inline');
     }
 
+    public function updatePhoto(Request $request, ProfilePhoto $photos): JsonResponse
+    {
+        $request->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072']], [], [
+            'photo' => __('profile_photo.label'),
+        ]);
+        $candidate = $request->user('candidate');
+        $directory = 'candidate-profiles/'.$candidate->id.'/';
+        $version = Str::uuid()->toString();
+        $path = $photos->store($photos->thumbnail($request->file('photo')), $directory.$version.'.jpg');
+        try {
+            $previous = DB::transaction(function () use ($candidate, $path) {
+                $owner = Candidate::whereKey($candidate->id)->lockForUpdate()->firstOrFail();
+                $previous = $owner->photo_path;
+                $owner->photo_path = $path;
+                $owner->saveOrFail();
+
+                return $previous;
+            });
+        } catch (\Throwable $exception) {
+            Storage::delete($path);
+            throw $exception;
+        }
+        if ($previous && str_starts_with($previous, $directory)) {
+            Storage::delete($previous);
+        }
+
+        $candidate->refresh();
+
+        return response()->json(['photo_url' => '/candidate-api/profile/photo?v='.$version]);
+    }
+
     public function show(Request $request): JsonResponse
     {
         /** @var Candidate $candidate */
@@ -33,6 +67,13 @@ class CandidateProfileController extends Controller
     {
         /** @var Candidate $candidate */
         $candidate = $request->user('candidate');
+        if ($request->input('section') === 'availability') {
+            $values = $candidate->isTrainingLinked() ? ['Yes', 'No', 'Available after training'] : ['Yes', 'No'];
+            $candidate->update($request->validate(['availability' => ['required', Rule::in($values)]]));
+
+            return response()->json(['availability' => $candidate->availability]);
+        }
+
         $personalRules = [
             'email' => ['nullable', 'email:rfc', 'max:255', Rule::unique('candidates', 'email')->ignore($candidate->id)],
             'first_name' => ['required', 'string', 'max:80'],
@@ -56,6 +97,31 @@ class CandidateProfileController extends Controller
 
             return response()->json(['candidate' => $this->profileData($candidate->fresh())]);
         }
+        if ($request->has('preferred_locations') && $request->preferred_locations !== $candidate->preferred_locations) {
+            $request->validate([
+                'preferred_locations' => ['array', 'list', 'max:10'],
+                'preferred_locations.*' => ['required', 'string', 'distinct:ignore_case', 'max:120'],
+            ]);
+            $allowed = DB::table('districts as d')->join('states as s', 's.id', '=', 'd.state_id')
+                ->where('d.is_active', true)->where('s.is_active', true)
+                ->get(['d.name', 's.name as state'])->map(fn ($row) => $row->name.', '.$row->state)
+                ->merge($candidate->preferred_locations ?? [])->all();
+            $request->validate(['preferred_locations.*' => ['string', Rule::in($allowed)]], [
+                'preferred_locations.*.in' => __('candidate_profile.location'),
+            ]);
+        }
+        if ($request->input('section') === 'job-preferences') {
+            $details = $request->validate([
+                'preferred_locations' => ['required', 'array', 'list', 'min:1', 'max:10'],
+                'preferred_locations.*' => ['required', 'string', 'distinct:ignore_case', 'max:120'],
+                'relocation_preference' => ['required', Rule::in(['No', 'Yes - within district', 'Yes - within state', 'Yes - anywhere in India', $candidate->relocation_preference])],
+                'expected_monthly_salary' => [Rule::requiredIf($candidate->experience_type !== 'Fresher'), 'nullable', 'integer', 'between:0,10000000'],
+            ]);
+            $candidate->update($details);
+
+            return response()->json(['candidate' => $this->profileData($candidate)]);
+        }
+
         $validated = $request->validate([
             ...$personalRules,
             'education_details' => ['sometimes', 'array'],

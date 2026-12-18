@@ -328,6 +328,20 @@ class EmployerWorkspaceTest extends TestCase {
   $this->getJson($withLocations([['state' => '', 'district' => '']]))->assertUnprocessable();
  }
 
+ public function test_job_search_includes_preferred_locations_and_respects_availability(): void {
+  $this->register();
+  DB::table('employers')->update(['status' => 'verified']);
+  $this->postJson('/employer-api/jobs', $this->job())->assertOk();
+  $candidate = $this->eligibleCandidate();
+  $candidate->update(['district' => 'Jaipur', 'state' => 'Rajasthan', 'preferred_locations' => ['Pune, Maharashtra']]);
+  $url = '/employer-api/jobs/'.DB::table('job_posts')->value('id').'/candidates';
+  $this->getJson($url.'?state=Maharashtra&district=Pune')->assertOk()->assertJsonPath('total', 1);
+  $this->getJson($url.'?scope=all&state=Rajasthan&district=Pune')->assertJsonPath('total', 0);
+  $candidate->update(['availability' => 'No']);
+  $this->getJson($url.'?scope=all')->assertJsonPath('total', 0);
+  $this->getJson($url)->assertJsonPath('total', 0);
+ }
+
  private function eligibleCandidate(): \App\Models\Candidate {
   return \App\Models\Candidate::forceCreate(['candidate_code'=>'EXO-CAN-TEST','first_name'=>'Asha','last_name'=>'Rao','whatsapp'=>'9876543222','gender'=>'Female','age'=>24,'qualification'=>'ITI','state'=>'Maharashtra','district'=>'Pune','current_location'=>'Pune','permanent_location'=>'Pune','preferred_locations'=>['Pune'],'relocation_preference'=>'No','skills'=>'Machine operation','experience_type'=>'Fresher','expected_monthly_salary'=>15000,'availability'=>'Yes','preferred_industry'=>'Manufacturing','languages'=>['Hindi'],'training_status'=>'Not enrolled','whatsapp_consent'=>true,'terms_accepted_at'=>now(),'privacy_accepted_at'=>now()]);
  }

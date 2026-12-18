@@ -20,9 +20,22 @@ class JobEligibility
             if (!str_contains($normal($candidate->skills), $skill)) return false;
         }
         if ($job->workplace_type !== 'Remote' && !str_starts_with($normal($candidate->relocation_preference), 'yes')) {
-            $districts = array_map($normal, array_column(JobLocations::all($job), 'district'));
-            $candidateDistricts = array_map($normal, [$candidate->district, ...($candidate->preferred_locations ?? [])]);
-            if (!array_intersect($districts, $candidateDistricts)) return false;
+            $places = $candidate->jobSearchLocations();
+            // Keep older district-only preferences usable.
+            foreach ($candidate->preferred_locations ?? [] as $value) {
+                if (!str_contains($value, ',')) $places[] = ['district' => $value, 'state' => ''];
+            }
+            $matched = false;
+            foreach (JobLocations::all($job) as $location) {
+                foreach ($places as $place) {
+                    if ($normal($place['district']) === $normal($location['district'] ?? '')
+                        && (!$place['state'] || empty($location['state']) || $normal($place['state']) === $normal($location['state']))) {
+                        $matched = true;
+                        break 2;
+                    }
+                }
+            }
+            if (!$matched) return false;
         }
         return !$job->salary_max || $candidate->expected_monthly_salary <= $job->salary_max;
     }

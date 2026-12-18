@@ -24,7 +24,7 @@ export function ProfilePasswordPage() {
     </>;
 }
 
-export default function ProfilePassword({initiallyOpen = false, modal = false, to, onDismiss}) {
+export default function ProfilePassword({initiallyOpen = false, modal = false, to, onDismiss, onSuccess}) {
     const {t, intlLocale} = useTranslation();
     const [account, setAccount] = useState(null);
     const [open, setOpen] = useState(initiallyOpen);
@@ -92,9 +92,11 @@ export default function ProfilePassword({initiallyOpen = false, modal = false, t
                 setCooldown(data.retry_after ?? 60);
             } else {
                 await axios.put(url, fields);
-                setSuccess(change ? 'Password changed.' : 'Password set. You can now sign in with it.');
+                const message = change ? 'Password changed.' : 'Password set. You can now sign in with it.';
                 setAccount({...account, has_password: true});
                 close();
+                if (onSuccess) onSuccess(t(message));
+                else setSuccess(message);
             }
         } catch (e) {
             const status = e.response?.status;

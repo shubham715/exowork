@@ -30,6 +30,7 @@ class JobCandidateController extends Controller
     private function profiles(object $job)
     {
         return Candidate::visibleInListings()->whereNull('deleted_at')->where('profile_status', 'active')
+            ->whereIn('availability', ['Yes', 'Available after training'])
             ->where(fn ($q) => $q->where(fn ($consent) => $consent->whereNotNull('terms_accepted_at')->whereNotNull('privacy_accepted_at'))
                 ->orWhere(fn ($import) => $import->where('registration_source', 'admin_import')->whereNotNull('created_by_user_id')->whereNotNull('import_data')))
             ->whereNotIn('id', DB::table('job_candidate_skips')->where('job_post_id', $job->id)->select('candidate_id'))
@@ -60,37 +61,39 @@ class JobCandidateController extends Controller
         $pool->each(fn ($candidate) => $candidate->setAttribute('job_match', $this->eligibility->matches($job, $candidate)));
         $scope = $filters['scope'] ?? 'matching';
         $matches = $scope === 'all' ? $pool : $pool->where('job_match', true);
-        $locations = $matches->map(fn ($candidate) => [
-            'state' => trim((string) $candidate->state),
-            'district' => trim((string) $candidate->district),
-        ])->filter(fn ($place) => $place['district'] !== '')
+        $locations = $matches->flatMap(fn ($candidate) => $candidate->jobSearchLocations())
+            ->filter(fn ($place) => $place['district'] !== '')
             ->unique(fn ($place) => serialize(array_map('mb_strtolower', $place)))
             ->sortBy(['district', 'state'])->values();
-        $states = $matches->pluck('state')->map(fn ($state) => trim((string) $state))
-            ->filter()->unique(fn ($state) => mb_strtolower($state))->sort(SORT_NATURAL | SORT_FLAG_CASE)->values();
-        if (! empty($filters['locations'])) {
-            $selected = [];
-            foreach ($filters['locations'] as $place) {
-                $state = mb_strtolower(trim($place['state'] ?? ''));
-                $district = mb_strtolower(trim($place['district'] ?? ''));
-                $selected[$state][$district] = true;
-            }
+        $states = $locations->pluck('state')->filter()->unique(fn ($state) => mb_strtolower($state))
+            ->sort(SORT_NATURAL | SORT_FLAG_CASE)->values();
+        $groups = [];
+        if (!empty($filters['locations'])) $groups[] = $filters['locations'];
+        if (filled($filters['state'] ?? null) || filled($filters['district'] ?? null)) {
+            $groups[] = [$filters];
+        }
+        foreach ($groups as $selected) {
             $matches = $matches->filter(function ($candidate) use ($selected) {
-                $state = mb_strtolower(trim((string) $candidate->state));
-                $district = mb_strtolower(trim((string) $candidate->district));
-                return isset($selected[$state]['']) || isset($selected[$state][$district]);
+                foreach ($candidate->jobSearchLocations() as $place) {
+                    foreach ($selected as $filter) {
+                        if ((!filled($filter['state'] ?? null) || mb_strtolower(trim($filter['state'])) === mb_strtolower($place['state']))
+                            && (!filled($filter['district'] ?? null) || mb_strtolower(trim($filter['district'])) === mb_strtolower($place['district']))) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
             });
         }
         $options = [];
         foreach (self::FILTERS as $key) {
+            if (in_array($key, ['state', 'district'], true)) {
+                $options[$key] = $locations->pluck($key)->filter()->unique()->values();
+                continue;
+            }
             $options[$key] = $matches->pluck($key)->filter()->unique()->sort(SORT_NATURAL | SORT_FLAG_CASE)->values();
             if (filled($filters[$key] ?? null)) {
-                if (in_array($key, ['state', 'district'], true)) {
-                    $value = mb_strtolower(trim($filters[$key]));
-                    $matches = $matches->filter(fn ($candidate) => mb_strtolower(trim((string) $candidate->$key)) === $value);
-                } else {
-                    $matches = $matches->where($key, $filters[$key]);
-                }
+                $matches = $matches->where($key, $filters[$key]);
             }
         }
         $area = trim($filters['area'] ?? '');

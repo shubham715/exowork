@@ -13,6 +13,19 @@ class Candidate extends Authenticatable
 
     protected $hidden = ['password', 'remember_token', 'aadhaar_number', 'registration_ip', 'import_data', 'test_phone'];
 
+    public function jobSearchLocations(): array
+    {
+        $places = [['state' => trim((string) $this->state), 'district' => trim((string) $this->district)]];
+        foreach ($this->preferred_locations ?? [] as $value) {
+            $parts = array_map('trim', explode(',', $value));
+            if (count($parts) === 2 && $parts[0] !== '' && $parts[1] !== '') {
+                $places[] = ['state' => $parts[1], 'district' => $parts[0]];
+            }
+        }
+
+        return $places;
+    }
+
     public function scopeVisibleInListings($query)
     {
         return $query->where(fn ($q) => $q->whereNull('candidates.call_status')->orWhere('candidates.call_status', '!=', 'not_looking'));

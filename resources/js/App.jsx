@@ -58,7 +58,7 @@ import'./center-workspace.css';
 
 const ToastCtx=createContext(()=>{});
 export const useToast=()=>useContext(ToastCtx);
-function Toasts({children}){const[msg,setMsg]=useState('');const show=m=>{setMsg(m);setTimeout(()=>setMsg(''),2600)};return <ToastCtx.Provider value={show}>{children}{msg&&<div className="toast">✓ {msg}</div>}</ToastCtx.Provider>}
+function Toasts({children}){const[msg,setMsg]=useState('');const show=m=>{setMsg(m);setTimeout(()=>setMsg(''),2600)};return <ToastCtx.Provider value={show}>{children}{msg&&<div className="toast" role="status">✓ {msg}</div>}</ToastCtx.Provider>}
 const roleRoutes={employer:['onboarding','company','jobs','jobs/new','talent','interviews','joining','history','settings'],center:['jobs','interviews','placements','performance','settings'],candidate:['consent','opportunities','interests','interviews','joining','retention','privacy']};
 
 export default function App(){return <Toasts><Routes>

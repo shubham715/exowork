@@ -218,6 +218,7 @@ Route::middleware('auth:candidate')->group(function () {
     Route::post('/candidate-api/resume/preview', [\App\Http\Controllers\CandidateResumeController::class, 'preview']);
     Route::put('/candidate-api/resume', [\App\Http\Controllers\CandidateResumeController::class, 'save']);
     Route::post('/candidate-api/resume/download', [\App\Http\Controllers\CandidateResumeController::class, 'download']);
+    Route::post('/candidate-api/profile/photo', [CandidateProfileController::class, 'updatePhoto'])->middleware('throttle:15,1,candidate-profile-photo:');
     Route::get('/candidate-api/profile/photo', [CandidateProfileController::class, 'photo']);
     Route::get('/candidate-api/profile/details', [CandidateProfileController::class, 'show']);
     Route::patch('/candidate-api/profile', [CandidateProfileController::class, 'update']);

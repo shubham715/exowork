@@ -2,6 +2,8 @@
 
 return [
 
+    'google_maps_browser_key' => env('VITE_GOOGLE_MAPS_API_KEY'),
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

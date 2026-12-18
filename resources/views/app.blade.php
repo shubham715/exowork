@@ -9,6 +9,9 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        @if(config('services.google_maps_browser_key'))
+            <meta name="google-maps-browser-key" content="{{ config('services.google_maps_browser_key') }}">
+        @endif
         <meta name="theme-color" content="#ffffff">
 
         <title @if(($pageSeo['title'] ?? '') !== '') data-website-title @endif>{{ ($pageSeo['title'] ?? '') !== '' ? $pageSeo['title'] : config('app.name', 'EXOWORK') }}</title>

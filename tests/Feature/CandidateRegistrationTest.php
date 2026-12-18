@@ -241,6 +241,45 @@ class CandidateRegistrationTest extends TestCase
         $this->get('/candidate-api/profile/photo')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
     }
 
+    public function test_candidate_can_change_availability_and_select_only_known_job_locations(): void
+    {
+        $this->postJson('/api/candidates', $this->validPayload())->assertCreated();
+        $this->patchJson('/candidate-api/profile', ['section' => 'availability', 'availability' => 'No'])
+            ->assertOk()->assertJsonPath('availability', 'No');
+        $job = ['section' => 'job-preferences', 'relocation_preference' => 'No', 'expected_monthly_salary' => 12000];
+        $this->patchJson('/candidate-api/profile', $job + ['preferred_locations' => ['Anything']])
+            ->assertJsonValidationErrors('preferred_locations.0');
+        $this->patchJson('/candidate-api/profile', $job + ['preferred_locations' => ['Jaipur, Rajasthan', 'Lucknow, Uttar Pradesh']])
+            ->assertOk()->assertJsonPath('candidate.preferred_locations.1', 'Lucknow, Uttar Pradesh')
+            ->assertJsonPath('candidate.availability', 'No');
+        $this->patchJson('/candidate-api/profile', ['section' => 'availability', 'availability' => 'Yes'])
+            ->assertOk()->assertJsonPath('availability', 'Yes');
+    }
+
+    public function test_candidate_can_add_and_replace_a_private_profile_photo_without_changing_consent(): void
+    {
+        $disk = \Illuminate\Support\Facades\Storage::fake('local');
+        $this->postJson('/api/candidates', ['photo_consent' => false] + $this->validPayload())->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $endpoint = '/candidate-api/profile/photo';
+        $this->getJson('/candidate-api/profile')->assertJsonPath('candidate.photo_url', null);
+        $upload = fn ($photo) => $this->post($endpoint, ['photo' => $photo], ['Accept' => 'application/json']);
+        $files = \Illuminate\Http\UploadedFile::fake();
+        $url = $upload($files->image('portrait.png', 480, 640))->assertOk()->json('photo_url');
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->getJson('/candidate-api/profile')->assertJsonPath('candidate.photo_url', $endpoint);
+        $original = $candidate->refresh()->photo_path;
+        $upload($files->create('wrong.pdf', 20))->assertJsonValidationErrors('photo');
+        $upload($files->image('large.jpg')->size(3073))->assertJsonValidationErrors('photo');
+        $disk->assertExists($original);
+        $next = $upload($files->image('new.jpg'))->assertOk()->json('photo_url');
+        $this->assertNotSame($url, $next);
+        $disk->assertMissing($original);
+        $disk->assertExists($candidate->refresh()->photo_path);
+        $this->assertFalse($candidate->photo_consent);
+        $this->getJson('/candidate-api/profile/details')->assertJsonPath('candidate.photo_added', true);
+    }
+
     public function test_uploaded_photo_is_also_saved_as_a_small_identity_named_image(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');

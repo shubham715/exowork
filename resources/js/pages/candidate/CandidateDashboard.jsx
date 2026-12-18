@@ -1,3 +1,4 @@
+import CandidateAvatar from '../../components/CandidateIdentity.jsx';
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import { formatJobLocations } from '../../features/jobLocations.mjs';
 import ShareJobButton from '../../components/ShareJobButton.jsx';
@@ -5,7 +6,7 @@ import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import CandidateMilestones from './CandidateMilestones.jsx';
 import React,{useEffect,useState,useRef} from 'react';
 import axios from 'axios';
-import {Link,useNavigate} from 'react-router-dom';
+import {Link,useNavigate,useOutletContext} from 'react-router-dom';
 import {ArrowRight,BriefcaseBusiness,Building2,CalendarDays,CheckCircle2,Clock3,FileText,HeartHandshake,MapPin,RefreshCw,ShieldCheck,UserCheck,UserRoundPen} from 'lucide-react';
 import {Panel,Stat,Status,Empty} from '../../components/UI';
 import './candidate-dashboard.css';
@@ -15,6 +16,7 @@ const date=value=>value?new Date(value.length===10?value+'T00:00:00+05:30':value
 const salary=job=>{const money=n=>'₹'+Number(n).toLocaleString('en-IN');return job.salary_min&&job.salary_max?`${money(job.salary_min)} – ${money(job.salary_max)}`:job.salary_min?`From ${money(job.salary_min)}`:job.salary_max?`Up to ${money(job.salary_max)}`:'Salary not listed'};
 export default function CandidateDashboard(){
  const {t} = useTranslation();
+ const {candidateProfile}=useOutletContext();
  const nav=useNavigate(),[data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[refresh,setRefresh]=useState(0);
  useEffect(()=>{let active=true,inFlight=false;const controller=new AbortController();const load=async()=>{if(inFlight)return;inFlight=true;setLoading(true);try{const response=await axios.get('/candidate-api/dashboard',{signal:controller.signal});if(active){setData(response.data);setError('')}}catch(e){if(active&&!axios.isCancel(e)){if(e.response?.status===401)nav('/login',{replace:true});setData(null);setError(e.response?.status===403?'Your account is unavailable. Please contact EXOWORK support.':'Could not load your dashboard. Please try again.')}}finally{inFlight=false;if(active)setLoading(false)}};load();const visible=()=>{if(document.visibilityState==='visible')load()};window.addEventListener('focus',visible);document.addEventListener('visibilitychange',visible);return()=>{active=false;controller.abort();window.removeEventListener('focus',visible);document.removeEventListener('visibilitychange',visible)}},[nav,refresh]);
  const action=(path,text)=><Link className="text-link" to={'/candidate/'+path}>{t(text)} <ArrowRight size={14}/></Link>;
@@ -34,7 +36,7 @@ export default function CandidateDashboard(){
  return <div className="candidate-dashboard" aria-busy={loading}>
   {p.completion<100&&<ProfilePrompt key={c.candidate_code} code={c.candidate_code}/>}
   <div className="dashboard-toolbar"><span>{t("Updated ")}{new Date(data.updated_at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST</span><button className="btn ghost" disabled={loading} onClick={()=>setRefresh(x=>x+1)}><RefreshCw size={15}/>{loading?t("Refreshing…"):t("Refresh")}</button></div>
-  <section className="candidate-welcome"><div className="candidate-avatar">{!c.first_name&&<UserCheck aria-hidden="true"/>}{(c.first_name?.[0]||'')+(c.last_name?.[0]||'')}</div><div><span>{c.first_name?t("WELCOME BACK, ")+c.first_name.toLocaleUpperCase():t("Welcome to EXOWORK!")}</span><h1>{t("Your next step starts here.")}</h1><p>{c.candidate_code}{c.candidate_code?' · ':''}{trainingCenter?t('Training center: {name}',{name:trainingCenter}):t("Your candidate workspace")}</p></div><div className="profile-completion"><b>{p.completion}%</b><span>{t("Core profile complete")}</span><i><em style={{width:p.completion+'%'}}/></i></div></section>
+  <section className="candidate-welcome"><div className="candidate-avatar"><CandidateAvatar src={candidateProfile?.photo_url}>{!c.first_name&&<UserCheck aria-hidden="true"/>}{(c.first_name?.[0]||'')+(c.last_name?.[0]||'')}</CandidateAvatar></div><div><span>{c.first_name?t("WELCOME BACK, ")+c.first_name.toLocaleUpperCase():t("Welcome to EXOWORK!")}</span><h1>{t("Your next step starts here.")}</h1><p>{c.candidate_code}{c.candidate_code?' · ':''}{trainingCenter?t('Training center: {name}',{name:trainingCenter}):t("Your candidate workspace")}</p></div><div className="profile-completion"><b>{p.completion}%</b><span>{t("Core profile complete")}</span><i><em style={{width:p.completion+'%'}}/></i></div></section>
   <CandidateMilestones journey={data.journey} profile={p} summary={s}/>
   <div className="dashboard-stats"><Stat icon={BriefcaseBusiness} label={t("Applications")} value={s.applications} meta="Submitted job interests"/><Stat icon={CalendarDays} label={t("Upcoming interviews")} value={s.upcoming_interviews} meta="Scheduled or confirmed"/><Stat icon={UserCheck} label={t("Awaiting joining")} value={s.joining_pending} meta="Selected / joining pending"/><Stat icon={CheckCircle2} label={t("Joined")} value={s.joined} meta="Recorded placements"/></div>
   {interview&&<section className="candidate-alert"><CalendarDays/><div><span>{t("NEXT INTERVIEW · ")}{interview.status.toUpperCase()}</span><h2>{interview.title}</h2><p>{interview.employer_name} · {date(interview.scheduled_at)} · {new Date(interview.scheduled_at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST</p><p>{interview.mode}{interview.location?' · '+interview.location:''} · Attendance: {label(interview.attendance_response)}</p></div>{action('interviews','Review interview')}</section>}

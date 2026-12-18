@@ -1,3 +1,5 @@
+import ProfileIdentity from './ProfileIdentity.jsx';
+import PreferredLocations from './PreferredLocations.jsx';
 import {WorkspaceAction} from '../../components/WorkspaceUI.jsx';
 import ProfilePassword from '../../components/ProfilePassword.jsx';
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
@@ -20,7 +22,6 @@ const displayValue=(key,value)=>{
   if(key==='expected_monthly_salary'&&value)return `\u20B9${Number(value).toLocaleString('en-IN')}`;
   return value===0?0:value||'Not provided';
 };
-const preferredLocations=value=>Array.isArray(value)?value.join('; '):'';
 const skillNames=value=>(value||'').split(',').map(name=>name.trim()).filter(Boolean);
 const matchingSkills=(choices,value)=>{
   const names=new Set(skillNames(value).map(name=>name.toLowerCase()));
@@ -47,7 +48,15 @@ export default function CandidateProfile(){
     setForm(current=>({...current,industry_option_id:next.id,preferred_industry:next.name,
       skills:matchingSkills(skillsForIndustry(masters,name),current.skills).map(skill=>skill.name).join(', ')}));
   };
+  const updateIdentity=fields=>{
+    setProfile(current=>({...current,...fields}));
+    setForm(current=>({...current,...fields}));
+  };
   const submit=async()=>{
+    if(edit==='job-preferences'&&!form.preferred_locations?.length){
+      setMessage('Select at least one preferred job location.');
+      return;
+    }
     const personal = edit === 'personal-contact';
     if (form.email && form.email !== profile.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       setMessage('Enter a valid email address.');
@@ -67,7 +76,10 @@ export default function CandidateProfile(){
       const changes = Object.fromEntries(['email','alternate_mobile','gender','date_of_birth'].filter(key=>form[key]!==profile[key]).map(key=>[key,form[key]]));
       if(form.email===profile.email) delete payload.email;
       if(form.full_name!==profile.full_name) Object.assign(changes,{first_name:payload.first_name,last_name:payload.last_name});
-      const{data}=await axios.patch('/candidate-api/profile',personal?{section:'personal',...changes}:payload);setProfile(data.candidate);finishEdit(data.candidate);toast(t('Profile changes saved'));
+      const jobPreferences={section:edit,preferred_locations:form.preferred_locations,relocation_preference:form.relocation_preference,expected_monthly_salary:form.expected_monthly_salary};
+      const updates=personal?{section:'personal',...changes}:edit==='job-preferences'?jobPreferences:payload;
+      const{data}=await axios.patch('/candidate-api/profile',updates);
+      setProfile(data.candidate);finishEdit(data.candidate);toast(t('Profile changes saved'));
     }catch(error){const errors=error.response?.data?.errors||{};const detail=Object.values(errors).flat().join(' ');setMessage(detail||error.response?.data?.message||'Profile changes could not be saved. Please try again.')}finally{setSaving(false)}
   };
   const editing=id=>edit===id;
@@ -81,8 +93,6 @@ export default function CandidateProfile(){
   if(!profile)return <div className="profile-error">{message||t("Your profile is unavailable.")}</div>;
   const trainingLinked=profile.training_linked;
   const educationTitle=t(trainingLinked?'Education & training':'Education');
-  const status=profile.availability==='Yes'?'Available for work':trainingLinked&&profile.availability==='Available after training'?'Available after training':'Not currently available';
-  const availabilityOptions=trainingLinked?['Yes','No','Available after training']:['Yes','No'];
   const sectionElement=id=>document.getElementById(id)?.closest('section');
   function startEdit(id){
     setEdit(id);
@@ -99,11 +109,11 @@ export default function CandidateProfile(){
       <div><h3 id={id}>{title}</h3>{description&&<p>{description}</p>}</div>
       <div className="profile-section-actions">
         {editing(id)?<>
-          <WorkspaceAction icon={Save} disabled={saving} onClick={submit}>{saving?t('Saving…'):t('Save')}</WorkspaceAction>
-          <WorkspaceAction variant="secondary" icon={X} disabled={saving} onClick={()=>finishEdit(profile)}>{t('Cancel')}</WorkspaceAction>
+          <WorkspaceAction icon={Save} disabled={Boolean(saving)} onClick={submit}>{saving===true?t('Saving…'):t('Save')}</WorkspaceAction>
+          <WorkspaceAction variant="secondary" icon={X} disabled={Boolean(saving)} onClick={()=>finishEdit(profile)}>{t('Cancel')}</WorkspaceAction>
         </>:<>
-          {id==='personal-contact'&&<ProfilePassword modal initiallyOpen={location.hash==='#password'} onDismiss={()=>{if(location.hash==='#password')nav(location.pathname,{replace:true})}}/>}
-          <WorkspaceAction className="profile-section-edit" variant="secondary" icon={Pencil} disabled={Boolean(edit)} onClick={()=>startEdit(id)}>
+          {id==='personal-contact'&&<ProfilePassword modal onSuccess={toast} initiallyOpen={location.hash==='#password'} onDismiss={()=>{if(location.hash==='#password')nav(location.pathname,{replace:true})}}/>}
+          <WorkspaceAction className="profile-section-edit" variant="secondary" icon={Pencil} disabled={Boolean(edit||saving)} onClick={()=>startEdit(id)}>
             {t('Edit')}<span className="profile-sr-only"> {title}</span>
           </WorkspaceAction>
         </>}
@@ -113,13 +123,10 @@ export default function CandidateProfile(){
   </>;
   return <div className="candidate-profile-page">
     <PageHead title={t("My Profile")} sub="Keep your information accurate to improve job matches."/>
-    <div className="profile-layout"><aside className="profile-identity-column"><section className="candidate-profile-cover">
-      <div className="candidate-photo"><div className="photo-person">{profile.photo_url?<img src={profile.photo_url} alt={t("Profile")} style={{width:"100%",height:"100%",objectFit:"cover"}}/>:profile.initials||`${profile.first_name?.[0]||''}${profile.last_name?.[0]||''}`}</div></div>
-      <div><Status tone={status==='Not currently available'?'pending':'active'}>{t(status)}</Status><h2>{profile.full_name||t("My profile")}</h2><p>{profile.candidate_code} · {profile.preferred_industry||t("Candidate profile")}</p><span><MapPin/>{[...new Set([profile.current_location,profile.district,profile.state].filter(Boolean))].join(', ')||t("Location not provided")}</span></div>
-      <div className="cover-score"><div><span>{t("Profile completeness")}</span><b>{strength}%</b></div><progress value={strength} max="100" aria-label={t("Profile completeness")}/><small>{t("Keep your details up to date for better matches.")}</small></div>
-    </section>
+    <div className="profile-layout"><aside className="profile-identity-column">
+      <ProfileIdentity profile={profile} strength={strength} onUpdate={updateIdentity} busy={saving} setBusy={setSaving}/>
     <div className="profile-sidebar">
-      <section className="panel profile-navigation"><header><div><h3>{t("Your profile at a glance")}</h3><p>{t("Jump to the details you want to update.")}</p></div></header><nav aria-label={t("Profile sections")}>{[['personal-contact',t('Personal details')],['job-preferences','Job preferences'],['skills-languages','Skills & languages'],['work-experience','Work experience'],['education-training',educationTitle],['my-locations','My locations'],['privacy-communication','Privacy & communication']].map(([id,label],index)=><a key={id} href={`#${id}`}><span>{String(index+1).padStart(2,'0')}</span>{label}<ArrowRight size={14}/></a>)}</nav></section>
+      <section className="panel profile-navigation"><header><div><h3>{t("Your profile at a glance")}</h3><p>{t("Jump to the details you want to update.")}</p></div></header><nav aria-label={t("Profile sections")}>{[['personal-contact',t('Personal details')],['job-preferences',t('Job preferences')],['skills-languages','Skills & languages'],['work-experience','Work experience'],['education-training',educationTitle],['my-locations','My locations'],['privacy-communication','Privacy & communication']].map(([id,label],index)=><a key={id} href={`#${id}`}><span>{String(index+1).padStart(2,'0')}</span>{label}<ArrowRight size={14}/></a>)}</nav></section>
       <section className="panel profile-activity"><header><div><h3>{t("My career activity")}</h3><p>{t("Take the next step in your job search.")}</p></div></header>{[['/candidate/opportunities','Job opportunities','Explore jobs that suit you',BriefcaseBusiness],['/candidate/interests','My job interests','Follow the jobs you are interested in',CheckCircle2],['/candidate/interviews','My interviews','View interview updates',Phone],['/candidate/consent','Job interest & consent','Review your placement preferences',ShieldCheck]].map(([path,title,description,Icon])=><button key={path} onClick={()=>nav(path)}><Icon/><span><b>{title}</b><small>{description}</small></span><ArrowRight/></button>)}</section>
     </div></aside>
     <div className="profile-workspace">
@@ -128,14 +135,15 @@ export default function CandidateProfile(){
         {field('Full name','full_name')}{field('WhatsApp mobile','whatsapp','text',null,false,true)}{field('Email address','email','email')}{field('Alternate mobile','alternate_mobile')}{field('Gender','gender','text',['Female','Male','Other','Prefer not to say'])}{field('Date of birth','date_of_birth','date')}
 
       </div></section>
-      <section className="panel" aria-labelledby="job-preferences">{sectionHead('job-preferences','Job preferences','Where and how you want to work',BriefcaseBusiness)}<div className="panel-body profile-field-grid">
-        {editing('job-preferences')?<label className="wide">{t("Preferred job locations")}<textarea placeholder={t("Enter preferred locations separated by semicolons")} rows="2" value={preferredLocations(form.preferred_locations)} onChange={e=>set('preferred_locations',e.target.value.split(';').map(x=>x.trim()).filter(Boolean))}/><small>{t("Separate locations with semicolons.")}</small></label>:field('Preferred job locations','preferred_locations','text',null,true)}
-        {editing('job-preferences')?<label>{t("Willing to relocate")}<select value={form.relocation_preference??''} onChange={e=>set('relocation_preference',e.target.value)}><option value="">{t('Select')}</option>{['No','Yes - within district','Yes - within state','Yes - anywhere in India'].map(x=><option key={x} value={x}>{t(x)}</option>)}</select></label>:field('Willing to relocate','relocation_preference')}
-        {field('Expected monthly salary','expected_monthly_salary','number')}
-        <label>{t('Available for job')}{editing('job-preferences')?<select value={form.availability??''} onChange={e=>set('availability',e.target.value)}>
-          {!trainingLinked&&form.availability==='Available after training'&&<option value="Available after training" disabled>{t('Not currently available')}</option>}
-          {availabilityOptions.map(value=><option key={value} value={value}>{t(value)}</option>)}
-        </select>:<b>{t(!trainingLinked&&form.availability==='Available after training'?'Not currently available':form.availability||'Not provided')}</b>}</label>
+      <section className="panel" aria-labelledby="job-preferences">{sectionHead('job-preferences',t('Job preferences'),t('Where and how you want to work'),BriefcaseBusiness)}<div className="panel-body profile-field-grid">
+        {editing('job-preferences')
+          ? <PreferredLocations value={form.preferred_locations||[]} onChange={items=>set('preferred_locations',items)} disabled={Boolean(saving)}/>
+          : <div className="wide preferred-places"><span>{t('Preferred job locations')}</span><div className="profile-tags">
+            {form.preferred_locations?.length?form.preferred_locations.map((item,i)=><span key={i}>{item}</span>):t('Not provided')}
+          </div></div>}
+        {editing('job-preferences')?<label>{t("Willing to relocate")}<select value={form.relocation_preference??''} onChange={e=>set('relocation_preference',e.target.value)}><option value="">{t('Select')}</option>{['No','Yes - within district','Yes - within state','Yes - anywhere in India'].map(x=><option key={x} value={x}>{t(x)}</option>)}</select></label>:field(t('Willing to relocate'),'relocation_preference')}
+        {field(t('Expected monthly salary'),'expected_monthly_salary','number')}
+
 
       </div></section>
       <section className="panel" aria-labelledby="skills-languages">{sectionHead('skills-languages','Skills & languages','Your strengths and the languages you know',Languages)}<div className="panel-body profile-field-grid">
@@ -172,7 +180,7 @@ export default function CandidateProfile(){
 
     </div></div>
     <section className="profile-privacy-summary"><h3>Profile & document privacy</h3>    <div className="profile-control-strip">
-      <div><span className="control-icon"><Camera/></span><div><b>{t("Profile photograph")}</b><small>{profile.photo_added?'A photograph is securely stored':profile.photo_consent?'Photo sharing allowed · no image uploaded':'No photograph uploaded'}</small></div><Status tone={profile.photo_consent?'active':'pending'}>{profile.photo_consent?'Sharing enabled':'Sharing disabled'}</Status></div>
+      <div><span className="control-icon"><Camera/></span><div><b>{t("Profile photograph")}</b><small>{t(profile.photo_added?'A photograph is securely stored':profile.photo_consent?'Photo sharing allowed · no image uploaded':'No photograph uploaded')}</small></div><Status tone={profile.photo_consent?'active':'pending'}>{t(profile.photo_consent?'Sharing enabled':'Sharing disabled')}</Status></div>
       <div><span className="control-icon"><LocateFixed/></span><div><b>Location-assisted matching</b><small>{form.location_consent?'Enabled for nearby job suggestions':'Disabled · manual locations used'}</small></div>{editing('privacy-communication')&&<label className="switch"><input type="checkbox" checked={Boolean(form.location_consent)} onChange={e=>set('location_consent',e.target.checked)}/><i/></label>}</div>
       <div><span className="control-icon"><ShieldCheck/></span><div><b>Aadhaar capture</b><small>{profile.aadhaar_added?'Encrypted Aadhaar is on file · value hidden':'Not added · optional'}</small></div><Status tone="pending"><EyeOff/> Restricted</Status></div>
     </div>

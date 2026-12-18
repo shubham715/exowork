@@ -12,10 +12,10 @@ class ProfilePhoto
     {
         $info = @getimagesize($file->getRealPath());
         if (! $info || $info[0] * $info[1] > 24000000) {
-            throw ValidationException::withMessages(['photo' => 'Choose a photo smaller than 24 megapixels.']);
+            throw ValidationException::withMessages(['photo' => __('profile_photo.size')]);
         }
         $source = @imagecreatefromstring(file_get_contents($file->getRealPath()));
-        if (! $source) throw ValidationException::withMessages(['photo' => 'This photo could not be read. Choose a JPG, PNG or WebP image.']);
+        if (! $source) throw ValidationException::withMessages(['photo' => __('profile_photo.format')]);
         try {
             $orientation = function_exists('exif_read_data') ? ((@exif_read_data($file->getRealPath()))['Orientation'] ?? 1) : 1;
             $angle = match ((int) $orientation) {3 => 180, 5, 6 => -90, 7, 8 => 90, default => 0};

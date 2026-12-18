@@ -20,6 +20,7 @@ class CandidateSessionController extends Controller
             'candidate' => [
                 'first_name' => $firstName,
                 'full_name' => trim($firstName.' '.$lastName),
+                'photo_url' => $candidate->photo_path ? '/candidate-api/profile/photo' : null,
                 'candidate_code' => $candidate->candidate_code,
                 'initials' => Str::upper(Str::substr($firstName, 0, 1).Str::substr($lastName, 0, 1)),
             ],
