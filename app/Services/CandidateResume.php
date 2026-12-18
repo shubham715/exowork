@@ -37,7 +37,9 @@ class CandidateResume
                     $mime = Storage::disk($disk)->mimeType($candidate->photo_path);
                     if (in_array($mime, ['image/jpeg', 'image/png', 'image/gif'], true)
                         && (!$forPdf || $this->canRenderPdfPhoto($mime))) {
-                        $photo = 'data:'.$mime.';base64,'.base64_encode(Storage::disk($disk)->get($candidate->photo_path));
+                        $bytes = Storage::disk($disk)->get($candidate->photo_path);
+                        [$mime, $bytes] = $this->portrait($bytes, $mime, $settings['crop'] ?? []);
+                        $photo = 'data:'.$mime.';base64,'.base64_encode($bytes);
                     }
                     break;
                 }
@@ -45,6 +47,26 @@ class CandidateResume
         }
         $footer = $forPdf ? null : self::FOOTER;
         return view('resumes.generated', compact('candidate', 'settings', 'photo', 'footer'))->render();
+    }
+
+    private function portrait(string $bytes, string $mime, array $crop): array
+    {
+        $info = @getimagesizefromstring($bytes);
+        if ($info && ($info[0] !== $info[1] || ($crop['zoom'] ?? 100) > 100)
+            && $info[0] * $info[1] <= 24000000 && function_exists('imagecreatefromstring')
+            && ($source = @imagecreatefromstring($bytes))) {
+            $side = max(1, (int) round(min($info[0], $info[1]) * 100 / ($crop['zoom'] ?? 100)));
+            $x = round(($info[0] - $side) * ($crop['x'] ?? 50) / 100);
+            $y = round(($info[1] - $side) * ($crop['y'] ?? 50) / 100);
+            $target = imagecreatetruecolor(320, 320);
+            imagefill($target, 0, 0, imagecolorallocate($target, 255, 255, 255));
+            imagecopyresampled($target, $source, 0, 0, $x, $y, 320, 320, $side, $side);
+            ob_start();
+            imagejpeg($target, null, 90);
+            $bytes = ob_get_clean();
+            $mime = 'image/jpeg';
+        }
+        return [$mime, $bytes];
     }
 
     private function canRenderPdfPhoto(string $mime): bool

@@ -53,10 +53,6 @@ export default function CandidateProfile(){
     setForm(current=>({...current,...fields}));
   };
   const submit=async()=>{
-    if(edit==='job-preferences'&&!form.preferred_locations?.length){
-      setMessage('Select at least one preferred job location.');
-      return;
-    }
     const personal = edit === 'personal-contact';
     if (form.email && form.email !== profile.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       setMessage('Enter a valid email address.');
@@ -76,7 +72,10 @@ export default function CandidateProfile(){
       const changes = Object.fromEntries(['email','alternate_mobile','gender','date_of_birth'].filter(key=>form[key]!==profile[key]).map(key=>[key,form[key]]));
       if(form.email===profile.email) delete payload.email;
       if(form.full_name!==profile.full_name) Object.assign(changes,{first_name:payload.first_name,last_name:payload.last_name});
-      const jobPreferences={section:edit,preferred_locations:form.preferred_locations,relocation_preference:form.relocation_preference,expected_monthly_salary:form.expected_monthly_salary};
+      const jobPreferences={section:edit};
+      for(const key of ['preferred_locations','relocation_preference','expected_monthly_salary']){
+        if(form[key]!==profile[key]) jobPreferences[key]=form[key];
+      }
       const updates=personal?{section:'personal',...changes}:edit==='job-preferences'?jobPreferences:payload;
       const{data}=await axios.patch('/candidate-api/profile',updates);
       setProfile(data.candidate);finishEdit(data.candidate);toast(t('Profile changes saved'));

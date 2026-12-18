@@ -86,3 +86,11 @@
 @media(max-width:550px) { .modal.ui-modal.cv-manage-modal .modal-body { padding: 16px; } .modal.ui-modal.cv-manage-modal > header { padding: 18px; } .modal.ui-modal.cv-manage-modal > footer { padding: 14px 18px; } }
 
 .cv-document-frame { display: block; width: 210mm; min-width: 550px; max-width: 100%; height: 297mm; margin: 0 auto; border: 0; background: #fff; box-shadow: 0 4px 22px #26384916; }
+
+.cv-crop { display: grid; gap: 14px; }
+.cv-crop > div { width: min(220px,100%); aspect-ratio: 1; position: relative; overflow: hidden; justify-self: center; }
+.cv-crop img { position: absolute; max-width: none; max-height: none; }
+.cv-crop input[type=range] { display: block; width: 100%; accent-color: var(--color-primary-600); }
+.cv-crop button { justify-self: center; }
+.cv-photo-toggle + button { margin-top: 12px; }
+.cv-entry-form .cv-current-entry input { accent-color: var(--color-primary-600); }

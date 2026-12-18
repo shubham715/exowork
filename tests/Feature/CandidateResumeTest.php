@@ -47,6 +47,51 @@ class CandidateResumeTest extends TestCase
         $this->assertStringContainsString('%%EOF', $pdf->getContent());
     }
 
+    public function test_one_page_resume_includes_only_requested_details(): void
+    {
+        $candidate = $this->candidate();
+        $candidate->forceFill(['date_of_birth' => '2001-02-03', 'preferred_locations' => ['Mumbai'],
+            'education_details' => ['course' => 'Electrician', 'institution' => 'City Technical Institute', 'completionYear' => '2023']])->save();
+        $settings = $this->settings() + ['objective' => 'Seeking an operator role.', 'fatherName' => 'Ravi Rao', 'showBirthDate' => true];
+        $settings['entries'][] = array_replace($settings['entries'][0], ['type' => 'internship', 'role' => 'Assistant']);
+        $settings['entries'][] = array_replace($settings['entries'][0], ['type' => 'course', 'role' => 'Electrical safety']);
+        $this->actingAs($candidate, 'candidate')->postJson('/candidate-api/resume/preview', $this->settings())
+            ->assertOk()->assertDontSee('Personal details')->assertDontSee('03 Feb 2001')->assertDontSee('Career objective');
+        $this->postJson('/candidate-api/resume/preview', $settings)->assertOk()
+            ->assertSeeInOrder(['Career objective', 'Seeking an operator role.', 'Profile summary', 'Skills', 'Work experience',
+                'Internships', 'Education', 'Training', 'Electrical safety', 'Languages', 'Personal details', 'Ravi Rao', '03 Feb 2001'])
+            ->assertDontSee('Additional information')->assertDontSee('Relocation')->assertDontSee('Preferred locations')->assertDontSee('Mumbai');
+        foreach (['professional', 'classic', 'compact'] as $template) {
+            $settings['template'] = $template;
+            $pdf = $this->postJson('/candidate-api/resume/download', $settings)->assertOk();
+            $this->assertSame(1, preg_match_all('~/Type\s*/Page\b~', $pdf->getContent()), $template);
+        }
+    }
+
+    public function test_crop_is_validated_and_does_not_replace_the_profile_image(): void
+    {
+        if (!function_exists('imagecreatefromstring')) $this->markTestSkipped('GD required.');
+        Storage::fake('local');
+        $source = imagecreatetruecolor(200, 100);
+        imagefilledrectangle($source, 100, 0, 199, 99, imagecolorallocate($source, 255, 0, 0));
+        ob_start();
+        imagepng($source);
+        $original = ob_get_clean();
+        Storage::disk('local')->put('test.png', $original);
+        $candidate = $this->candidate();
+        $candidate->forceFill(['photo_consent' => true, 'photo_path' => 'test.png'])->save();
+        $settings = array_replace($this->settings(), ['photo' => true, 'crop' => ['zoom' => 200, 'x' => 100, 'y' => 50]]);
+        $this->actingAs($candidate, 'candidate')->putJson('/candidate-api/resume', $settings)->assertOk();
+        $html = app(CandidateResume::class)->html($candidate->fresh(), forPdf: true);
+        $this->assertSame(1, preg_match('~data:image/jpeg;base64,([^"]+)~', $html, $matches));
+        $image = imagecreatefromstring(base64_decode($matches[1]));
+        $this->assertSame(320, imagesx($image));
+        $this->assertGreaterThan(245, imagecolorat($image, 5, 5) >> 16);
+        $this->assertSame($original, Storage::disk('local')->get('test.png'));
+        $settings['crop']['zoom'] = 0;
+        $this->putJson('/candidate-api/resume', $settings)->assertJsonValidationErrors('crop.zoom');
+    }
+
     public function test_preview_is_escaped_and_does_not_save_unsaved_changes(): void
     {
         $candidate = $this->candidate();

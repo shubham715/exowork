@@ -110,12 +110,17 @@ class CandidateProfileController extends Controller
                 'preferred_locations.*.in' => __('candidate_profile.location'),
             ]);
         }
+        // The relocation column uses an empty string for an unanswered preference.
+        if ($request->has('relocation_preference') && $request->input('relocation_preference') === null) {
+            $request->merge(['relocation_preference' => '']);
+        }
+        $salaryRules = ['nullable', 'integer', 'between:0,10000000'];
         if ($request->input('section') === 'job-preferences') {
             $details = $request->validate([
-                'preferred_locations' => ['required', 'array', 'list', 'min:1', 'max:10'],
+                'preferred_locations' => ['sometimes', 'array', 'list', 'max:10'],
                 'preferred_locations.*' => ['required', 'string', 'distinct:ignore_case', 'max:120'],
-                'relocation_preference' => ['required', Rule::in(['No', 'Yes - within district', 'Yes - within state', 'Yes - anywhere in India', $candidate->relocation_preference])],
-                'expected_monthly_salary' => [Rule::requiredIf($candidate->experience_type !== 'Fresher'), 'nullable', 'integer', 'between:0,10000000'],
+                'relocation_preference' => ['nullable', 'string', Rule::in(['No', 'Yes - within district', 'Yes - within state', 'Yes - anywhere in India', $candidate->relocation_preference])],
+                'expected_monthly_salary' => $salaryRules,
             ]);
             $candidate->update($details);
 
@@ -137,16 +142,16 @@ class CandidateProfileController extends Controller
             'district_is_custom' => ['required', 'boolean'],
             'current_location' => ['required', 'string', 'max:255'],
             'permanent_location' => ['required', 'string', 'max:255'],
-            'preferred_locations' => ['required', 'array', 'min:1', 'max:10'],
+            'preferred_locations' => ['sometimes', 'array', 'list', 'max:10'],
             'preferred_locations.*' => ['string', 'max:120'],
-            'relocation_preference' => ['required', 'string', 'max:40'],
+            'relocation_preference' => ['nullable', 'string', 'max:40'],
             'skill_option_ids' => ['sometimes', 'array', 'min:1', 'max:20'],
             'skill_option_ids.*' => ['integer', 'distinct'],
             'skills' => ['required', 'string', 'max:2000'],
             'experience_type' => ['required', 'string', 'max:20'],
             'experience_level_option_id' => ['required', 'integer'],
             'experience_details' => ['nullable', 'string', 'max:2000'],
-            'expected_monthly_salary' => [Rule::requiredIf($request->input('experience_type') !== 'Fresher'), 'nullable', 'integer', 'between:0,10000000'],
+            'expected_monthly_salary' => $salaryRules,
             'availability' => ['required', Rule::in(['Yes', 'No', 'Available after training'])],
             'preferred_industry' => ['required', 'string', 'max:60'],
             'industry_option_id' => ['required', 'integer'],

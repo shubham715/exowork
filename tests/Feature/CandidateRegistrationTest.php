@@ -241,6 +241,43 @@ class CandidateRegistrationTest extends TestCase
         $this->get('/candidate-api/profile/photo')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
     }
 
+    public function test_job_preferences_can_be_saved_without_preferred_locations(): void
+    {
+        $this->postJson('/api/candidates', $this->validPayload())->assertCreated();
+        $section = ['section' => 'job-preferences'];
+        $this->patchJson('/candidate-api/profile', $section + ['expected_monthly_salary' => 16000])
+            ->assertOk()->assertJsonPath('candidate.preferred_locations', ['Jaipur, Rajasthan']);
+        $this->patchJson('/candidate-api/profile', $section + ['preferred_locations' => []])
+            ->assertOk()->assertJsonPath('candidate.preferred_locations', []);
+        $this->patchJson('/candidate-api/profile', $section + ['expected_monthly_salary' => 18000])
+            ->assertOk()->assertJsonPath('candidate.expected_monthly_salary', 18000)
+            ->assertJsonPath('candidate.preferred_locations', []);
+        $this->patchJson('/candidate-api/profile', $section + ['relocation_preference' => 'Yes - within state'])
+            ->assertOk()->assertJsonPath('candidate.relocation_preference', 'Yes - within state')
+            ->assertJsonPath('candidate.expected_monthly_salary', 18000)
+            ->assertJsonPath('candidate.preferred_locations', []);
+    }
+
+    public function test_experienced_candidate_can_save_locations_without_relocation_or_salary(): void
+    {
+        $this->postJson('/api/candidates', $this->validPayload())->assertCreated();
+        $candidate = Candidate::firstOrFail();
+        $candidate->update(['experience_type' => 'Experienced', 'expected_monthly_salary' => 15000]);
+        $this->actingAs($candidate->refresh(), 'candidate');
+        $job = ['section' => 'job-preferences', 'preferred_locations' => ['Lucknow, Uttar Pradesh']];
+        $this->patchJson('/candidate-api/profile', $job)->assertOk()
+            ->assertJsonPath('candidate.relocation_preference', 'No')
+            ->assertJsonPath('candidate.expected_monthly_salary', 15000);
+        $this->patchJson('/candidate-api/profile', $job + [
+            'relocation_preference' => '', 'expected_monthly_salary' => null,
+        ])->assertOk();
+        $this->assertSame('', $candidate->refresh()->relocation_preference);
+        $this->assertNull($candidate->expected_monthly_salary);
+        $this->assertSame($job['preferred_locations'], $candidate->preferred_locations);
+        $this->patchJson('/candidate-api/profile', $job + ['expected_monthly_salary' => -1])
+            ->assertJsonValidationErrors('expected_monthly_salary');
+    }
+
     public function test_candidate_can_change_availability_and_select_only_known_job_locations(): void
     {
         $this->postJson('/api/candidates', $this->validPayload())->assertCreated();
