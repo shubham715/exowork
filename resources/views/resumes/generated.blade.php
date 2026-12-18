@@ -21,13 +21,16 @@
 <header class="cv-header">
 @if($photo)<img class="cv-portrait" src="{{ $photo }}" alt="Profile">@endif
 <div class="cv-identity"><h1>{{ trim($candidate->first_name.' '.$candidate->last_name) }}</h1>
-@if($candidate->training_course ?: $candidate->preferred_industry)<p class="cv-job-title">{{ $candidate->training_course ?: $candidate->preferred_industry }}</p>@endif
+@php($trainingLinked = $candidate->isTrainingLinked())
+@php($headline = ($trainingLinked ? $candidate->training_course : null) ?: $candidate->preferred_industry)
+@if($headline)<p class="cv-job-title">{{ $headline }}</p>@endif
 <div class="cv-contact">@if($location)<div>{{ $location }}</div>@endif
 @foreach(array_filter([$candidate->whatsapp, $candidate->email]) as $contact)<span>{{ $contact }}</span>@endforeach</div>
 </div></header>
 @if(filled($settings['summary'] ?? ''))<section class="cv-section"><h2>Professional summary</h2><p>{{ $settings['summary'] }}</p></section>@endif
 @if($skills)<section class="cv-section"><h2>Skills</h2><ul class="cv-skill-list">@foreach($skills as $skill)<li>{{ $skill }}</li>@endforeach</ul></section>@endif
 @foreach(['work' => 'Work experience', 'internship' => 'Internships', 'education' => 'Education', 'training' => 'Training'] as $type => $heading)
+@continue($type === 'training' && !$trainingLinked)
 @if($type === 'education')
 @if($candidate->qualification)<section class="cv-section"><h2>Education</h2><div class="cv-entry">@php($education = $candidate->education_details ?? [])
 <h3>{{ $education['course'] ?? $candidate->qualification }}@if(!empty($education['specialization'])) — {{ $education['specialization'] }}@endif</h3>

@@ -126,6 +126,8 @@ class CandidateProfileController extends Controller
 
     private function profileData(Candidate $candidate): array
     {
+        $trainingLinked = $candidate->isTrainingLinked();
+
         return [
             'first_name' => $candidate->first_name,
             'last_name' => $candidate->last_name,
@@ -161,12 +163,9 @@ class CandidateProfileController extends Controller
             'preferred_industry' => $candidate->preferred_industry,
             'industry_option_id' => $candidate->industry_option_id,
             'languages' => $candidate->languages ?? [],
-            'training_course' => $candidate->training_course,
-            'training_status' => $candidate->training_status,
-            'training_partner' => $candidate->training_partner,
-            'training_center' => $candidate->training_center,
-            'batch_code' => $candidate->batch_code,
-            'batch_end_date' => $candidate->batch_end_date?->toDateString(),
+            'training_linked' => $trainingLinked,
+            ...($trainingLinked ? $candidate->only(['training_course', 'training_status', 'training_partner', 'training_center', 'batch_code'])
+                + ['batch_end_date' => $candidate->batch_end_date?->toDateString()] : []),
             'location_consent' => (bool) $candidate->location_consent,
             'photo_consent' => (bool) $candidate->photo_consent,
             'call_consent' => (bool) $candidate->call_consent,

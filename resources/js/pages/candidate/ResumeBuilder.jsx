@@ -17,7 +17,7 @@ const hasEntryContent=entry=>['role','organization','location','details','start'
 const profileEntries=candidate=>{
   const entries=[];
   if([candidate.experience_details,candidate.recent_company,candidate.work_started_month].some(text))entries.push({...blankEntry('work'),role:'',organization:text(candidate.recent_company),start:text(candidate.work_started_month),details:text(candidate.experience_details)});
-  if([candidate.training_course,candidate.training_center,candidate.training_partner].some(text))entries.push({...blankEntry('training'),role:text(candidate.training_course),organization:[candidate.training_center,candidate.training_partner].map(text).filter((x,i,a)=>x&&a.indexOf(x)===i).join(' | '),end:text(candidate.batch_end_date).slice(0,7),details:text(candidate.training_status)});
+  if(candidate.training_linked&&[candidate.training_course,candidate.training_center,candidate.training_partner].some(text))entries.push({...blankEntry('training'),role:text(candidate.training_course),organization:[candidate.training_center,candidate.training_partner].map(text).filter((x,i,a)=>x&&a.indexOf(x)===i).join(' | '),end:text(candidate.batch_end_date).slice(0,7),details:text(candidate.training_status)});
   return entries;
 };
 
@@ -108,6 +108,7 @@ export default function ResumeBuilder(){
   if(loading)return <LoadingSkeleton label="Loading your resume details..."/>;
   if(error)return <div role="alert"><p>{error}</p><button className="btn ghost" onClick={loadProfile}>{t("Try again")}</button></div>;
   const skills=splitSkills(skillsText);
+  const visibleEntryTypes=Object.entries(entryTypes).filter(([type])=>type!=='training'||profile.training_linked);
   const checks=[['Contact',Boolean(text(profile.whatsapp)||text(profile.email))],['Education',Boolean(text(profile.qualification))],['Skills',skills.length>0],['Summary',Boolean(text(summary))]];
   return <div className="cv-builder-page">
     <PageHead kicker={t("YOUR NEXT OPPORTUNITY")} title="Resume builder" sub="A clear, professional resume built from your profile.">
@@ -118,8 +119,8 @@ export default function ResumeBuilder(){
       <aside className="cv-controls">
         <section><span className="cv-control-kicker">MAKE IT YOURS</span><h3>Resume settings</h3><p>Your profile details are filled in automatically.</p><Link className="cv-profile-link" to="../profile">Update profile details <ArrowUpRight size={15}/></Link></section>
         <section className="cv-section-menu"><h3>Resume sections</h3><p>Choose a section to add or edit details.</p>
-          {[['summary','Professional summary',FileText,text(summary)?'Added':'Add introduction'],['skills','Skills',CheckCircle2,splitSkills(skillsText).length+' skills'],...Object.entries(entryTypes).map(([type,label])=>[type,label,type==='training'?GraduationCap:BriefcaseBusiness,entries.filter(e=>e.type===type&&hasEntryContent(e)).length+' entries'])].map(([type,label,Icon,meta])=><div className="cv-menu-row" key={type}>
-            <button type="button" className="cv-menu-label" onClick={()=>openEditor(type)}><Icon size={17}/><span><b>{label}</b><small>{meta}</small></span></button>
+          {[['summary','Professional summary',FileText,text(summary)?'Added':'Add introduction'],['skills','Skills',CheckCircle2,splitSkills(skillsText).length+' skills'],...visibleEntryTypes.map(([type,label])=>[type,label,type==='training'?GraduationCap:BriefcaseBusiness,entries.filter(e=>e.type===type&&hasEntryContent(e)).length+' entries'])].map(([type,label,Icon,meta])=><div className="cv-menu-row" key={type}>
+            <button type="button" className="cv-menu-label" onClick={()=>openEditor(type)}><Icon size={17}/><span><b>{t(label)}</b><small>{meta}</small></span></button>
             <button type="button" className="cv-menu-icon" aria-label={'Edit '+label.toLowerCase()} title={'Edit '+label.toLowerCase()} onClick={()=>openEditor(type)}><Pencil size={15}/></button>
             {entryTypes[type]&&<button type="button" className="cv-menu-icon" aria-label={'Add '+label.toLowerCase()} title={'Add '+label.toLowerCase()} onClick={()=>openEditor(type,true)}><Plus size={16}/></button>}
           </div>)}

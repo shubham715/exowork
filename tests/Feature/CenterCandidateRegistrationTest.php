@@ -18,6 +18,7 @@ class CenterCandidateRegistrationTest extends TestCase
 
     public function test_center_candidate_is_saved_with_owned_batch_and_consent(): void
     {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-01 12:00:00', 'Asia/Kolkata'));
         $this->seed(PlatformRolesSeeder::class);
         $this->seed(CandidateMasterDataSeeder::class);
         $user = User::factory()->create(['email' => 'partner@example.com']);
@@ -95,6 +96,11 @@ class CenterCandidateRegistrationTest extends TestCase
         $this->assertSame('Center', $invited->training_center);
         $this->assertSame('Ongoing', $invited->training_status);
         $this->assertSame('2026-12-31', $invited->batch_end_date->format('Y-m-d'));
+        $this->getJson('/candidate-api/dashboard')->assertOk()
+            ->assertJsonPath('journey.training_linked', true)->assertJsonPath('journey.total_steps', 6)
+            ->assertJsonPath('journey.batch_code', 'B-1');
+        $this->getJson('/candidate-api/profile/details')->assertOk()
+            ->assertJsonPath('candidate.training_linked', true)->assertJsonPath('candidate.training_center', 'Center');
         $forged = $publicPayload;
         $forged['whatsapp'] = '9876543287';
         $forged['invite_token'] .= 'tampered';

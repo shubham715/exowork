@@ -18,6 +18,13 @@ class Candidate extends Authenticatable
         return $query->where(fn ($q) => $q->whereNull('candidates.call_status')->orWhere('candidates.call_status', '!=', 'not_looking'));
     }
 
+    public function isTrainingLinked(): bool
+    {
+        return $this->training_center_id !== null
+            || $this->training_partner_id !== null
+            || in_array($this->registration_source, ['center', 'center_csv'], true);
+    }
+
     protected function casts(): array
     {
         return [

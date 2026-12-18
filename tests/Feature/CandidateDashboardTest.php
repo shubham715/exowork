@@ -65,10 +65,17 @@ class CandidateDashboardTest extends TestCase
     {
         $this->travelTo(\Carbon\Carbon::parse('2026-11-05 10:00:00', 'UTC'));
         $candidate = $this->candidate();
+        $candidate->update(['training_status' => 'Completed', 'training_center' => 'Unlinked center', 'batch_code' => 'LEGACY']);
         $this->actingAs($candidate, 'candidate')->getJson('/candidate-api/dashboard')->assertOk()
-            ->assertJsonPath('journey.steps', [true, true, false, false, false, false])
-            ->assertJsonPath('journey.training_state', 'not_required')->assertJsonPath('journey.total_steps', 5);
+            ->assertJsonPath('journey.steps', [true, true, false, false, false])
+            ->assertJsonPath('journey.training_linked', false)->assertJsonPath('journey.training_state', 'not_required')
+            ->assertJsonPath('journey.total_steps', 5)->assertJsonPath('journey.batch_code', null);
+        $this->getJson('/candidate-api/profile/details')->assertOk()
+            ->assertJsonPath('candidate.training_linked', false)->assertJsonMissingPath('candidate.training_center');
         $center = DB::table('training_centers')->insertGetId(['code' => 'JOURNEY', 'name' => 'Training center', 'status' => 'verified', 'state' => 'Maharashtra', 'district' => 'Pune']);
+        $candidate->update(['training_center_id' => $center, 'training_status' => 'Not enrolled', 'batch_code' => null]);
+        $this->getJson('/candidate-api/dashboard')->assertJsonPath('journey.training_linked', true)
+            ->assertJsonPath('journey.training_state', 'not_required')->assertJsonPath('journey.total_steps', 6);
         $batch = DB::table('training_batches')->insertGetId(['training_center_id' => $center, 'code' => 'JOURNEY-01', 'job_role' => 'Operator', 'status' => 'active', 'starts_on' => '2026-10-01', 'ends_on' => '2026-11-15']);
         $candidate->update(['training_center_id' => $center, 'training_batch_id' => $batch, 'training_status' => 'Ongoing']);
         $this->getJson('/candidate-api/dashboard')->assertJsonPath('journey.training_state', 'finishing_soon')->assertJsonPath('journey.total_steps', 6)->assertJsonPath('journey.batch_code', 'JOURNEY-01');

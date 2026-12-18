@@ -18,7 +18,7 @@ class CandidateResume
         if (filled($candidate->experience_details) || filled($candidate->recent_company) || filled($candidate->work_started_month)) {
             $entries[] = ['type' => 'work', 'organization' => $candidate->recent_company, 'start' => $candidate->work_started_month, 'details' => $candidate->experience_details];
         }
-        if (filled($candidate->training_course) || filled($candidate->training_center) || filled($candidate->training_partner)) {
+        if ($candidate->isTrainingLinked() && (filled($candidate->training_course) || filled($candidate->training_center) || filled($candidate->training_partner))) {
             $entries[] = ['type' => 'training', 'role' => $candidate->training_course,
                 'organization' => implode(' | ', array_unique(array_filter([$candidate->training_center, $candidate->training_partner]))),
                 'end' => $candidate->batch_end_date?->format('Y-m'), 'details' => $candidate->training_status];

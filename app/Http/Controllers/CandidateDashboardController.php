@@ -56,12 +56,14 @@ class CandidateDashboardController extends Controller
         }
         $next = (clone $interviews)->orderBy('i.scheduled_at')->select('i.id', 'i.scheduled_at', 'i.mode', 'i.location', 'i.status', 'i.attendance_response', 'j.title', 'e.name as employer_name')->first();
         if ($next) $next->scheduled_at = Carbon::parse($next->scheduled_at, 'UTC')->toIso8601String();
+        $trainingLinked = $candidate->isTrainingLinked();
         $center = $candidate->training_center_id ? DB::table('training_centers')->where('id', $candidate->training_center_id)->whereNull('deleted_at')->value('name') : null;
 
         $batch = $candidate->training_batch_id ? DB::table('training_batches')->where('id', $candidate->training_batch_id)->where('training_center_id', $candidate->training_center_id)->first() : null;
         $today = now('Asia/Kolkata')->toDateString();
-        $end = $batch?->ends_on ?? $candidate->batch_end_date?->format('Y-m-d');
+        $end = $trainingLinked ? ($batch?->ends_on ?? $candidate->batch_end_date?->format('Y-m-d')) : null;
         $training = match (true) {
+            !$trainingLinked => 'not_required',
             $batch?->status === 'cancelled' => 'cancelled',
             $batch?->starts_on && $batch->starts_on > $today => 'upcoming',
             $candidate->training_status === 'Completed' || $batch?->status === 'completed' => 'completed',
@@ -80,13 +82,14 @@ class CandidateDashboardController extends Controller
         });
         $completion = (int) round(collect($checks)->where('complete', true)->count() / count($checks) * 100);
         $applicationCount = (clone $applications)->count();
-        $milestones = [true, $completion === 100, $training === 'completed', $applicationCount > 0, $hired, $working];
+        $milestones = [true, $completion === 100, ...($trainingLinked ? [$training === 'completed'] : []), $applicationCount > 0, $hired, $working];
+        $trainingDetails = $trainingLinked ? $candidate->only(['batch_code', 'batch_end_date', 'training_status']) : [];
 
         return response()->json([
-            'candidate' => $candidate->only(['first_name', 'last_name', 'candidate_code', 'availability', 'job_interest_status', 'batch_code', 'batch_end_date', 'training_status']),
+            'candidate' => $candidate->only(['first_name', 'last_name', 'candidate_code', 'availability', 'job_interest_status']) + $trainingDetails,
             'training_center' => $center,
-            'journey' => ['steps' => $milestones, 'completed_steps' => count(array_filter($milestones)), 'total_steps' => $training === 'not_required' ? 5 : 6,
-                'training_state' => $training, 'batch_code' => $batch?->code ?? $candidate->batch_code, 'starts_on' => $batch?->starts_on, 'ends_on' => $end,
+            'journey' => ['steps' => $milestones, 'completed_steps' => count(array_filter($milestones)), 'total_steps' => count($milestones),
+                'training_linked' => $trainingLinked, 'training_state' => $training, 'batch_code' => $batch?->code ?? ($trainingDetails['batch_code'] ?? null), 'starts_on' => $batch?->starts_on, 'ends_on' => $end,
                 'working' => $working, 'hired' => $hired],
             'profile' => ['checks' => $checks, 'completion' => (int) round(collect($checks)->where('complete', true)->count() / count($checks) * 100),
                 'resume_available' => filled($candidate->resume_path) && Storage::exists($candidate->resume_path),

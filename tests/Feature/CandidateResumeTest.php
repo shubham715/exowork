@@ -56,6 +56,20 @@ class CandidateResumeTest extends TestCase
         $this->assertNull($candidate->fresh()->resume_settings);
     }
 
+    public function test_training_entries_and_course_are_visible_only_for_training_linked_candidates(): void
+    {
+        $candidate = $this->candidate();
+        $settings = $this->settings();
+        $settings['entries'][] = array_replace($settings['entries'][0], ['id' => 'training-one', 'type' => 'training', 'role' => 'Machine workshop']);
+        $candidate->update(['training_course' => 'Machine training course', 'resume_settings' => $settings]);
+
+        $this->actingAs($candidate, 'candidate')->postJson('/candidate-api/resume/preview', $settings)
+            ->assertOk()->assertSee('Work experience')->assertDontSee('Machine workshop')->assertDontSee('Machine training course');
+        $candidate->update(['registration_source' => 'center']);
+        $this->postJson('/candidate-api/resume/preview', $settings)
+            ->assertOk()->assertSee('Machine workshop')->assertSee('Machine training course');
+    }
+
     public function test_resume_download_with_a_png_photo(): void
     {
         Storage::fake('local');
