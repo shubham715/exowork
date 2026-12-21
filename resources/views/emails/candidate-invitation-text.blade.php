@@ -1,9 +1,10 @@
-EXOWORK - Candidate registration invitation
+{!! __('outgoing.invitation') !!}
 
-{{ $centerName }}@if($partnerName), part of {{ $partnerName }},@endif invites you to create your candidate profile.
+{!! __('outgoing.invited', ['center' => $partnerName ? __('outgoing.partner', ['center' => $centerName, 'partner' => $partnerName]) : $centerName]) !!}
 
-Register here: {{ $registrationUrl }}
+{!! __('outgoing.training') !!}
 
-Your profile will automatically join {{ $centerName }} with Ongoing training status. Choose your batch and complete your profile and consent preferences.
+{!! __('outgoing.register') !!}
+{!! $registrationUrl !!}
 
-If you were not expecting this invitation, you can ignore this email.
+{!! __('outgoing.unexpected') !!}

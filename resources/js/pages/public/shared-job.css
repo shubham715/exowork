@@ -30,43 +30,81 @@
 }
 
 .share-job-dialog small,
-.share-job-copy-status,
-.share-job-mail-status {
+.share-job-copy-status {
     font-size: 12px;
     color: #667085;
 }
 
-.share-job-link {
+.share-job-preview > div { min-width: 0; overflow-wrap: anywhere; }
+.share-job-option { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.share-job-dialog.ui-modal .share-job-option > label {
+    font: 600 15px/1.4 var(--font-body);
+    color: var(--color-heading);
+    margin: 0;
+}
+.share-job-link { display: flex; gap: 8px; }
+.share-job-link .btn { flex: none; min-width: 120px; }
+.share-job-dialog.ui-modal .share-job-link .btn.is-copied {
+    color: #107651;
+    border-color: #b6e3cf;
+    background: #edf9f3;
+}
+.share-job-divider {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 14px;
+    margin: 20px 0;
+    color: #667085;
+    font: 600 12px/1.5 var(--font-body);
 }
-
-.share-job-link input {
-    min-width: 0;
+.share-job-divider::before, .share-job-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--color-border);
 }
+.share-job-email small { line-height: 1.5; margin-top: -4px; }
+.share-job-email .btn { width: 100%; margin-top: 6px; justify-content: center; }
+.share-job-dialog.ui-modal .share-job-email [role="alert"] { margin: 0; }
+.share-job-option [role="status"]:empty { display: none; }
 
-.share-job-link button {
-    flex-shrink: 0;
+.modal.ui-modal.share-job-success {
+    position: relative;
+    max-width: 380px;
 }
-
-.share-job-email {
-    margin-top: 18px;
+.modal.ui-modal.share-job-success > header {
+    position: static;
+    display: block;
+    padding: 48px 24px 36px;
+    border: 0;
+    text-align: center;
 }
-
-.share-job-email > [role="alert"] {
-    margin: 8px 0 0;
-    font-size: 12px;
-    color: var(--color-danger);
+.modal.ui-modal.share-job-success > header h2 {
+    margin: 0;
+    font: 700 19px/1.45 var(--font-heading);
 }
-
-.share-job-copy-status:not(:empty),
-.share-job-mail-status:not(:empty) {
-    margin-top: 8px;
+.share-success-icon {
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    margin: 0 auto 24px;
+    border-radius: 50%;
+    color: white;
+    background: var(--color-success, #169b68);
+    box-shadow: 0 0 0 9px #e6f7ef;
 }
+.modal.ui-modal.share-job-success > header > button {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+}
+.modal.ui-modal.share-job-success > header > button:hover { background: var(--color-page); }
+.share-job-success .modal-body { display: none; }
 
-.share-job-mail-status {
-    color: var(--color-success);
+@media (max-width: 460px) {
+    .share-job-link { flex-direction: column; }
+    .share-job-divider { margin: 16px 0; }
 }
 
 .candidate-job-actions {

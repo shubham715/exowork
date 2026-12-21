@@ -201,6 +201,9 @@ class AccountCodeTest extends TestCase
         $this->assertSame($address, $mail->getTo()[0]->getAddress());
         $this->assertSame(1, preg_match('/\b[0-9]{6}\b/', $mail->getTextBody(), $matches));
 
+        $this->assertStringContainsString($matches[0], $mail->getHtmlBody());
+        $this->assertStringContainsString('src="cid:', $mail->getHtmlBody());
+
         return $matches[0];
     }
 

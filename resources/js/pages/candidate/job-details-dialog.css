@@ -1,0 +1,183 @@
+.modal.ui-modal.job-detail-dialog {
+    --detail-pad: 24px;
+    --op-muted: #667085;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font: 400 14px/1.5 var(--font-body);
+    color: #475467;
+    overflow-wrap: anywhere;
+}
+.modal.ui-modal.job-detail-dialog > header {
+    padding: 12px var(--detail-pad);
+    background: var(--color-surface);
+    align-items: center;
+    flex: none;
+    max-height: 30dvh;
+    overflow: auto;
+}
+.modal.ui-modal.job-detail-dialog > header h2 {
+    font: 700 18px/1.4 var(--font-heading);
+    letter-spacing: normal;
+    margin: 0;
+}
+.modal.ui-modal.job-detail-dialog .modal-body {
+    padding: 16px var(--detail-pad) 20px;
+    overflow-y: auto;
+    min-height: 0;
+}
+.job-detail-intro, .job-detail-intro > div:first-child, .job-detail-verified,
+.job-detail-meta dt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.job-detail-intro, .job-detail-intro > div:first-child { flex-wrap: wrap; gap: 6px 12px; }
+.job-detail-intro { justify-content: space-between; }
+.job-detail-verified { color: #107651; font-size: 13px; font-weight: 600; }
+.job-detail-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    margin: 14px 0 0;
+    padding: 0 0 16px;
+    border-bottom: 1px solid var(--color-border);
+}
+.job-detail-meta > div { flex: 1 1 100px; min-width: 0; }
+.job-detail-meta > div:first-child { flex: 1 0 100%; }
+.job-detail-meta dt { font: 400 13px/1.5 var(--font-body); color: var(--op-muted); }
+.job-detail-meta svg { flex: none; }
+.job-detail-meta dd { margin: 3px 0 0; color: var(--color-heading); font: 500 14px/1.5 var(--font-body); }
+.job-detail-dialog .op-detail-section { margin: 14px 0 0; }
+.job-detail-dialog .op-detail-section h3 {
+    margin: 0 0 4px;
+    font: 700 15px/1.4 var(--font-heading);
+    color: var(--color-heading);
+}
+.job-detail-dialog .op-detail-section p {
+    margin: 0;
+    font: 400 14px/1.55 var(--font-body);
+    color: #475467;
+}
+.candidate-job .listing-skills, .job-detail-dialog .op-skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+.job-detail-dialog .op-skills { margin-top: 8px; }
+.candidate-job .listing-skills li, .job-detail-dialog .op-skills span {
+    border: 0;
+    border-radius: 6px;
+    padding: 4px 10px;
+    background: #f2f4f7;
+    font: 500 13px/1.5 var(--font-body);
+    color: #344054;
+    overflow-wrap: anywhere;
+}
+.modal.ui-modal.job-detail-dialog > footer { flex: none; padding: 12px var(--detail-pad); }
+.job-detail-dialog .op-detail-footer {
+    position: static;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    gap: 10px;
+}
+.job-detail-dialog .op-detail-footer > div { font-size: 14px; color: #475467; }
+.job-detail-dialog .op-detail-footer strong { color: var(--color-heading); }
+@media (max-width: 600px) {
+    .modal.ui-modal.job-detail-dialog { --detail-pad: 18px; }
+    .job-detail-meta > div { flex: 0 1 calc(50% - 10px); }
+    .job-detail-dialog .op-detail-footer > div { justify-content: center; }
+}
+
+.modal.ui-modal.job-apply-dialog > header p {
+    font: 400 14px/1.5 var(--font-body);
+    margin: 4px 0 0;
+    color: #475467;
+}
+.job-apply-dialog .candidate-screening fieldset { margin: 0; }
+.job-apply-dialog .candidate-screening fieldset + fieldset { margin-top: 18px; }
+.job-apply-dialog .candidate-screening legend {
+    margin: 0;
+    padding: 0;
+    color: var(--color-heading);
+    font: 700 15px/1.4 var(--font-heading);
+}
+.application-resumes { display: grid; gap: 8px; margin-top: 10px; }
+.application-resumes label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    cursor: pointer;
+}
+.application-resumes label:has(:disabled) { cursor: not-allowed; background: #f9fafb; }
+.application-resumes label.selected {
+    background: var(--color-primary-050);
+    border-color: var(--color-primary-600);
+}
+.application-resumes label:focus-within, .application-file:focus-within {
+    outline: 3px solid rgba(49,91,232,.25);
+    outline-offset: 1px;
+}
+.application-resumes input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--color-primary-600);
+    flex: none;
+}
+.application-resumes svg { color: #667085; flex: none; }
+.application-resumes .selected svg { color: var(--color-primary-600); }
+.application-resumes strong, .application-resumes small {
+    display: block;
+    font: 600 14px/1.45 var(--font-body);
+    color: var(--color-heading);
+}
+.application-resumes small { font-size: 13px; font-weight: 400; color: #475467; margin-top: 2px; }
+.application-file {
+    display: block;
+    position: relative;
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px dashed var(--color-primary-600);
+    border-radius: 8px;
+    color: var(--color-primary-600);
+    text-align: center;
+}
+.application-file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.application-file span { display: block; color: #475467; }
+.job-apply-dialog .candidate-screening-field { margin: 14px 0 0; }
+.job-apply-dialog .candidate-screening-field label {
+    margin: 0 0 7px;
+    color: #344054;
+    font: 500 14px/1.45 var(--font-body);
+}
+.job-apply-dialog .candidate-screening-field label span { font-size: 12px; }
+.job-apply-dialog .candidate-screening-field label .required-mark { margin-left: 3px; color: var(--color-danger); }
+.job-apply-dialog .application-note { margin: 16px 0 0; font: 400 13px/1.5 var(--font-body); color: #475467; }
+.modal.ui-modal.job-apply-dialog > footer { justify-content: space-between; align-items: center; }
+.application-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    gap: 6px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--color-primary-600);
+    font: 600 14px/1.4 var(--font-body);
+    cursor: pointer;
+}
+@media (max-width: 480px) {
+    .modal.ui-modal.job-apply-dialog > footer { flex-direction: column-reverse; gap: 2px; padding-block: 10px 4px; }
+    .job-apply-dialog > footer button { width: 100%; }
+    .application-resumes label { padding: 10px; gap: 10px; }
+    .application-resumes svg { display: none; }
+}

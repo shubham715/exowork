@@ -6,6 +6,8 @@ use App\Services\AuthVerification;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
 use App\Notifications\ManagedResetPassword;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\ServiceProvider;
@@ -25,6 +27,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Keep the original text part for campaigns, account codes and SMTP checks.
+        Event::listen(MessageSending::class, static function (MessageSending $event): void {
+            $email = $event->message;
+            if ($email->getHtmlBody() === null && is_string($email->getTextBody())) {
+                $email->html(view('emails.managed', [
+                    'message' => $event->data['message'],
+                    'heading' => $email->getSubject(),
+                    'messageBody' => $email->getTextBody(),
+                ])->render());
+            }
+        });
+
         RateLimiter::for('public-registration', function (Request $request) {
             $role = match ($request->path()) {
                 'auth/register/employer' => 'employer',

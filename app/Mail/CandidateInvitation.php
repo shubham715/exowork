@@ -28,6 +28,15 @@ class CandidateInvitation extends Mailable
     {
         $message = $this->managed();
 
-        return $message ? new Content(view: 'emails.managed', text: 'emails.managed-text', with: ['messageBody' => $message['body']]) : new Content(view: 'emails.candidate-invitation', text: 'emails.candidate-invitation-text');
+        if (! $message) {
+            return new Content(view: 'emails.candidate-invitation', text: 'emails.candidate-invitation-text');
+        }
+
+        return new Content(view: 'emails.managed', text: 'emails.managed-text', with: [
+            'heading' => $message['subject'],
+            'messageBody' => $message['body'],
+            'actionUrl' => $this->registrationUrl,
+            'actionText' => __('outgoing.register'),
+        ]);
     }
 }

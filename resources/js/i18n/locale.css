@@ -99,6 +99,12 @@
 .login-page > main > .exo-auth-language { position: absolute; inset: 0 0 auto auto; z-index: 1; }
 
 .exo-language--inline { display: none; }
+body:has(.role-shell, .admin-shell) .exo-language--floating { display: none; }
+:is(.role-shell, .admin-shell) .top-actions > .exo-language--inline { display: inline-flex; }
+
+@media (min-width: 981px) {
+    .role-shell.candidate .top-search { order: -1; width: clamp(180px, 20vw, 300px); }
+}
 
 @media (max-width: 980px) {
     .exo-language--floating { display: none; }

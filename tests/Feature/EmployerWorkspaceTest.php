@@ -19,7 +19,7 @@ class EmployerWorkspaceTest extends TestCase {
   DB::table('employers')->update(['status'=>'verified']);
   $this->postJson('/employer-api/jobs', [...$this->job(), 'status'=>'active'])->assertOk();
   $id = DB::table('job_posts')->value('id');
-  $recipients = ['one@example.test', 'two@example.test'];
+  $recipients = ['one@example.test', 'two@example.test', 'three@example.test'];
   $this->getJson("/public-api/jobs/$id")->assertOk()->assertJsonPath('viewer', 'other')
       ->assertJsonMissingPath('job.screening_questions');
   $this->postJson("/candidate-api/jobs/$id/apply", ['answers'=>[]])->assertUnauthorized();
@@ -33,6 +33,10 @@ class EmployerWorkspaceTest extends TestCase {
   $this->assertSame([], $message->getTo());
   $this->assertStringContainsString(route('jobs.public', ['id'=>$id]), $message->getTextBody());
   $this->assertStringContainsString('Operate machines.', $message->getTextBody());
+  $this->assertStringContainsString('Asha Rao shared a job with you.', $message->getHtmlBody());
+  $this->assertStringContainsString('View job and apply', $message->getHtmlBody());
+  $this->assertStringContainsString('src="cid:', $message->getHtmlBody());
+  $this->assertStringContainsString(route('jobs.public', ['id'=>$id]), $message->getHtmlBody());
 
   config(['mail.default'=>'log']);
   $this->postJson("/employer-api/jobs/$id/share", ['emails'=>$recipients])->assertServiceUnavailable();
@@ -44,10 +48,17 @@ class EmployerWorkspaceTest extends TestCase {
       ->assertJsonPath('job.title', 'Machine Operator')->assertJsonMissingPath('job.employer_id');
   $this->postJson("/candidate-api/jobs/$id/share", ['emails'=>$recipients])->assertUnauthorized();
 
-  $this->actingAs($this->eligibleCandidate(), 'candidate');
+  $candidate = $this->eligibleCandidate();
+  $candidate->first_name = 'Neha';
+  $this->actingAs($candidate, 'candidate');
   $this->getJson("/public-api/jobs/$id")->assertOk()->assertJsonPath('viewer', 'candidate')
       ->assertJsonPath('job.applied', false)->assertJsonPath('job.screening_questions.0.question', 'When can you start?');
+  $this->postJson("/candidate-api/jobs/$id/share", ['emails'=>[...$recipients, 'four@example.test']])
+      ->assertUnprocessable()->assertJsonValidationErrors('emails');
   $this->postJson("/candidate-api/jobs/$id/share", ['emails'=>$recipients])->assertNoContent();
+  $shared = Mail::mailer('array')->getSymfonyTransport()->messages()->last()->getOriginalMessage();
+  $this->assertStringContainsString('Neha Rao shared a job with you.', $shared->getHtmlBody());
+  $this->assertStringContainsString('Neha Rao shared a job with you.', $shared->getTextBody());
   $this->postJson("/candidate-api/jobs/$id/apply", ['answers'=>['Next week']])->assertCreated();
   $this->getJson("/public-api/jobs/$id")->assertJsonPath('job.applied', true);
 
@@ -99,7 +110,9 @@ class EmployerWorkspaceTest extends TestCase {
   $job=$this->job();$job['status']='active';$job['screening_questions']=[['question'=>'Can you work shifts?','required'=>true,'type'=>'yes_no'],['question'=>'Years of experience?','required'=>false,'type'=>'number']];
   $this->postJson('/employer-api/jobs',$job)->assertOk()->assertJsonPath('jobs.0.screening_questions.0.required',true);
   $id=DB::table('job_posts')->value('id');$candidate=$this->eligibleCandidate();$this->actingAs($candidate,'candidate');
-  $this->getJson('/candidate-api/opportunities')->assertOk()->assertJsonPath('jobs.0.screening_questions.0.question','Can you work shifts?');
+  $this->getJson('/candidate-api/opportunities')->assertOk()
+      ->assertJsonPath('jobs.0.employer_initial', 'A')->assertJsonMissingPath('jobs.0.employer_name')
+      ->assertJsonPath('jobs.0.screening_questions.0.question','Can you work shifts?');
   $this->postJson("/candidate-api/jobs/$id/apply",['answers'=>['','']])->assertUnprocessable()->assertJsonValidationErrors('answers.0');
   $this->postJson("/candidate-api/jobs/$id/apply",['answers'=>['Maybe','']])->assertUnprocessable()->assertJsonValidationErrors('answers.0');
   $this->postJson("/candidate-api/jobs/$id/apply",['answers'=>['No','']])->assertCreated();

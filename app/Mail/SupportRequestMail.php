@@ -12,6 +12,7 @@ class SupportRequestMail extends Mailable
     {
         return $this->subject('EXOWORK support | '.$this->requestSubject)
             ->replyTo($this->replyEmail)
-            ->html('<div style="white-space:pre-wrap">'.e($this->body).'</div>');
+            ->view('emails.managed', ['heading' => $this->requestSubject, 'messageBody' => $this->body])
+            ->text('emails.managed-text');
     }
 }

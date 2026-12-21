@@ -1,0 +1,152 @@
+.opportunity-browser {
+    --op-accent: var(--color-primary-600);
+    --op-muted: #667085;
+    --op-line: #e4e7ec;
+    color: var(--color-heading);
+}
+.opportunity-browser .op-search {
+    gap: 10px;
+    padding: 0 13px;
+    border-radius: 8px;
+    border-color: #d0d5dd;
+}
+.opportunity-browser .op-search input { padding: 0; height: 44px; font-size: 14px; }
+.opportunity-browser .op-search:focus-within {
+    border-color: var(--op-accent);
+    box-shadow: 0 0 0 4px rgba(49,91,232,.12);
+}
+.opportunity-browser .op-workspace {
+    grid-template-columns: clamp(240px, 23%, 300px) minmax(0, 1fr);
+    gap: 20px;
+}
+.opportunity-browser .op-filters { top: 84px; }
+.opportunity-browser .op-filter-title {
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--op-line);
+}
+.opportunity-browser .op-filter-title h3,
+.opportunity-browser .op-results-head h2 { font: 700 16px/1.4 var(--font-heading); letter-spacing: normal; }
+.opportunity-browser .op-filter-title button { font: 600 14px/1.4 var(--font-body); padding: 0; }
+.opportunity-browser .filter-toggle { display: none; }
+#job-filters { display: grid; gap: 16px; }
+#job-filters label { min-width: 0; font: 500 14px/1.45 var(--font-body); color: #344054; }
+#job-filters select, .opportunity-browser .op-results-head select {
+    font: 400 14px/1.4 var(--font-body);
+    color: var(--color-heading);
+    border-color: #d0d5dd;
+    text-overflow: ellipsis;
+}
+#job-filters select { min-height: 46px; margin-top: 7px; }
+.opportunity-browser .op-results-head { margin-bottom: 14px; gap: 8px; }
+.opportunity-browser .op-results-head label { font-size: 14px; }
+.opportunity-browser .op-results-head select { padding: 8px; min-height: 40px; }
+.opportunity-browser .op-active-filters button {
+    background: var(--color-primary-050);
+    color: var(--op-accent);
+    font-size: 13px;
+}
+.opportunity-browser .live-opportunity-grid { grid-template-columns: minmax(0,1fr); gap: 16px; }
+.candidate-job {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 12px;
+    padding: 22px 24px 18px;
+    border: 1px solid var(--op-line);
+    border-radius: 16px;
+    background: var(--color-surface);
+    box-shadow: 0 4px 14px rgba(16,24,40,.04);
+    color: #475467;
+    font: 400 14px/1.5 var(--font-body);
+    overflow-wrap: anywhere;
+    container-type: inline-size;
+}
+.candidate-job:hover, .candidate-job:focus-within { border-color: #bdcbf8; }
+.candidate-job svg { flex-shrink: 0; }
+.listing-heading, .listing-footer, .listing-source, .listing-facts, .listing-status, .listing-actions, .listing-skills {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+.listing-heading, .listing-footer { justify-content: space-between; }
+.listing-heading { align-items: flex-start; }
+.listing-identity {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    flex: 1 1 300px;
+}
+.listing-logo {
+    display: grid;
+    place-items: center;
+    width: 50px;
+    height: 50px;
+    border: 1px solid #dbe3ff;
+    border-radius: 12px;
+    background: var(--color-primary-050);
+    color: var(--color-primary-600);
+    font: 700 22px/1 var(--font-heading);
+    overflow: hidden;
+}
+.listing-logo img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 4px;
+    object-fit: contain;
+    background: var(--color-surface);
+}
+.opportunity-browser .listing-heading h3 {
+    margin: 0 0 4px;
+    color: var(--color-heading);
+    font: 700 18px/1.4 var(--font-heading);
+}
+.listing-source { gap: 4px 12px; }
+.listing-source .listing-verified, .listing-status .listing-applied {
+    color: #107651;
+    font-size: 13px;
+    font-weight: 600;
+}
+.listing-pay { color: var(--op-muted); font-size: 13px; }
+.listing-pay strong { color: var(--color-heading); font-size: 16px; }
+.listing-facts { color: #344054; margin-top: 2px; gap: 8px 20px; }
+.listing-facts span, .listing-verified, .listing-status span, .listing-summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.listing-facts svg, .listing-summary svg, .listing-status span:first-child:not(.listing-applied) svg { color: var(--op-muted); }
+.opportunity-browser .listing-summary p { font: inherit; color: inherit; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.listing-footer { margin-top: 2px; padding-top: 14px; border-top: 1px solid var(--op-line); }
+.listing-actions { gap: 8px; margin-left: auto; }
+@container (max-width: 520px) {
+    .listing-heading, .listing-footer { flex-direction: column; align-items: stretch; gap: 12px; }
+    .listing-identity { flex: auto; gap: 10px; }
+    .listing-logo { width: 42px; height: 42px; font-size: 19px; }
+    .listing-actions { margin: 0; }
+    .listing-actions .btn { flex: 1 0 auto; min-height: 44px; }
+    .listing-facts { gap: 8px 14px; }
+    .listing-summary { align-items: flex-start; }
+    .listing-summary svg { margin-top: 3px; }
+    .opportunity-browser .listing-summary p { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
+@media (max-width: 960px) {
+    .opportunity-browser .op-workspace { grid-template-columns: minmax(0,1fr); gap: 14px; }
+    .opportunity-browser .op-filters { position: static; display: block; padding: 0 16px; }
+    .opportunity-browser .op-filter-title { border: 0; margin: 0; padding: 0; }
+    .opportunity-browser .op-filter-title h3 { display: none; }
+    .opportunity-browser .op-filter-title button { min-height: 46px; }
+    .opportunity-browser .filter-toggle { display: flex; align-items: center; gap: 8px; color: var(--color-heading); }
+    .filter-toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+    #job-filters { display: none; }
+    #job-filters.is-open { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); padding: 8px 0 16px; }
+}
+@media (max-width: 600px) {
+    .opportunity-browser .op-quick-filters { margin-bottom: 12px; }
+    .opportunity-browser .op-results-head { flex-direction: row; align-items: center; flex-wrap: wrap; }
+    .opportunity-browser .op-results-head label { margin-left: auto; font-size: 13px; }
+    .opportunity-browser .op-results-head select { font-size: 13px; padding: 6px; }
+    .candidate-job { padding: 18px 16px 16px; }
+}

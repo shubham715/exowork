@@ -1,8 +1,8 @@
 import {useTranslation} from '../i18n/LocaleProvider.jsx';
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
-import { BriefcaseBusiness, Check, Copy, Mail, Share2 } from 'lucide-react';
+import { BriefcaseBusiness, Check, Copy, Send, Share2 } from 'lucide-react';
 import { Modal } from './UI.jsx';
 import { WorkspaceAction } from './WorkspaceUI.jsx';
 import { formatJobLocations } from '../features/jobLocations.mjs';
@@ -14,10 +14,21 @@ function ShareJobDialog({ job, owner, onClose }) {
     const formId = useId();
     const [recipients, setRecipients] = useState('');
     const [copyStatus, setCopyStatus] = useState('');
-    const [mailStatus, setMailStatus] = useState('');
+    const [sent, setSent] = useState(false);
     const [error, setError] = useState('');
     const [sending, setSending] = useState(false);
     const url = new URL(`/jobs/${job.id}`, window.location.origin).href;
+
+    const emails = [...new Map(recipients.split(/[\s,;]+/).filter(Boolean)
+        .map(email => [email.toLowerCase(), email])).values()];
+    const tooMany = emails.length > 3;
+    const copied = copyStatus === 'Copied';
+
+    useEffect(() => {
+        if (!copied) return;
+        const timer = setTimeout(() => setCopyStatus(''), 3000);
+        return () => clearTimeout(timer);
+    }, [copied]);
 
     async function copyLink() {
         try {
@@ -33,20 +44,17 @@ function ShareJobDialog({ job, owner, onClose }) {
 
     async function sendEmail(event) {
         event.preventDefault();
-        if (sending) return;
-        const emails = [...new Map(recipients.split(/[\s,;]+/).filter(Boolean)
-            .map(email => [email.toLowerCase(), email])).values()];
+        if (sending || tooMany) return;
         setError('');
-        setMailStatus('');
-        if (!emails.length || emails.length > 10) {
-            setError('Enter between 1 and 10 email addresses.');
+        if (!emails.length) {
+            setError('Enter at least one email address.');
             return;
         }
         setSending(true);
         try {
             const api = owner ? 'employer-api' : 'candidate-api';
             await axios.post(`/${api}/jobs/${job.id}/share`, { emails });
-            setMailStatus(emails.length === 1 ? 'Email sent.' : `Email sent to ${emails.length} recipients.`);
+            setSent(true);
             setRecipients('');
         } catch (failure) {
             const { status, data } = failure.response || {};
@@ -54,7 +62,7 @@ function ShareJobDialog({ job, owner, onClose }) {
             const messages = {
                 404: 'This job is no longer available to share.',
                 429: 'Too many emails sent. Try again in a few minutes.',
-                503: data?.message,
+                503: 'Email delivery is unavailable. You can still copy the job link.',
             };
             setError(validationError
                 ? 'Check that each email address is valid.'
@@ -64,34 +72,43 @@ function ShareJobDialog({ job, owner, onClose }) {
         }
     }
 
+    if (sent) {
+        return <Modal key="sent" open className="share-job-success" onClose={onClose}
+            title={<>
+                <span className="share-success-icon" aria-hidden="true"><Check size={32} strokeWidth={3}/></span>
+                {t('Job link sent by email.')}
+            </>}/>;
+    }
+
     return <Modal open title={t("Share job")} className="share-job-dialog"
-        onClose={()=>{if(!sending)onClose();}}
-        footer={<>
-            <WorkspaceAction variant="secondary" onClick={onClose} disabled={sending}>{t("Close")}</WorkspaceAction>
-            <button className="btn primary" type="submit" form={formId} disabled={sending || !recipients.trim()}>
-                <Mail size={16}/>{sending ? t("Sending…") : t("Send email")}
-            </button>
-        </>}>
+        onClose={()=>{if(!sending)onClose();}}>
         <div className="share-job-preview">
             <span><BriefcaseBusiness size={22}/></span>
             <div><strong>{job.title}</strong>{formatJobLocations(job) && <small>{formatJobLocations(job)}</small>}</div>
         </div>
-        <label className="field-label" htmlFor={`${formId}-link`}>{t("Job link")}</label>
-        <div className="share-job-link">
-            <input id={`${formId}-link`} ref={linkInput} readOnly value={url}/>
-            <WorkspaceAction variant="secondary" icon={copyStatus === 'Copied' ? Check : Copy} onClick={copyLink}>
-                {copyStatus === 'Copied' ? t("Copied") : t("Copy link")}
-            </WorkspaceAction>
+        <div className="share-job-option">
+            <label htmlFor={`${formId}-link`}>{t('Job link')}</label>
+            <div className="share-job-link">
+                <input id={`${formId}-link`} ref={linkInput} readOnly value={url} onFocus={event=>event.target.select()}/>
+                <WorkspaceAction variant="secondary" icon={copied ? Check : Copy} onClick={copyLink}
+                    className={copied ? 'is-copied' : ''} aria-live="polite">
+                    {copied ? t('Copied') : t('Copy link')}
+                </WorkspaceAction>
+            </div>
+            <div className="share-job-copy-status" role="status">{!copied && t(copyStatus)}</div>
         </div>
-        <div className="share-job-copy-status" role="status">{copyStatus}</div>
-        <form id={formId} className="share-job-email" onSubmit={sendEmail}>
-            <label className="field-label" htmlFor={`${formId}-emails`}>{t("Recipient email addresses")}</label>
+        <div className="share-job-divider">{t('OR')}</div>
+        <form className="share-job-option share-job-email" onSubmit={sendEmail}>
+            <label htmlFor={`${formId}-emails`}>{t('Share by email')}</label>
+            <small id={`${formId}-hint`}>{t('Enter up to 3 email addresses, separated by commas or new lines.')}</small>
             <textarea id={`${formId}-emails`} aria-describedby={`${formId}-hint`} rows={3}
-                placeholder={t("Enter email addresses")} value={recipients} maxLength={2600} disabled={sending}
-                onChange={event=>{setRecipients(event.target.value);setError('');setMailStatus('');}}/>
-            <small id={`${formId}-hint`}>{t("Add up to 10 addresses, separated by commas or new lines.")}</small>
-            {error && <p role="alert">{error}</p>}
-            <div className="share-job-mail-status" role="status">{mailStatus}</div>
+                placeholder={t('Enter email addresses')} value={recipients} disabled={sending}
+                aria-invalid={tooMany || undefined}
+                onChange={event=>{setRecipients(event.target.value);setError('');}}/>
+            {(tooMany || error) && <p role="alert">{tooMany ? t('You can share with up to 3 people at a time.') : t(error)}</p>}
+            <button className="btn primary" type="submit" disabled={sending || tooMany || !recipients.trim()}>
+                <Send size={16} aria-hidden="true"/>{sending ? t('Sending…') : t('Share link')}
+            </button>
         </form>
     </Modal>;
 }

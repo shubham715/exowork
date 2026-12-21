@@ -12,6 +12,7 @@ class AdminEventMail extends Mailable
     public function build(): self
     {
         return $this->subject($this->message->subject)
-            ->markdown('emails.admin-event', $this->message->data());
+            ->view('emails.admin-event', $this->message->data())
+            ->text('emails.admin-event-text');
     }
 }

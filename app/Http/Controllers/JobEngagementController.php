@@ -69,7 +69,7 @@ class JobEngagementController extends Controller
         abort_unless($job, 404, 'This job is no longer available to share.');
 
         $data = $request->validate([
-            'emails' => ['required', 'array', 'list', 'min:1', 'max:10'],
+            'emails' => ['required', 'array', 'list', 'min:1', 'max:3'],
             'emails.*' => ['required', 'string', 'email:rfc', 'max:254', 'distinct:ignore_case'],
         ]);
         if (config('mail.default') === 'log') {
@@ -80,16 +80,20 @@ class JobEngagementController extends Controller
             JobLocations::all($job),
         )));
         $url = route('jobs.public', ['id' => $id]);
-        $body = implode("\n\n", array_filter([
-            'An EXOWORK user shared this job with you.',
-            implode(' · ', array_filter([$job->title, $location, $job->job_type])),
-            $job->description,
-            "View the job and apply:\n".$url,
-        ]));
-        $subject = 'Job opportunity on EXOWORK - '.str_replace(["\r", "\n"], ' ', $job->title);
+        $sender = isset($employer) ? $request->user() : $request->user('candidate');
+        $name = trim($sender instanceof Candidate
+            ? $sender->first_name.' '.$sender->last_name
+            : (string) $sender?->name);
+        $intro = $name !== '' ? __('outgoing.shared', ['name' => $name]) : __('outgoing.anonymous');
+        $subject = __('outgoing.subject', ['title' => str_replace(["\r", "\n"], ' ', $job->title)]);
+        $details = implode(' · ', array_filter([$location, $job->job_type]));
+        $body = implode("\n\n", array_filter([$intro, $job->title, $details, $job->description,
+            __('outgoing.apply')."\n".$url]));
 
         try {
-            Mail::raw($body, fn ($mail) => $mail->bcc($data['emails'])->subject($subject));
+            Mail::send(['html' => 'emails.shared-job', 'raw' => $body],
+                compact('intro', 'job', 'details', 'url'),
+                fn ($mail) => $mail->bcc($data['emails'])->subject($subject));
         } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface $exception) {
             report($exception);
             return response()->json(['message' => 'Email could not be sent. Please try again.'], 503);
@@ -122,7 +126,9 @@ class JobEngagementController extends Controller
         $candidate = $request->user('candidate');
         return response()->json(['profile_resume' => $this->profileResume($candidate), 'jobs' => $this->openJobs()
             ->selectSub(DB::table('applications')->selectRaw('COUNT(*)')->whereColumn('job_post_id', 'j.id')->where('candidate_id', $candidate->id), 'applied')
-            ->orderByDesc('j.id')->addSelect([...self::JOB_DETAILS, 'j.screening_questions'])->get()->map(function ($job) {
+            ->orderByDesc('j.id')->addSelect([...self::JOB_DETAILS, 'j.screening_questions', 'e.name as employer_name'])->get()->map(function ($job) {
+                $job->employer_initial = mb_strtoupper(grapheme_substr(trim((string) $job->employer_name), 0, 1));
+                unset($job->employer_name);
                 $job->hiring_locations = JobLocations::additional($job);
                 $job->screening_questions = ScreeningQuestions::normalize($job->screening_questions);
                 $job->applied = (bool) $job->applied;
