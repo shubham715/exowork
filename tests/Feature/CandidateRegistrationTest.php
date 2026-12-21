@@ -565,6 +565,86 @@ class CandidateRegistrationTest extends TestCase
         $this->patchJson('/candidate-api/profile', $profile)->assertUnprocessable()->assertJsonValidationErrors('work_started_month');
     }
 
+    public function test_education_can_be_saved_independently_after_skipping_registration_details(): void
+    {
+        $payload = \Illuminate\Support\Arr::only($this->validPayload(), [
+            'whatsapp', 'location_consent', 'photo_consent', 'call_consent', 'sms_consent',
+            'whatsapp_consent', 'email_consent', 'terms_accepted', 'privacy_accepted', 'registration_source',
+        ]);
+        $this->postJson('/api/candidates', $payload + ['full_name' => ''])->assertCreated();
+        $id = DB::table('master_options')->where('type', 'qualification')->where('slug', '10th-pass')->value('id');
+        $update = ['section' => 'education', 'qualification_option_id' => $id,
+            'education_details' => ['institution' => 'Example School', 'completionYear' => '2021', 'course' => 'BA'],
+            'qualification' => 'Graduate', 'skills' => 'Unrelated'];
+        $this->patchJson('/candidate-api/profile', $update)->assertOk()
+            ->assertJsonPath('candidate.qualification', '10th pass')
+            ->assertJsonPath('candidate.education_details.institution', 'Example School')
+            ->assertJsonMissingPath('candidate.education_details.course');
+        $this->assertSame('', Candidate::firstOrFail()->skills);
+        $this->patchJson('/candidate-api/profile', ['qualification_option_id' => 0] + $update)
+            ->assertUnprocessable()->assertJsonValidationErrors('qualification_option_id');
+        $update['education_details']['institution'] = str_repeat('x', 201);
+        $this->patchJson('/candidate-api/profile', $update)->assertUnprocessable()
+            ->assertJsonValidationErrors('education_details.institution');
+        $this->assertSame('2021', Candidate::firstOrFail()->education_details['completionYear']);
+        $this->assertStringContainsString('Example School', app(\App\Services\CandidateResume::class)->html(Candidate::firstOrFail()));
+    }
+
+    public function test_profile_sections_save_independently_without_replacing_other_fields(): void
+    {
+        $data = $this->validPayload();
+        $this->postJson('/api/candidates', \Illuminate\Support\Arr::only($data, [
+            'whatsapp', 'location_consent', 'photo_consent', 'call_consent', 'sms_consent',
+            'whatsapp_consent', 'email_consent', 'terms_accepted', 'privacy_accepted', 'registration_source',
+        ]))->assertCreated();
+        $url = '/candidate-api/profile';
+        $this->patchJson($url, ['section' => 'personal', 'email' => 'profile@example.org'])->assertOk();
+        $this->patchJson($url, ['section' => 'job-preferences', 'expected_monthly_salary' => 16000])->assertOk();
+        $this->patchJson($url, ['section' => 'my-locations', 'location_source' => 'manual', 'location_consent' => true]
+            + \Illuminate\Support\Arr::only($data, ['state_id', 'district_id', 'district_is_custom', 'district', 'current_location', 'permanent_location']))
+            ->assertOk()->assertJsonPath('candidate.state', 'Rajasthan')->assertJsonPath('candidate.district', 'Jaipur');
+        $this->patchJson($url, ['section' => 'skills-languages', 'language_option_ids' => $data['language_option_ids']])
+            ->assertOk()->assertJsonPath('candidate.languages', ['Hindi']);
+        $link = DB::table('industry_skills')->first();
+        $this->patchJson($url, ['section' => 'skills-languages', 'industry_option_id' => $link->industry_option_id,
+            'skill_option_ids' => [$link->skill_option_id]])->assertOk()
+            ->assertJsonPath('candidate.skills', DB::table('master_options')->where('id', $link->skill_option_id)->value('name'));
+        $experienced = DB::table('master_options')->where('type', 'experience_level')->where('slug', 'experienced')->value('id');
+        $this->patchJson($url, ['section' => 'work-experience', 'experience_level_option_id' => $experienced,
+            'recent_company' => 'Example', 'work_started_month' => '2020-03', 'email' => 'ignored@example.org'])
+            ->assertOk()->assertJsonPath('candidate.experience_type', 'Experienced');
+        $this->patchJson($url, ['section' => 'privacy-communication', 'sms_consent' => false, 'location_consent' => false])
+            ->assertOk()->assertJsonPath('candidate.sms_consent', false)->assertJsonPath('candidate.location_consent', false)
+            ->assertJsonPath('candidate.email', 'profile@example.org')->assertJsonPath('candidate.recent_company', 'Example')
+            ->assertJsonPath('candidate.languages', ['Hindi'])->assertJsonPath('candidate.state_id', $data['state_id'])
+            ->assertJsonPath('candidate.expected_monthly_salary', 16000);
+        $this->assertDatabaseHas('candidate_consents', ['purpose' => 'location', 'granted' => false, 'source' => 'candidate_profile']);
+        $this->assertDatabaseHas('candidate_consents', ['purpose' => 'sms', 'granted' => false, 'source' => 'candidate_profile']);
+        $this->assertDatabaseHas('candidate_languages', ['language_option_id' => $data['language_option_ids'][0]]);
+        $this->patchJson($url, ['section' => 'work-experience', 'experience_level_option_id' => $data['experience_level_option_id']])
+            ->assertOk()->assertJsonPath('candidate.recent_company', null);
+        $this->patchJson($url, ['section' => 'skills-languages', 'language_option_ids' => []])
+            ->assertOk()->assertJsonPath('candidate.languages', []);
+        $this->assertDatabaseCount('candidate_languages', 0);
+    }
+
+    public function test_section_updates_reject_invalid_values_without_modifying_other_sections(): void
+    {
+        $data = $this->validPayload();
+        $this->postJson('/api/candidates', $data)->assertCreated();
+        $before = Candidate::firstOrFail()->getAttributes();
+        foreach ([
+            ['work-experience', 'experience_level_option_id', $data['industry_option_id']],
+            ['skills-languages', 'language_option_ids', [$data['industry_option_id']]],
+            ['privacy-communication', 'call_consent', 'invalid'],
+            ['my-locations', 'state_id', 0],
+        ] as [$section, $field, $value]) {
+            $this->patchJson('/candidate-api/profile', ['section' => $section, $field => $value] + ($section === 'my-locations' ? $data : []))
+                ->assertUnprocessable()->assertJsonValidationErrors($field);
+        }
+        $this->assertSame($before, Candidate::firstOrFail()->getAttributes());
+    }
+
     public function test_can_skip_every_profile_section_and_open_dashboard(): void
     {
         $payload = array_intersect_key($this->validPayload(), array_flip([

@@ -22,7 +22,7 @@ export function educationErrors(qualification, education = {}) {
 }
 
 export function specializationOptions(course = '') {
-    const value = course.toUpperCase();
+    const value = (course ?? '').toUpperCase();
     if (['BBA', 'MBA', 'PGDM'].includes(value)) return ['Finance', 'Marketing', 'Human resources', 'Operations', 'Business analytics'];
     if (['BA', 'MA'].includes(value)) return ['English', 'Hindi', 'Economics', 'History', 'Political science', 'Sociology'];
     if (['BSC', 'MSC'].includes(value)) return ['Computer science', 'Mathematics', 'Physics', 'Chemistry', 'Biology'];

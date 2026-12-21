@@ -8,7 +8,7 @@ import {hasGoogleMaps,loadMaps} from '../../features/googleMaps.js';
 const normalize=value=>value.toLowerCase().replace(/ district$/,'').replace(/[^a-z0-9]/g,'');
 const option=value=>({value,label:value});
 
-export default function PreferredLocations({value,onChange,disabled}) {
+export default function PreferredLocations({value,onChange,disabled,state}) {
     const {t}=useTranslation();
     const host=useRef(null);
     const [options,setOptions]=useState(null);
@@ -23,10 +23,10 @@ export default function PreferredLocations({value,onChange,disabled}) {
     useEffect(()=>{
         const controller=new AbortController();
         axios.get('/api/master-data/district-options',{signal:controller.signal})
-            .then(({data})=>setOptions(data.districts.map(d=>({...option(d.name+', '+d.state),...d}))))
+            .then(({data})=>setOptions(data.districts.filter(d=>!state||d.state===state).map(d=>({...option(d.name+', '+d.state),...d}))))
             .catch(()=>{if(!controller.signal.aborted)setError('Could not load districts. Please refresh the page.');});
         return ()=>controller.abort();
-    },[]);
+    },[state]);
 
     useEffect(()=>{
         if (!options || !showMap) return;

@@ -104,18 +104,12 @@
 .candidate-profile-page .registration-select .reg-select__input { border: 0; background: transparent; font: inherit; }
 .candidate-profile-page .profile-tags { display: flex; flex-wrap: wrap; gap: 8px; padding: 20px 0; }
 .candidate-profile-page .profile-tags > span { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: #f8f9fc; font: 400 14px/1.5 var(--font-body); color: var(--ink); }
-.candidate-profile-page .profile-field-grid > .profile-language-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  min-width: 0;
-  margin: 0;
-  padding: 16px 0;
-  border: 0;
-}
-.candidate-profile-page .profile-language-options > legend { padding: 0; margin: 0 0 7px; font: 500 14px/1.45 var(--font-body); color: #344054; }
-.candidate-profile-page .profile-language-options > label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 0; border: 0; font: 400 14px/1.5 var(--font-body); color: var(--ink); cursor: pointer; }
-.candidate-profile-page .profile-language-options input[type=checkbox] { width: 17px; height: 17px; margin: 0; padding: 0; accent-color: var(--color-primary-600); }
+.candidate-profile-page .profile-field-grid > :is(.reg-work-status,.reg-gender,.reg-language-section) { grid-column: 1 / -1; margin-top: 16px; }
+.candidate-profile-page .profile-field-grid > .profile-channel { display: flex; gap: 12px; justify-content: space-between; align-items: center; cursor: pointer; }
+.candidate-profile-page .profile-channel input { flex: none; width: 18px; height: 18px; accent-color: var(--color-primary-600); }
+.candidate-profile-page .location-step { display: grid; min-width: 0; grid-template-columns: minmax(0,1fr); }
+.candidate-profile-page :is(.location-step,.recent-work-fields) .reg-field > :is(input,textarea) { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.candidate-profile-page .profile-field-grid > .registration-select { align-self: center; margin: 16px 0; }
 .candidate-profile-page .profile-training-note { display: flex; gap: 10px; align-items: center; padding: 16px 0; font: 400 14px/1.5 var(--font-body); color: #667085; }
 .candidate-profile-page dt { font: 500 14px/1.45 var(--font-body); color: #344054; }
 .candidate-profile-page dd { margin: 7px 0 0; font: 400 14px/1.5 var(--font-body); color: var(--ink); overflow-wrap: anywhere; }
