@@ -1,0 +1,5 @@
+.center-admin .ea-row-actions .table-row-action { flex-shrink:0; }
+.center-admin .ea-table td:nth-child(2),
+.center-admin .ea-table td:nth-child(3) { min-width:140px; max-width:220px; overflow-wrap:break-word; }
+.center-admin .ea-table .ea-number { white-space:nowrap; }
+.center-admin .ea-table .table-record-link { text-align:left; }

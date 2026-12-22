@@ -1,14 +1,14 @@
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import {ImpersonateButton} from '../../components/Impersonation.jsx';
-import useAdminDirectoryRefresh from '../../hooks/useAdminDirectoryRefresh.js';
+import './center-admin.css';
 import LocationFields from '../../components/LocationFields.jsx';
 import EmployerOrganizations from './EmployerOrganizations.jsx';
 import React,{useEffect,useMemo,useState}from'react';
 import axios from'axios';
 import {useLocation} from 'react-router-dom';
-import{Building2,Plus,Download,MapPin,Users,MoreHorizontal,ShieldCheck,Clock3,CheckCircle2,AlertTriangle,Edit3,RefreshCw}from'lucide-react';
-import{PageHead,Filters,Tabs,Status,Modal,Stat,Empty}from'../../components/UI';
+import{Building2,Plus,Download,MapPin,Users,Eye,Pencil,Search,SlidersHorizontal,RotateCcw,X,ChevronLeft,ChevronRight,ShieldCheck,Clock3,CheckCircle2,AlertTriangle,Edit3,RefreshCw}from'lucide-react';
+import{PageHead,Status,Modal}from'../../components/UI';
 import{useToast}from'../../App';
 
 const blankCenter={training_partner_id:'',name:'',center_type:'Private',project_name:'',spoc_name:'',spoc_phone:'',spoc_email:'',website:'',state:'Rajasthan',district:'',city_block:'',address:'',pincode:'',nearby_railway_station:'',nearby_bus_stand:'',service_radius_km:'',sector:'',ssc_course:'',job_role:'',minimum_qualification:'',batch_duration_hours:'',batch_capacity:'',placement_commitment_percent:'',accreditations:[],infrastructure_evidence:[]};
@@ -20,37 +20,135 @@ const message=e=>e.response?.data?.message||Object.values(e.response?.data?.erro
 export default function Organizations({type}){return type==='center'?<CenterOrganizations/>:<EmployerOrganizations/>}
 
 function CenterOrganizations(){
-  const {t} = useTranslation();
+  const {t,intlLocale} = useTranslation();
   const route=useLocation();
   const toast=useToast(),[data,setData]=useState({centers:[],partners:[],summary:{}}),[loading,setLoading]=useState(true),[error,setError]=useState(''),[q,setQ]=useState(''),[tab,setTab]=useState(new URLSearchParams(route.search).get('status')==='pending'?'Pending':'All'),[location,setLocation]=useState('All'),[sector,setSector]=useState('All'),[detail,setDetail]=useState(null),[form,setForm]=useState(null),[partnerForm,setPartnerForm]=useState(null),[review,setReview]=useState(null),[saving,setSaving]=useState(false);
   const load=async()=>{setLoading(true);setError('');try{setData((await axios.get('/admin-api/training-centers')).data)}catch(e){setError(e.response?.status===403?'Your account cannot view training centers.':'Training center data could not be loaded.')}finally{setLoading(false)}};
   useEffect(()=>{load()},[]);
-  useAdminDirectoryRefresh(load);
-  useEffect(()=>{setTab(new URLSearchParams(route.search).get('status')==='pending'?'Pending':'All');setQ('');setLocation('All');setSector('All');},[route.key]);
+
+  useEffect(()=>{setTab(new URLSearchParams(route.search).get('status')==='pending'?'Pending':'All');setQuery('');setPage(1);setQ('');setLocation('All');setSector('All');},[route.key]);
   useEffect(()=>{const id=new URLSearchParams(route.search).get('review');const center=data.centers.find(x=>String(x.id)===id);if(center){if(data.can_manage&&center.status==='pending')setReview({center,remarks:center.review_remarks||''});else setDetail(center);}},[route.search,data.centers]);
   const partnerId=new URLSearchParams(route.search).get('partner');
   const partner=data.partners.find(item=>String(item.id)===partnerId);
   const [closedPartner,setClosedPartner]=useState(null);
-  const rows=useMemo(()=>data.centers.filter(x=>{const needle=q.toLowerCase();return(!needle||[x.name,x.code,x.partner_name,x.district,x.spoc_name,x.job_role].some(v=>String(v||'').toLowerCase().includes(needle)))&&(tab==='All'||x.status===tab.toLowerCase())&&(location==='All'||x.district===location)&&(sector==='All'||x.sector===sector)}),[data.centers,q,tab,location,sector]);
+  const rows=useMemo(()=>data.centers.filter(x=>{const needle=q.toLowerCase();return(!needle||[x.name,x.code,x.partner_name,x.district,x.spoc_name,x.spoc_phone,x.spoc_email,x.job_role].some(v=>String(v||'').toLowerCase().includes(needle)))&&(tab==='All'||(tab==='Linked'?x.candidates>0:x.status===tab.toLowerCase()))&&(location==='All'||x.district===location)&&(sector==='All'||x.sector===sector)}),[data.centers,q,tab,location,sector]);
   const locations=[...new Set(data.centers.map(x=>x.district).filter(Boolean))].sort(),sectors=[...new Set(data.centers.map(x=>x.sector).filter(Boolean))].sort();
   const edit=x=>setForm({...blankCenter,...x,training_partner_id:String(x.training_partner_id),accreditations:x.accreditations||[],infrastructure_evidence:x.infrastructure_evidence||[]});
   const saveCenter=async e=>{e.preventDefault();setSaving(true);setError('');try{const payload={...form,training_partner_id:Number(form.training_partner_id),service_radius_km:Number(form.service_radius_km)||null,batch_duration_hours:Number(form.batch_duration_hours),batch_capacity:Number(form.batch_capacity),placement_commitment_percent:Number(form.placement_commitment_percent)};form.id?await axios.put(`/admin-api/training-centers/${form.id}`,payload,{headers:csrf()}):await axios.post('/admin-api/training-centers',payload,{headers:csrf()});const wasEdit=Boolean(form.id);setForm(null);await load();toast(wasEdit?'Center profile updated':'Center submitted for verification')}catch(e){setError(message(e))}finally{setSaving(false)}};
   const savePartner=async e=>{e.preventDefault();setSaving(true);setError('');try{const created=(await axios.post('/admin-api/training-partners',partnerForm,{headers:csrf()})).data.partner;setPartnerForm(null);setForm({...blankCenter,training_partner_id:String(created.id)});await load();toast('Training partner created. Add its first center.')}catch(e){setError(message(e))}finally{setSaving(false)}};
   const submitReview=async(status)=>{if(status==='rejected'&&!review.remarks.trim()){setError('Add a review remark before rejecting this center.');return}setSaving(true);setError('');try{await axios.patch(`/admin-api/training-centers/${review.center.id}/review`,{status,review_remarks:review.remarks},{headers:csrf()});setReview(null);setDetail(null);await load();window.dispatchEvent(new Event('admin-review-updated'));toast(status==='verified'?'Center verified successfully':'Center returned with review remarks')}catch(e){setError(message(e))}finally{setSaving(false)}};
   const exportCsv=()=>{const columns=['Code','Center','Partner','Status','District','Sector','Candidates','Batches','Joined'];const lines=[columns,...rows.map(x=>[x.code,x.name,x.partner_name,x.status,x.district,x.sector,x.candidates,x.batches,x.joined])].map(r=>r.map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(','));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='training-centers.csv';a.click();URL.revokeObjectURL(a.href)};
-  return <><PageHead title={t("Training centers")} sub="Onboard, verify and monitor every center in the training network."><button className="btn ghost" onClick={exportCsv} disabled={!rows.length}><Download/>{t("Export")}</button><button disabled={!data.can_manage} className="btn ghost" onClick={()=>setPartnerForm({...blankPartner})}><Building2/>Add partner</button><button disabled={!data.can_manage} className="btn primary" onClick={()=>setForm({...blankCenter})}><Plus/>{t("Add center")}</button></PageHead>
-  <div className="stat-grid"><Stat icon={Building2} label={t("Training centers")} value={data.summary.total||0} meta="Across registered partners" tone="blue"/><Stat icon={ShieldCheck} label={t("Verified")} value={data.summary.verified||0} meta="Approved for operations" tone="green"/><Stat icon={Clock3} label={t("Awaiting review")} value={data.summary.pending||0} meta="Manual review required" tone="amber"/><Stat icon={Users} label={t("Linked candidates")} value={data.summary.candidates||0} meta="From database records" tone="purple"/></div>
-  <div className="review-queue-tabs">{['All','Pending','Verified','Rejected'].map(status=><button key={status} className={tab===status?'active':''} onClick={()=>setTab(status)}>{status==='Pending'?t("Awaiting review"):status}<span>{status==='All'?data.centers.length:data.centers.filter(c=>c.status===status.toLowerCase()).length}</span></button>)}</div><div className="data-card"><Filters search={q} setSearch={setQ}><select value={location} onChange={e=>setLocation(e.target.value)}><option value="All">All locations</option>{locations.map(x=><option key={x}>{x}</option>)}</select><select value={sector} onChange={e=>setSector(e.target.value)}><option value="All">All sectors</option>{sectors.map(x=><option key={x}>{x}</option>)}</select><button className="btn ghost" onClick={load}><RefreshCw/>{t("Refresh")}</button></Filters>{error&&!form&&!partnerForm&&!review&&<div className="network-error"><AlertTriangle/>{error}</div>}{loading?<LoadingSkeleton label="Loading training network…"/>:rows.length?<div className="org-grid">{rows.map(x=><CenterCard key={x.id} canManage={data.can_manage} center={x} open={()=>setDetail(x)} edit={()=>edit(x)} review={()=>setReview({center:x,remarks:x.review_remarks||''})}/>)}</div>:<Empty title="No centers found" sub="Change the filters or add the first training partner and center." action={<button disabled={!data.can_manage} className="btn primary" onClick={()=>setForm({...blankCenter})}><Plus/>{t("Add center")}</button>}/>}</div>
+  const [query,setQuery]=useState(''), [filtersOpen,setFiltersOpen]=useState(false);
+  const [draft,setDraft]=useState({}), [page,setPage]=useState(1), [size,setSize]=useState(25);
+  const pages=Math.max(1,Math.ceil(rows.length/size)), current=Math.min(page,pages), start=(current-1)*size;
+  const number=value=>Number(value||0).toLocaleString(intlLocale);
+  const dateFormat=useMemo(()=>new Intl.DateTimeFormat(intlLocale,{
+    day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'
+  }),[intlLocale]);
+  const registeredOn=value=>{
+    if(!value)return t('Not recorded');
+    // The query builder returns UTC timestamps without a timezone suffix.
+    const date=new Date(value.replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}(?:\.\d+)?)$/,'$1T$2Z'));
+    return Number.isNaN(date.getTime())?t('Not recorded'):dateFormat.format(date);
+  };
+  const filterCount=Number(location!=='All')+Number(sector!=='All');
+  const reset=()=>{setQuery('');setQ('');setTab('All');setLocation('All');setSector('All');setPage(1)};
+  const cards=[
+    ['All',t('Training centers'),Building2,'all',data.centers.length],
+    ['Pending',t('Awaiting review'),Clock3,'pending',data.summary.pending],
+    ['Verified',t('Verified'),ShieldCheck,'verified',data.summary.verified],
+    ['Rejected',t('Rejected'),AlertTriangle,'rejected',data.centers.filter(x=>x.status==='rejected').length],
+    ['Linked',t('Linked candidates'),Users,'inactive',data.summary.candidates],
+  ];
+  return <div className="employer-admin center-admin">
+    <PageHead title={t('Training centers')} sub={t('Onboard, verify and monitor every center in the training network.')}>
+      <button className="btn ghost" disabled={loading} onClick={load}><RefreshCw/>{t('Refresh')}</button>
+      <button className="btn ghost" disabled={loading||!rows.length} onClick={exportCsv}><Download/>{t('Export CSV')}</button>
+      <button disabled={!data.can_manage} className="btn ghost" onClick={()=>setPartnerForm({...blankPartner})}><Building2/>{t('Add partner')}</button>
+      <button disabled={!data.can_manage} className="btn primary" onClick={()=>setForm({...blankCenter})}><Plus/>{t('Add center')}</button>
+    </PageHead>
+    <div className="ea-summary">
+      {cards.map(([key,title,Icon,tone,count])=><button key={key} className={`ea-summary-${tone} ${tab===key?'active':''}`}
+        aria-pressed={tab===key} title={key==='Linked'?t('Show centers with linked candidates'):title}
+        onClick={()=>{setTab(tab===key?'All':key);setPage(1)}}>
+        <span className="ea-summary-icon"><Icon size={18}/></span><span className="ea-summary-label">{title}</span>
+        <strong>{loading?'—':number(count)}</strong>
+      </button>)}
+    </div>
+    <section className="ea-surface">
+      <form className="ea-filters ea-toolbar" onSubmit={e=>{e.preventDefault();setQ(query.trim());setPage(1)}}>
+        <label className="ea-search">{t('Search centers')}<input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('Center name, code, partner, district or contact')}/></label>
+        <button className="btn ghost"><Search/>{t('Search')}</button>
+        <button type="button" className="btn ghost" aria-haspopup="dialog" onClick={()=>{setDraft({location,sector});setFiltersOpen(true)}}>
+          <SlidersHorizontal/>{t('Filters')}{filterCount>0&&<span className="ea-filter-count">{filterCount}</span>}
+        </button>
+        <button type="button" className="btn ghost" onClick={reset}><RotateCcw/>{t('Reset')}</button>
+      </form>
+      {(q||filterCount>0)&&<div className="ca-filter-chips">
+        {q&&<button onClick={()=>{setQ('');setQuery('');setPage(1)}}>{t('Search: ')}{q}<X size={12}/></button>}
+        {location!=='All'&&<button onClick={()=>{setLocation('All');setPage(1)}}>{location}<X size={12}/></button>}
+        {sector!=='All'&&<button onClick={()=>{setSector('All');setPage(1)}}>{sector}<X size={12}/></button>}
+      </div>}
+      <div className="ea-table-caption">
+        <span>{t('Matching centers')} <b>{number(rows.length)}</b></span>
+        <label>{t('Rows per page')}<select value={size} onChange={e=>{setSize(Number(e.target.value));setPage(1)}}>
+          {[25,50,100].map(n=><option key={n}>{n}</option>)}
+        </select></label>
+      </div>
+      {error&&!form&&!partnerForm&&!review?<div className="ea-empty" role="alert">{t(error)}<button className="btn ghost" onClick={load}>{t('Retry')}</button></div>
+        :loading?<LoadingSkeleton label={t('Loading training network…')}/>
+        :!rows.length?<div className="ea-empty"><Building2/><h2>{t('No centers found')}</h2>
+          {data.centers.length>0&&<button className="btn ghost" onClick={reset}>{t('Reset filters')}</button>}</div>
+        :<div className="data-table ea-table"><table>
+          <thead><tr>{['Training center','Partner','Training','Status','Performance','Registered on','Actions'].map(title=><th key={title} scope="col">{t(title)}</th>)}</tr></thead>
+          <tbody>{rows.slice(start,start+size).map(x=><tr key={x.id}>
+            <td><div className="ca-person"><span className="ca-avatar"><Building2 size={18}/></span><div>
+              <button className="table-record-link" onClick={()=>setDetail(x)}>{x.name}</button>
+              <small>{x.code}</small><small><MapPin size={12}/>{[x.city_block||x.district,x.state].filter(Boolean).join(', ')||t('Location not provided')}</small>
+            </div></div></td>
+            <td><b>{x.partner_name||t('Independent center')}</b><small>{x.center_type||t('Center')}</small></td>
+            <td><b>{x.sector||t('Sector not set')}</b><small>{x.job_role||t('Role not set')}</small></td>
+            <td><Status tone={x.status}>{t(label(x.status))}</Status></td>
+            <td className="ea-number">
+              <b>{t('Candidates')} {number(x.candidates)}</b>
+              <small>{t('Batches')} {number(x.batches)}</small>
+              <small>{t('Joined')} {number(x.joined)}</small>
+            </td>
+            <td className="ea-date">{registeredOn(x.created_at)}</td>
+            <td><div className="ea-row-actions">
+              <ImpersonateButton type="center" id={x.id} name={x.name} disabled={x.status==='inactive'}/>
+              <button className="table-row-action" aria-label={t('View {name}',{name:x.name})} title={t('View details')} onClick={()=>setDetail(x)}><Eye/></button>
+              {data.can_manage&&<button className="table-row-action" aria-label={t('Edit {name}',{name:x.name})} title={t('Edit')} onClick={()=>edit(x)}><Pencil/></button>}
+              {data.can_manage&&x.status==='pending'&&<button className="table-row-action" aria-label={t('Review {name}',{name:x.name})} title={t('Review')} onClick={()=>setReview({center:x,remarks:x.review_remarks||''})}><ShieldCheck/></button>}
+            </div></td>
+          </tr>)}</tbody>
+        </table></div>}
+      <footer className="ea-pagination">
+        <span>{t('{start}–{end} of {total}',{start:number(rows.length?start+1:0),end:number(Math.min(start+size,rows.length)),total:number(rows.length)})}</span>
+        <div><button className="btn ghost" disabled={loading||current<=1} onClick={()=>setPage(current-1)} aria-label={t('Previous page')}><ChevronLeft/></button>
+          <span>{t('Page {page} of {pages}',{page:number(current),pages:number(pages)})}</span>
+          <button className="btn ghost" disabled={loading||current>=pages} onClick={()=>setPage(current+1)} aria-label={t('Next page')}><ChevronRight/></button></div>
+      </footer>
+    </section>
+    <Modal open={filtersOpen} onClose={()=>setFiltersOpen(false)} title={t('Filter centers')} className="ea-filter-sidebar ea-drawer-enter" footer={<>
+      <button className="btn ghost" onClick={()=>setDraft({location:'All',sector:'All'})}><RotateCcw/>{t('Clear filters')}</button>
+      <button className="btn primary" onClick={()=>{setLocation(draft.location);setSector(draft.sector);setPage(1);setFiltersOpen(false)}}><CheckCircle2/>{t('Apply filters')}</button>
+    </>}>
+      {[['location',t('District'),t('All locations'),locations],['sector',t('Sector'),t('All sectors'),sectors]].map(([key,title,all,options])=>
+        <label className="field-label" key={key}>{title}<select value={draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.value})}>
+          <option value="All">{all}</option>{options.map(value=><option key={value}>{value}</option>)}
+        </select></label>)}
+    </Modal>
   <Modal open={!!partner&&closedPartner!==partnerId} onClose={()=>setClosedPartner(partnerId)} title={partner?.name} sub={partner?.code}>
     {partner&&<dl>{[['Status',label(partner.status)],['Legal name',partner.legal_name],['Authorized person',partner.authorized_person],['Email',partner.email],['Phone',partner.phone],['Location',[partner.district,partner.state].filter(Boolean).join(', ')]].filter(([,value])=>value).map(([key,value])=><React.Fragment key={key}><dt>{key}</dt><dd>{value}</dd></React.Fragment>)}</dl>}
   </Modal>
   <CenterDetail canManage={data.can_manage} center={detail} close={()=>setDetail(null)} edit={()=>{edit(detail);setDetail(null)}} review={()=>setReview({center:detail,remarks:detail.review_remarks||''})}/>
   <CenterForm form={form} setForm={setForm} partners={data.partners} close={()=>{setForm(null);setError('')}} save={saveCenter} saving={saving} error={form?error:''}/>
   <PartnerForm form={partnerForm} setForm={setPartnerForm} close={()=>{setPartnerForm(null);setError('')}} save={savePartner} saving={saving} error={partnerForm?error:''}/>
-  <ReviewModal review={review} setReview={setReview} close={()=>{setReview(null);setError('')}} submit={submitReview} saving={saving} error={review?error:''}/></>;
+  <ReviewModal review={review} setReview={setReview} close={()=>{setReview(null);setError('')}} submit={submitReview} saving={saving} error={review?error:''}/></div>;
 }
 
-function CenterCard({center:x,open,edit,review,canManage}){const {t} = useTranslation();return <article><header><span className="org-logo">{x.name.split(' ').slice(0,2).map(y=>y[0]).join('')}</span><div><Status tone={x.status}>{label(x.status)}</Status><button onClick={open} aria-label={`Open ${x.name}`}><MoreHorizontal/></button></div></header><h3>{x.name}</h3><p>{x.code} · {x.partner_name||'Independent center'}</p><span className="org-meta"><MapPin/> {x.city_block||x.district}, {x.state} · {x.center_type||t("Center")}</span><div className="network-tags"><span>{x.sector||'Sector not set'}</span><span>{x.job_role||'Role not set'}</span></div><div className="org-stats"><div><b>{x.candidates}</b><small>{t("Candidates")}</small></div><div><b>{x.batches}</b><small>{t("Batches")}</small></div><div><b>{x.joined}</b><small>{t("Joined")}</small></div></div><footer><ImpersonateButton type="center" id={x.id} name={x.name} disabled={x.status==='inactive'}/><button className="btn ghost" onClick={open}>{t("View details")}</button>{canManage&&<button className="btn ghost" onClick={edit}><Edit3/>{t("Edit")}</button>}{canManage&&x.status==='pending'&&<button className="btn primary" onClick={review}><ShieldCheck/>Review</button>}</footer></article>}
+
 
 function CenterDetail({center:x,close,edit,review,canManage}){const {t} = useTranslation();return <Modal open={!!x} onClose={close} title={x?.name} sub={`${x?.code||''} · ${x?.partner_name||''}`}>{x&&<><div className={`review-banner ${x.status}`}><ShieldCheck/><div><b>{x.status==='verified'?'Verified training center':x.status==='rejected'?'Changes required':'Verification review pending'}</b><p>{x.review_remarks||'Review the center identity, contact and location profile.'}</p></div></div><div className="review-grid">{[['Partner',x.partner_name],['Center type',x.center_type],['Project',x.project_name||'—'],['SPOC',`${x.spoc_name||'—'} · ${x.spoc_phone||'—'}`],['Location',`${x.city_block||''}, ${x.district}, ${x.state} - ${x.pincode||''}`],['Service radius',x.service_radius_km?`${x.service_radius_km} km`:'—'],['Sector / role',`${x.sector||'—'} · ${x.job_role||'—'}`],['Course / SSC',x.ssc_course||'—'],['Batch design',`${x.batch_duration_hours||'—'} hours · ${x.batch_capacity||'—'} seats`],['Placement commitment',x.placement_commitment_percent!=null?`${x.placement_commitment_percent}%`:'—'],['Accreditations',(x.accreditations||[]).join(', ')||'None declared'],['Operations',`${x.batches} batches · ${x.candidates} candidates · ${x.joined} joined`]].map(([k,v])=><div key={k}><span>{k}</span><b>{v}</b></div>)}</div>{canManage&&<div className="modal-actions"><button className="btn ghost" onClick={edit}><Edit3/>{t("Edit profile")}</button><button className="btn primary" onClick={review}><ShieldCheck/>{x.status==='pending'?'Review center':'Update review'}</button></div>}</>}</Modal>}
 
