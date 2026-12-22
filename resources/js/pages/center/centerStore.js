@@ -1,3 +1,3 @@
-export const daysUntil=date=>Math.ceil((new Date(date+'T23:59:59')-new Date())/86400000);
-export function batchStage(batch){const now=new Date(),start=new Date(batch.startDate+'T00:00:00'),end=new Date(batch.endDate+'T23:59:59');if(now<start)return'Upcoming';if(now>end)return'Completed';return'Ongoing'}
+export const daysUntil=date=>(Date.parse(date)-Date.parse(new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'})))/86400000;
+export function batchStage(batch){if(batch.status==='cancelled')return'Cancelled';if(batch.status==='completed'||daysUntil(batch.endDate)<0)return'Completed';if(daysUntil(batch.startDate)>0)return'Upcoming';return'Ongoing'}
 export function candidateReadiness(candidate){if(candidate.trainingStatus==='Completed'&&candidate.available==='Yes')return'Job ready';const days=daysUntil(candidate.batchEnd);if(candidate.available!=='No'&&days>=0&&days<=15)return'Eligible soon';if(candidate.trainingStatus==='Ongoing')return'In training';return'Not available'}

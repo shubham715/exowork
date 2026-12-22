@@ -1,8 +1,9 @@
+import {WorkspaceStats} from '../../components/WorkspaceUI.jsx';
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React,{useEffect,useMemo,useRef,useState}from'react';
 
-import{useNavigate}from'react-router-dom';
+import{useNavigate,useSearchParams}from'react-router-dom';
 
 
 
@@ -34,7 +35,8 @@ export default function CenterCandidates(){const {t} = useTranslation();
 
 
 
-  const nav=useNavigate(),[candidates,setCandidates]=useState([]),[batches,setBatches]=useState([]),[query,setQuery]=useState(''),[filter,setFilter]=useState('All'),[detail,setDetail]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[page,setPage]=useState(1),[batchFilter,setBatchFilter]=useState('');
+  const [params,change]=useSearchParams();
+  const nav=useNavigate(),[candidates,setCandidates]=useState([]),[batches,setBatches]=useState([]),[query,setQuery]=useState(''),[filter,setFilter]=useState(params.has('review')?'Missing resume or consent':'All'),[detail,setDetail]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[page,setPage]=useState(1),[batchFilter,setBatchFilter]=useState(params.get('batch')||'');
 
 
 
@@ -50,7 +52,7 @@ export default function CenterCandidates(){const {t} = useTranslation();
 
 
 
-  const rows=useMemo(()=>candidates.filter(c=>{const readiness=candidateReadiness(c);return(!batchFilter||c.batch===batchFilter)&&(filter==='All'||readiness===filter)&&[c.id,c.firstName,c.lastName,c.whatsapp,c.batch,c.skills,c.industry].join(' ').toLowerCase().includes(query.toLowerCase())}),[candidates,query,filter,batchFilter]);
+  const rows=useMemo(()=>candidates.filter(c=>{const readiness=candidateReadiness(c);return(!batchFilter||c.batch===batchFilter)&&(filter==='All'||readiness===filter||(filter==='Missing resume or consent'&&c.needsReview))&&[c.id,c.firstName,c.lastName,c.whatsapp,c.batch,c.skills,c.industry].join(' ').toLowerCase().includes(query.toLowerCase())}),[candidates,query,filter,batchFilter]);
 
 
 
@@ -82,9 +84,18 @@ export default function CenterCandidates(){const {t} = useTranslation();
 
 
 
-  const shareInvite=()=>{setInviteOpen(true);setInviteBatch('');setInviteEmail('');setInviteNotice('');setInviteError('');setInviteUrl('')};
+  const shareInvite=()=>{++inviteRequest.current;setInviteOpen(true);setInviteBatch('');setInviteEmail('');setInviteNotice('');setInviteError('');setInviteUrl('')};
   const selectInviteBatch=async value=>{const request=++inviteRequest.current;setInviteBatch(value);setInviteUrl('');setInviteError('');setInviteNotice('');if(!value)return;try{const r=await axios.get('/center-api/candidates/invite',{params:{batch_id:value}});if(request===inviteRequest.current)setInviteUrl(r.data.url)}catch(e){if(request===inviteRequest.current)setInviteError(e.response?.data?.message||'Could not generate invitation.')}};
 
+  useEffect(()=>{
+    if(loading||error)return;
+    if(params.has('import')){setImportOpen(true);change({}, {replace:true});return}
+    if(!params.has('invite'))return;
+    const id=params.get('invite');
+    shareInvite();
+    if(id&&batches.some(b=>String(b.id)===id&&b.status!=='cancelled'))selectInviteBatch(id);
+    change({}, {replace:true});
+  },[loading,error,params,batches]);
   const sendInvite=async e=>{e.preventDefault();setInviteBusy(true);setInviteError('');setInviteNotice('');try{const r=await axios.post('/center-api/candidates/invite',{email:inviteEmail.trim(),batch_id:inviteBatch});setInviteNotice(r.data.message)}catch(e){setInviteError(e.response?.data?.errors?.email?.[0]||e.response?.data?.message||'Could not send invitation.')}finally{setInviteBusy(false)}};
 
   const copyInvite=async()=>{setInviteError('');setInviteNotice('');try{await navigator.clipboard.writeText(inviteUrl);setInviteNotice('Link copied. Share it with your candidates.')}catch{setInviteError('Select and copy the invitation link below.')}};
@@ -101,11 +112,11 @@ export default function CenterCandidates(){const {t} = useTranslation();
 
 
 
-    <PageHead kicker="CANDIDATE OPERATIONS" title="Center candidates" sub="Register complete candidate profiles, optionally assign learners to saved batches and track placement readiness.">
+    <PageHead kicker="CANDIDATE OPERATIONS" title={t("Center candidates")} sub={t("Register complete candidate profiles, optionally assign learners to saved batches and track placement readiness.")}>
 
 
 
-      <button className="btn ghost" onClick={shareInvite}><Mail/>Share invite link</button><details className="cc-import-menu"><summary className="btn ghost">Import/Export</summary><div className="cc-import-menu-list"><a href="/center-api/candidates/csv?sample=1" download><Download/>{t("Download CSV template")}</a><button onClick={e=>{e.currentTarget.closest('details').open=false;setImportOpen(true);setPreview(null);setOperationError('')}}><Upload/>{t("Import candidates")}</button><button disabled={loading||!!error||!rows.length} onClick={e=>{e.currentTarget.closest('details').open=false;exportRows()}}><Download/>Export candidates</button></div></details><button className="btn primary" onClick={()=>nav('/center/candidates/new')}><Plus/>{t("Register candidate")}</button>
+      <button className="btn ghost" onClick={shareInvite}><Mail/>{t('Invite students')}</button><details className="cc-import-menu"><summary className="btn ghost">{t("Import/Export")}</summary><div className="cc-import-menu-list"><a href="/center-api/candidates/csv?sample=1" download><Download/>{t("Download CSV template")}</a><button onClick={e=>{e.currentTarget.closest('details').open=false;setImportOpen(true);setPreview(null);setOperationError('')}}><Upload/>{t("Import candidates")}</button><button disabled={loading||!!error||!rows.length} onClick={e=>{e.currentTarget.closest('details').open=false;exportRows()}}><Download/>{t("Export candidates")}</button></div></details><button className="btn primary" onClick={()=>nav('/center/candidates/new')}><Plus/>{t("Register candidate")}</button>
 
     </PageHead>
 
@@ -115,15 +126,20 @@ export default function CenterCandidates(){const {t} = useTranslation();
 
 
 
-    <div className="workspace-stats"><article><Users/><span>{t("Total candidates")}<b>{candidates.length}</b></span></article><article><CheckCircle2/><span>Job ready<b>{jobReady}</b></span></article><article><Clock3/><span>{t("Eligible soon")}<b>{ending}</b></span></article><article><FileWarning/><span>Profiles needing action<b>{incomplete}</b></span></article></div>
+    <WorkspaceStats items={[
+      {icon:Users, label:t('Total candidates'), value:candidates.length},
+      {icon:CheckCircle2, label:t('Job ready'), value:jobReady},
+      {icon:Clock3, label:t('Eligible soon'), value:ending},
+      {icon:FileWarning, label:t('Profiles needing action'), value:incomplete},
+    ]}/>
 
 
 
-    <section className="workspace-card" aria-busy={loading}><div className="candidate-tabs">{['All','In training','Eligible soon','Job ready','Not available'].map(x=><button className={filter===x?'active':''} onClick={()=>setFilter(x)} key={x}>{x}</button>)}</div><div className="workspace-toolbar"><div className="search-box"><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search name, EXOWORK ID, mobile, skill or batch…"/></div><select aria-label="Filter by training batch" value={batchFilter} onChange={e=>setBatchFilter(e.target.value)}><option value="">{t("All batches")}</option>{batches.map(b=><option key={b.code} value={b.code}>{b.code}</option>)}</select><button className="btn ghost" onClick={load} disabled={loading}>{t("Refresh")}</button></div>
+    <section className="workspace-card" aria-busy={loading}><div className="candidate-tabs">{['All','In training','Eligible soon','Job ready','Not available','Missing resume or consent'].map(x=><button className={filter===x?'active':''} onClick={()=>setFilter(x)} key={x}>{t(x)}</button>)}</div><div className="workspace-toolbar"><div className="search-box"><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t("Search name, EXOWORK ID, mobile, skill or batch…")}/></div><select aria-label="Filter by training batch" value={batchFilter} onChange={e=>setBatchFilter(e.target.value)}><option value="">{t("All batches")}</option>{batches.map(b=><option key={b.code} value={b.code}>{b.code}</option>)}</select><button className="btn ghost" onClick={load} disabled={loading}>{t("Refresh")}</button></div>
 
 
 
-      <div className="candidate-table table-scroll data-table"><table><thead><tr><th>{t("Candidate")}</th><th>Contact & location</th><th>{t("Training batch")}</th><th>{t("Profile")}</th><th>Placement readiness</th><th>{t("Actions")}</th></tr></thead><tbody>{!loading&&!error&&rows.slice((currentPage-1)*10,currentPage*10).map(c=>{const batch=batches.find(b=>b.code===c.batch),readiness=candidateReadiness(c);return <tr key={c.id}><td><div className="candidate-name"><span>{c.firstName?.[0]}{c.lastName?.[0]}</span><div><button className="cc-name-button table-record-link" onClick={()=>setDetail(c)}>{c.firstName} {c.lastName}</button><small>{c.id}</small></div></div></td><td><b>{mask(c.whatsapp)}</b><small>{c.district||t("Location incomplete")} · {c.qualification||'Qualification incomplete'}</small></td><td><b>{c.batch||t("No batch assigned")}</b><small>{batch?`${batch.jobRole} · ends ${formatDate(batch.endDate)}`:'Batch can be assigned later'}</small></td><td><b>{c.profile||calculateProfile(c)}%</b><div className="mini-progress"><i style={{width:`${c.profile||calculateProfile(c)}%`}}/></div><small>{c.consent?'Consent active':'Consent missing'}</small></td><td><Status tone={readiness.toLowerCase().replaceAll(' ','-')}>{readiness}</Status><small>{c.available}</small></td><td><button className="btn ghost" aria-label={`Edit ${c.firstName} ${c.lastName}`} onClick={()=>editCandidate(c)}>{t("Edit")}</button></td></tr>})}</tbody></table>{loading?<LoadingSkeleton label={t("Loading candidates…")}/>:!error&&!rows.length&&<div className="workspace-empty"><Users/><h3>{candidates.length?'No matching candidates':'Your candidate directory starts here'}</h3><p>{candidates.length?t("Try another search or filter."):'Register your first candidate to track training and placement readiness.'}</p><button className="btn primary" onClick={()=>candidates.length?(setQuery(''),setFilter('All'),setBatchFilter('')):nav('/center/candidates/new')}>{candidates.length?t("Clear filters"):t("Register candidate")}</button></div>}</div>
+      <div className="candidate-table table-scroll data-table"><table><thead><tr><th>{t("Candidate")}</th><th>{t("Contact & location")}</th><th>{t("Training batch")}</th><th>{t("Profile")}</th><th>{t("Placement readiness")}</th><th>{t("Actions")}</th></tr></thead><tbody>{!loading&&!error&&rows.slice((currentPage-1)*10,currentPage*10).map(c=>{const batch=batches.find(b=>b.code===c.batch),readiness=candidateReadiness(c);return <tr key={c.id}><td><div className="candidate-name"><span>{c.firstName?.[0]}{c.lastName?.[0]}</span><div><button className="cc-name-button table-record-link" onClick={()=>setDetail(c)}>{c.firstName} {c.lastName}</button><small>{c.id}</small></div></div></td><td><b>{mask(c.whatsapp)}</b><small>{c.district||t("Location incomplete")} · {c.qualification||'Qualification incomplete'}</small></td><td><b>{c.batch||t("No batch assigned")}</b><small>{batch?`${batch.jobRole} · ends ${formatDate(batch.endDate)}`:'Batch can be assigned later'}</small></td><td><b>{c.profile||calculateProfile(c)}%</b><div className="mini-progress"><i style={{width:`${c.profile||calculateProfile(c)}%`}}/></div><small>{c.consent?'Consent active':'Consent missing'}</small></td><td><Status tone={readiness.toLowerCase().replaceAll(' ','-')}>{readiness}</Status><small>{c.available}</small></td><td><button className="btn ghost" aria-label={`Edit ${c.firstName} ${c.lastName}`} onClick={()=>editCandidate(c)}>{t("Edit")}</button></td></tr>})}</tbody></table>{loading?<LoadingSkeleton label={t("Loading candidates…")}/>:!error&&!rows.length&&<div className="workspace-empty"><Users/><h3>{candidates.length?'No matching candidates':'Your candidate directory starts here'}</h3><p>{candidates.length?t("Try another search or filter."):'Register your first candidate to track training and placement readiness.'}</p><button className="btn primary" onClick={()=>candidates.length?(setQuery(''),setFilter('All'),setBatchFilter('')):nav('/center/candidates/new')}>{candidates.length?t("Clear filters"):t("Register candidate")}</button></div>}</div>
 
 
 
@@ -167,16 +183,17 @@ export default function CenterCandidates(){const {t} = useTranslation();
 
 
 
-    <Modal open={inviteOpen} onClose={()=>{if(!inviteBusy)setInviteOpen(false)}} title="Invite a candidate" sub="Select a batch to create its registration invitation.">
+    <Modal open={inviteOpen} onClose={()=>{if(!inviteBusy){++inviteRequest.current;setInviteOpen(false)}}} title={t("Invite a candidate")} sub={t("Select a batch to create its registration invitation.")}>
 
-      <div className="cc-invite-summary"><span><Users/></span><div><b>A direct path to your training batch</b><p>Candidates automatically join the selected batch. Training details are assigned securely during registration.</p></div></div>
+      <div className="cc-invite-summary"><span><Users/></span><div><b>{t("A direct path to your training batch")}</b><p>{t("Candidates automatically join the selected batch. Training details are assigned securely during registration.")}</p></div></div>
 
-      <label className="form-label" htmlFor="cc-invite-batch">{t("Training batch")}<select id="cc-invite-batch" value={inviteBatch} disabled={inviteBusy} onChange={e=>selectInviteBatch(e.target.value)}><option value="">Select batch</option>{batches.filter(b=>b.status!=='cancelled').map(b=><option key={b.id} value={b.id}>{b.code}</option>)}</select></label>
-      <form className="cc-invite-form" onSubmit={sendInvite}><label htmlFor="cc-invite-email">Candidate email address</label><div className="cc-email-field"><Mail/><input id="cc-invite-email" type="email" autoComplete="email" autoFocus required maxLength={255} placeholder="candidate@example.com" value={inviteEmail} disabled={inviteBusy} onChange={e=>{setInviteEmail(e.target.value);setInviteError('');setInviteNotice('')}}/></div><p>We'll email a registration invitation with your training center's name and a secure link.</p><button type="submit" className="btn primary cc-send-invite" disabled={inviteBusy||!inviteUrl||!inviteEmail.trim()}><Send/>{inviteBusy?'Sending invitation...':'Send email invitation'}</button></form>
+      {!batches.some(b=>b.status!=='cancelled')&&<button className="btn primary" onClick={()=>nav('/center/batches?create=1')}>{t('Create batch')}</button>}
+      <label className="form-label tp-invite-batch"  htmlFor="cc-invite-batch">{t("Training batch")}<select id="cc-invite-batch" value={inviteBatch} disabled={inviteBusy} onChange={e=>selectInviteBatch(e.target.value)}><option value="">{t('Select batch')}</option>{batches.filter(b=>b.status!=='cancelled').map(b=><option key={b.id} value={b.id}>{b.jobRole} · {b.code} · {b.endDate}</option>)}</select></label>
+      <form className="cc-invite-form" onSubmit={sendInvite}><label htmlFor="cc-invite-email">{t("Candidate email address")}</label><div className="cc-email-field"><Mail/><input id="cc-invite-email" type="email" autoComplete="email" autoFocus required maxLength={255} placeholder="candidate@example.com" value={inviteEmail} disabled={inviteBusy} onChange={e=>{setInviteEmail(e.target.value);setInviteError('');setInviteNotice('')}}/></div><p>{t("We'll email a registration invitation with your training center's name and a secure link.")}</p><button type="submit" className="btn primary cc-send-invite" disabled={inviteBusy||!inviteUrl||!inviteEmail.trim()}><Send/>{inviteBusy?t('Sending invitation...'):t('Send email invitation')}</button></form>
 
-      <div className="cc-invite-divider"><span>or share a link</span></div><label className="cc-invite-link-label" htmlFor="cc-invite-url">Your batch registration link</label><div className="cc-invite-link"><input id="cc-invite-url" readOnly value={inviteUrl} placeholder="Preparing your link..." onFocus={e=>e.target.select()}/><button type="button" className="btn ghost" disabled={!inviteUrl} onClick={copyInvite}><Copy/>{t("Copy link")}</button></div><p className="cc-invite-hint">Share by WhatsApp, SMS or any channel you prefer.</p>
+      <div className="cc-invite-divider"><span>{t("or share a link")}</span></div><label className="cc-invite-link-label" htmlFor="cc-invite-url">{t("Your batch registration link")}</label><div className="cc-invite-link"><input id="cc-invite-url" readOnly value={inviteUrl} placeholder={inviteBatch?t('Preparing your link...'):t('Select batch')} onFocus={e=>e.target.select()}/><button type="button" className="btn ghost" disabled={!inviteUrl} onClick={copyInvite}><Copy/>{t("Copy link")}</button></div><p className="cc-invite-hint">{t("Share by WhatsApp, SMS or any channel you prefer.")}</p>
 
-      {inviteError&&<div className="cc-invite-feedback error" role="alert">{inviteError}</div>}{inviteNotice&&<div className="cc-invite-feedback success" role="status"><CheckCircle2/>{inviteNotice}</div>}
+      {inviteError&&<div className="cc-invite-feedback error" role="alert">{t(inviteError)}</div>}{inviteNotice&&<div className="cc-invite-feedback success" role="status"><CheckCircle2/>{t(inviteNotice)}</div>}
 
     </Modal>
 

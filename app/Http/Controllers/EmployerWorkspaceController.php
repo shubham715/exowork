@@ -57,7 +57,10 @@ class EmployerWorkspaceController extends Controller
                 DB::table('user_roles')->insert(['user_id'=>$userId,'role_id'=>$role]);
                 DB::table('organization_memberships')->insert(['user_id'=>$userId,'employer_id'=>$employerId,'membership_role'=>'owner','status'=>'active','created_at'=>now(),'updated_at'=>now()]);
                 $this->audit($request,'employer.registered','employer',$employerId,['status'=>'pending'],$userId);
-                app(\App\Services\AdminEmail::class)->send('New employer registered', $data['name'], '/admin/employers?review='.$employerId, ['New user account' => $data['email']], review: true);
+                app(\App\Services\AdminEmail::class)->send(
+                    'New employer registered', $data['name'], '/admin/employers?review='.$employerId,
+                    ['New user account' => $data['email']], review: true, additionalRecipient: 'contact@exowork.in'
+                );
                 return $userId;
             });
         } catch (\Throwable $e) { if ($path) Storage::disk('local')->delete($path); throw $e; }

@@ -1,3 +1,4 @@
+import {WorkspaceStats} from '../../components/WorkspaceUI.jsx';
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import React, { useEffect, useState } from "react";
@@ -12,7 +13,8 @@ import {
     ArrowRight,
     Save,
 } from "lucide-react";
-import { PageHead, Panel, Stat, Status, Modal } from "../../components/UI";
+import { PageHead, Panel, Status, Modal } from "../../components/UI";
+import PartnerJobs from './PartnerJobs';
 import CenterProfile from "./CenterProfile";
 const date = (v) =>
     v
@@ -66,19 +68,10 @@ function Empty({ children }) {
     return <p className="center-workspace-empty">{children}</p>;
 }
 function Metrics({ items }) {
-    return (
-        <div className="stat-grid">
-            {items.map(([name, value, icon, meta]) => (
-                <Stat
-                    key={name}
-                    label={name}
-                    value={value}
-                    icon={icon}
-                    meta={meta}
-                />
-            ))}
-        </div>
-    );
+    const {t} = useTranslation();
+    return <WorkspaceStats items={items.map(([label,value,icon,meta])=>({
+        label:t(label), value, icon, meta:t(meta)
+    }))}/>;
 }
 export function AvailabilityPipeline() {
     const {t} = useTranslation();
@@ -87,7 +80,7 @@ export function AvailabilityPipeline() {
     return (
         <div className="center-workspace-page">
             <PageHead
-                title="30-day placement pipeline"
+                title={t("30-day placement pipeline")}
                 sub={
                     p
                         ? `${date(p.from)} – ${date(p.to)} · Live training, interview and joining records`
@@ -129,17 +122,17 @@ export function AvailabilityPipeline() {
                             ]}
                         />
                         <Panel
-                            title="Activity over the next 30 days"
-                            sub="Candidate counts by week. A candidate may appear in more than one stage or week."
+                            title={t("Activity over the next 30 days")}
+                            sub={t("Candidate counts by week. A candidate may appear in more than one stage or week.")}
                         >
                             <div className="pipeline-legend">
                                 <span>
                                     <i className="completion" />
-                                    Training completion
+                                    {t("Training completion")}
                                 </span>
                                 <span>
                                     <i className="interview" />
-                                    Interview
+                                    {t("Interview")}
                                 </span>
                                 <span>
                                     <i className="joining" />{t("Joining")}</span>
@@ -202,8 +195,8 @@ export function AvailabilityPipeline() {
                             )}
                         </Panel>
                         <Panel
-                            title="Next three batches to complete"
-                            sub="Ordered by the nearest expected end date."
+                            title={t("Next three batches to complete")}
+                            sub={t("Ordered by the nearest expected end date.")}
                         >
                             <div className="pipeline-roadmap">
                                 {p.batches.map((b, i) => (
@@ -240,8 +233,8 @@ export function AvailabilityPipeline() {
                                         </div>
                                         <Link
                                             className="btn ghost"
-                                            to="/center/batches"
-                                        >{t("View batches ")}<ArrowRight />
+                                            to={"/center/jobs?batch="+b.id}
+                                        >{t("Find jobs")}<ArrowRight />
                                         </Link>
                                     </article>
                                 ))}
@@ -258,7 +251,7 @@ export function AvailabilityPipeline() {
                             capacity. Training completion does not automatically
                             mean job readiness.{" "}
                             <Link to="/center/placements">
-                                Add missing joining dates
+                                {t("Add missing joining dates")}
                             </Link>
                             .
                         </p>
@@ -274,7 +267,7 @@ function Details({ values }) {
         <dl className="center-record-details">
             {Object.entries(values).map(([k, v]) => (
                 <div key={k}>
-                    <dt>{k}</dt>
+                    <dt>{t(k)}</dt>
                     <dd>{v ?? t("Not recorded")}</dd>
                 </div>
             ))}
@@ -289,11 +282,11 @@ export function TrainingPartnerProfile() {
         <div className="center-workspace-page">
             <PageHead
                 title={t("Training partner")}
-                sub="Organization details linked to your registered center."
+                sub={t("Organization details linked to your registered center.")}
             />
             <State state={state}>
                 {p ? (
-                    <Panel title={p.name} sub="Saved organization record">
+                    <Panel title={p.name} sub={t("Saved organization record")}>
                         <Status
                             tone={
                                 ["active", "verified"].includes(p.status)
@@ -319,13 +312,13 @@ export function TrainingPartnerProfile() {
                         </p>
                     </Panel>
                 ) : (
-                    <Panel title="Independent training center">
+                    <Panel title={t("Independent training center")}>
                         <p>
                             Your center has no linked training partner. Manage
                             its contact and location details in your profile.
                         </p>
                         <Link className="btn primary" to="/center/profile">
-                            Manage center profile <ArrowRight />
+                            {t("Manage center profile")} <ArrowRight />
                         </Link>
                     </Panel>
                 )}
@@ -335,8 +328,8 @@ export function TrainingPartnerProfile() {
 }
 const titles = {
     jobs: [
-        "Recommended jobs",
-        "Published jobs with available, completed candidates in the same industry.",
+        "Job opportunities",
+        "Choose a batch to prioritize relevant roles and share openings with students.",
     ],
     interviews: [
         "Interview schedule",
@@ -358,25 +351,31 @@ export default function CenterWorkspace({ page }) {
                 <CenterProfile />
             </div>
         );
-    return <Records page={page} />;
+    return <Records key={page} page={page} />;
 }
 function Records({ page }) {
     const {t} = useTranslation();
     const state = useWorkspace(),
         [query, setQuery] = useState(""),
+        [batch, setBatch] = useState(""),
         [status, setStatus] = useState(""),
         [detail, setDetail] = useState(null),
         [joining, setJoining] = useState(""),
         [saving, setSaving] = useState(false),
         [saveError, setSaveError] = useState("");
+    const [focus,setFocus]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).has('follow'));
+    const tomorrow = new Date(Date.now()+86400000).toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'});
+    const follow = r=>page==='interviews'
+        ? r.scheduled_at?.startsWith(tomorrow)&&!['completed','cancelled','no_show','selected','rejected'].includes(r.status)
+        : !r.joined_on&&['selected','offered','joining_pending'].includes(r.status);
     const [title, sub] = titles[page],
         rows = Array.isArray(state.data?.[page]) ? state.data[page] : [],
         filtered = rows.filter(
             (r) =>
-                (!status || r.status === status) &&
+                (!focus||follow(r)) && (!batch || String(r.training_batch_id) === batch) && (!status || r.status === status) &&
                 [
                     r.full_name,
-                    r.candidate_code,
+                    r.candidate_code, r.batch_code,
                     r.title,
                     r.job_title,
                     r.employer_name,
@@ -424,14 +423,14 @@ function Records({ page }) {
         }
     };
     return (
-        <div className="center-workspace-page">
+        <div className={page==="jobs"?"live-opportunities opportunity-browser partner-opportunities":"center-workspace-page"}>
             <PageHead title={t(title)} sub={t(sub)}>
                 <button className="btn ghost" onClick={state.load}>
                     <RefreshCw />{t("Refresh")}</button>
             </PageHead>
             <State state={state}>
                 {state.data &&
-                    (page === "performance" ? (
+                    (page === "jobs" ? <PartnerJobs data={state.data}/> : page === "performance" ? (
                         <>
                             <Metrics
                                 items={[
@@ -481,7 +480,7 @@ function Records({ page }) {
                                         ],
                                     ].map(([k, v]) => (
                                         <div key={k}>
-                                            <span>{k}</span>
+                                            <span>{t(k)}</span>
                                             <b>{v}</b>
                                             <i>
                                                 <em
@@ -510,22 +509,28 @@ function Records({ page }) {
                         </>
                     ) : (
                         <>
-                            <div className="center-workspace-filters">
+                            <div className="tp-records">
+                              <button className={'btn '+(focus?'primary':'ghost')} aria-pressed={focus} onClick={()=>{setFocus(!focus);setStatus('')}}>{t(page==='interviews'?'Interviews tomorrow':'Pending joining')}</button>
+                              {Array.from(new Set(rows.map(r=>r.status))).map(k=><button key={k} className={'btn '+(status===k?'primary':'ghost')} onClick={()=>setStatus(status===k?'':k)}>{t(label(k))} · {rows.filter(r=>(!focus||follow(r))&&r.status===k&&(!batch||String(r.training_batch_id)===batch)).length}</button>)}
+                            </div>
+                            <div className="tp-filters employer-list-filters">
                                 <label>
-                                    Search records
+                                    {t("Search records")}
                                     <input
                                         value={query}
                                         onChange={(e) =>
                                             setQuery(e.target.value)
                                         }
                                         placeholder={
-                                            page === "jobs"
-                                                ? "Search role, employer or location"
-                                                : "Search candidate, role or employer"
+                                            t("Search candidate, role or employer")
                                         }
                                     />
                                 </label>
-                                <label>{t("Status")}<select
+                                <label>{t("Training batch")}<select value={batch} onChange={e=>setBatch(e.target.value)}>
+                                <option value="">{t("All batches")}</option>
+                                {state.data.groups?.map(b=><option value={b.id} key={b.id}>{b.code} · {b.job_role}</option>)}
+                            </select></label>
+                            <label>{t("Status")}<select
                                         value={status}
                                         onChange={(e) =>
                                             setStatus(e.target.value)
@@ -550,15 +555,11 @@ function Records({ page }) {
                                         <thead>
                                             <tr>
                                                 <th>
-                                                    {page === "jobs"
-                                                        ? t("Requirement")
-                                                        : t("Candidate")}
+                                                    {t("Candidate")}
                                                 </th>
-                                                <th>Employer / role</th>
+                                                <th>{t("Employer / role")}</th>
                                                 <th>
-                                                    {page === "jobs"
-                                                        ? "Matches / openings"
-                                                        : page === "interviews"
+                                                    {page === "interviews"
                                                           ? t("Schedule")
                                                           : t("Joining")}
                                                 </th>
@@ -575,10 +576,7 @@ function Records({ page }) {
                                                                 r.title}
                                                         </b>
                                                         <small>
-                                                            {r.candidate_code ||
-                                                                r.industry ||
-                                                                "Industry not recorded"}
-                                                        </small>
+                                                            {[r.candidate_code,r.batch_code].filter(Boolean).join(" · ")}</small>
                                                     </td>
                                                     <td>
                                                         {r.employer_name ||
@@ -600,9 +598,7 @@ function Records({ page }) {
                                                         </small>
                                                     </td>
                                                     <td>
-                                                        {page === "jobs"
-                                                            ? `${r.candidate_fit_count} candidates / ${r.openings} openings`
-                                                            : date(
+                                                        {date(
                                                                   page ===
                                                                       "interviews"
                                                                       ? r.scheduled_at
@@ -623,7 +619,7 @@ function Records({ page }) {
                                                     </td>
                                                     <td>
                                                         <Status>
-                                                            {label(r.status)}
+                                                            {t(label(r.status))}
                                                         </Status>
                                                     </td>
                                                     <td>
@@ -644,10 +640,8 @@ function Records({ page }) {
                                 {!filtered.length && (
                                     <Empty>
                                         {rows.length
-                                            ? "No records match these filters."
-                                            : page === "jobs"
-                                              ? "No published jobs currently match your available, completed candidates."
-                                              : "No records have been recorded for this center yet."}
+                                            ? t("No records match these filters.")
+                                            : t("No records have been recorded for this center yet.")}
                                     </Empty>
                                 )}
                             </section>
@@ -660,7 +654,7 @@ function Records({ page }) {
                     if (!saving) setDetail(null);
                 }}
                 title={detail?.full_name || detail?.title || t("Record details")}
-                sub="Saved details from your center workspace."
+                sub={detail?.candidate_code}
                 footer={
                     <>
                         <button
@@ -685,9 +679,10 @@ function Records({ page }) {
                     <>
                         <Details
                             values={{
+                                [t("Training batch")]: detail.batch_code,
                                 Employer: detail.employer_name,
                                 Role: detail.job_title || detail.title,
-                                Status: label(detail.status),
+                                Status: t(label(detail.status)),
                                 ...(page === "interviews"
                                     ? {
                                           Schedule: date(detail.scheduled_at),
@@ -698,9 +693,9 @@ function Records({ page }) {
                                           Mode: detail.mode,
                                           Location: detail.location,
                                           Notes: detail.notes,
+                                          [t("Attendance")]: detail.attendance_response,
                                       }
-                                    : page === "placements"
-                                      ? {
+                                    : {
                                             "Offered on": date(
                                                 detail.offered_on,
                                             ),
@@ -710,20 +705,7 @@ function Records({ page }) {
                                                     ? `₹${Number(detail.monthly_salary).toLocaleString("en-IN")}`
                                                     : null,
                                         }
-                                      : {
-                                            Industry: detail.industry,
-                                            Location: [
-                                                detail.location,
-                                                detail.district,
-                                                detail.state,
-                                            ]
-                                                .filter(Boolean)
-                                                .join(", "),
-                                            Openings: detail.openings,
-                                            "Available candidates in industry":
-                                                detail.candidate_fit_count,
-                                            Description: detail.description,
-                                        }),
+                                      ),
                             }}
                         />
                         {page === "placements" && canEdit && (

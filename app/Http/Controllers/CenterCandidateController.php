@@ -38,6 +38,7 @@ class CenterCandidateController extends Controller
                 'industry' => $c->preferred_industry, 'salary' => $c->expected_monthly_salary,
                 'available' => $c->availability, 'trainingStatus' => $c->training_status,
                 'batch' => $batch?->code ?? $c->batch_code, 'batchEnd' => $end,
+                'needsReview' => !$c->resume_path || !$c->terms_accepted_at || !$c->privacy_accepted_at,
                 'consent' => (bool) ($c->terms_accepted_at && $c->privacy_accepted_at),
                 'profile' => (int) round($complete / count($fields) * 100),
                 'readiness' => $readiness, 'experienceType' => $c->experience_type,
@@ -233,7 +234,7 @@ class CenterCandidateController extends Controller
     {
         if (!$code) return null;
         $batch = DB::table('training_batches')->where('training_center_id', $centerId)->where('code', $code)->lockForUpdate()->first();
-        if (!$batch) throw \Illuminate\Validation\ValidationException::withMessages(['batch_code' => 'The batch is no longer available.']);
+        if (!$batch || $batch->status === 'cancelled') throw \Illuminate\Validation\ValidationException::withMessages(['batch_code' => 'The batch is no longer available.']);
         $count = Candidate::where('training_batch_id', $batch->id)->when($candidateId, fn ($q) => $q->where('id', '!=', $candidateId))->count();
         if ($batch->capacity !== null && $count >= $batch->capacity) throw \Illuminate\Validation\ValidationException::withMessages(['batch_code' => 'This batch is full. Leave the batch blank or select another batch.']);
         return $batch;
@@ -274,7 +275,15 @@ class CenterCandidateController extends Controller
             'alternate_mobile' => ['nullable', 'digits:10'],
             'email' => ['nullable', 'email', 'max:255', 'unique:candidates,email'],
             'gender' => ['required', Rule::in(['Female', 'Male', 'Other', 'Prefer not to say'])],
-            'age' => ['required', 'integer', 'between:15,80'],
+            'age' => ['required_without:date_of_birth', 'nullable', 'integer', 'between:15,80'],
+            'date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now()->subYears(15)->toDateString(), 'after:'.now()->subYears(81)->toDateString()],
+            'education_details' => ['sometimes', 'array:institution,board,course,specialization,stream,completionMonth,completionYear,medium'],
+            'education_details.*' => ['nullable', 'string', 'max:200'],
+            'education_details.completionYear' => ['nullable', 'integer','between:1950,'.(now()->year+10)],
+            'recent_company' => ['nullable', 'string', 'max:200'],
+            'work_started_month' => ['nullable', 'date_format:Y-m', 'after_or_equal:1950-01', 'before_or_equal:'.now()->format('Y-m')],
+            'skill_option_ids' => ['sometimes', 'array', 'max:20'],
+            'skill_option_ids.*' => ['integer','distinct'],
             'qualification' => ['required', 'string', 'max:60'],
             'qualification_option_id' => ['required', 'integer'],
             'state' => ['required', 'string', 'max:80'], 'district' => ['required', 'string', 'max:80'],
@@ -303,6 +312,7 @@ class CenterCandidateController extends Controller
             'certificate' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ]);
         [$data, $languageIds] = CandidateMasterData::resolve($data);
+        if (!empty($data['date_of_birth'])) $data['age'] = \Carbon\Carbon::parse($data['date_of_birth'])->age;
         $batch = isset($data['batch_id']) ? DB::table('training_batches')->where('id', $data['batch_id'])->first() : null;
         $paths = [];
         try {
@@ -314,6 +324,10 @@ class CenterCandidateController extends Controller
             $candidate = DB::transaction(function () use ($request, $data, $center, $batch, $paths, $languageIds) {
                 $batch = $this->ownedBatch($center->id, $batch?->code);
                 $candidate = Candidate::create([
+                    'date_of_birth' => $data['date_of_birth'] ?? null,
+                    'education_details' => isset($data['education_details']) ? \Illuminate\Support\Arr::only($data['education_details'], \App\Services\CandidateEducation::fields($data['qualification'])) : null,
+                    'recent_company' => $data['recent_company'] ?? null,
+                    'work_started_month' => $data['work_started_month'] ?? null,
                     'first_name' => $data['first_name'], 'last_name' => $data['last_name'],
                     'whatsapp' => $data['whatsapp'], 'alternate_mobile' => $data['alternate_mobile'] ?? null,
                     'email' => isset($data['email']) ? strtolower($data['email']) : null,
@@ -330,7 +344,7 @@ class CenterCandidateController extends Controller
                     'experience_details' => $data['experience_details'] ?? null,
                     'expected_monthly_salary' => $data['expected_monthly_salary'], 'availability' => $data['availability'],
                     'preferred_industry' => $data['preferred_industry'], 'languages' => $data['languages'],
-                    'training_status' => $data['training_status'] ?? 'Not enrolled', 'training_partner' => $center->partner_name,
+                    'training_status' => $batch && ($data['training_status'] ?? 'Not enrolled') === 'Not enrolled' ? 'Ongoing' : ($data['training_status'] ?? 'Not enrolled'), 'training_partner' => $center->partner_name,
                     'training_center' => $center->name, 'batch_code' => $batch?->code,
                     'batch_end_date' => $batch?->ends_on,
                     'training_partner_id' => $center->training_partner_id, 'training_center_id' => $center->id,

@@ -14,7 +14,7 @@ export function WorkspaceHeader({ title, description, children }) {
     return <PageHead title={title} sub={description}>{children}</PageHead>;
 }
 export function WorkspaceStats({ items }) {
-    return <div className="workspace-stats">{items.map(item => <Stat key={item.label} {...item}/>)}</div>;
+    return <div className={items.length === 4 ? "workspace-stats workspace-stats-four" : "workspace-stats"}>{items.map(item => <Stat key={item.label} {...item}/>)}</div>;
 }
 export function WorkspaceBreadcrumb({ items }) {
     const {t} = useTranslation();

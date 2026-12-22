@@ -99,4 +99,33 @@ class CenterWorkspaceTest extends TestCase {
   $this->actingAs($admin);DB::table('user_permissions')->insert(['user_id'=>$admin->id,'permission_id'=>DB::table('permissions')->where('key','candidates.view')->value('id'),'allowed'=>false]);
   $this->getJson($url)->assertForbidden();
  }
+
+ public function test_batch_job_shares_follow_membership_and_open_job_rules(): void
+ {
+    $this->seed(\Database\Seeders\PlatformRolesSeeder::class);
+    $user = User::factory()->create();
+    DB::table('user_roles')->insert(['user_id'=>$user->id,'role_id'=>DB::table('roles')->where('key','training_partner')->value('id')]);
+    $center = $this->center('LOCAL');
+    DB::table('organization_memberships')->insert(['user_id'=>$user->id,'training_center_id'=>$center,'status'=>'active']);
+    $batch = DB::table('training_batches')->insertGetId(['training_center_id'=>$center,'code'=>'Retail-1','job_role'=>'Retail','status'=>'active']);
+    $other = DB::table('training_batches')->insertGetId(['training_center_id'=>$this->center('OTHER'),'code'=>'Retail-2','job_role'=>'Retail','status'=>'active']);
+    $id = $this->candidate($center,$batch,'9876543211');
+    $employer = DB::table('employers')->insertGetId(['code'=>'E','name'=>'Employer','status'=>'verified']);
+    $job = DB::table('job_posts')->insertGetId(['employer_id'=>$employer,'title'=>'Sales','industry'=>'Sales','status'=>'active','openings'=>7]);
+    $url = '/center-api/jobs/'.$job.'/share';
+    $this->actingAs($user)->getJson('/center-api/dashboard')->assertOk()->assertJsonPath('metrics.jobs',1)->assertJsonPath('metrics.enrolled',1)->assertJsonPath('demand.0.industry','Sales')->assertJsonPath('demand.0.positions',7)->assertJsonPath('batches.0.candidate_count',1);
+    $this->getJson('/center-api/workspace')->assertOk()->assertJsonPath('jobs.0.id',$job);
+    $this->postJson($url,['batch_id'=>$other])->assertNotFound();
+    $this->postJson($url,['batch_id'=>$batch])->assertOk();
+    $this->postJson($url,['batch_id'=>$batch])->assertOk();
+    $this->assertDatabaseCount('batch_job_shares',1);
+    $student = \App\Models\Candidate::findOrFail($id);
+    $student->forceFill(['profile_status'=>'active'])->save();
+    $this->actingAs($student,'candidate')->getJson('/candidate-api/dashboard')->assertOk()->assertJsonPath('batch_jobs.0.id',$job);
+    $student->forceFill(['training_batch_id'=>null])->save();
+    $this->getJson('/candidate-api/dashboard')->assertJsonCount(0,'batch_jobs');
+    DB::table('job_posts')->where('id',$job)->update(['application_deadline'=>now()->subDays(2)]);
+    $this->actingAs($user)->postJson($url,['batch_id'=>$batch])->assertNotFound();
+    $this->getJson('/center-api/dashboard')->assertJsonPath('metrics.jobs',0);
+ }
 }

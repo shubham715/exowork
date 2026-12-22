@@ -31,7 +31,7 @@ class CenterDashboardController extends Controller
             ->where('m.user_id', $request->user()->id)
             ->where('m.status', 'active')
             ->whereNull('c.deleted_at')
-            ->select('c.id', 'c.name', 'c.code', 'c.status', 'c.placement_commitment_percent', 'c.training_partner_id', 'p.name as partner_name')
+            ->select('c.id', 'c.name', 'c.code', 'c.status', 'c.verified_at', 'c.placement_commitment_percent', 'c.training_partner_id', 'p.name as partner_name')
             ->first();
 
         abort_unless($membership, 403, 'No active training center membership.');
@@ -70,12 +70,13 @@ class CenterDashboardController extends Controller
         $readyPool = (clone $candidates)->where('availability', 'Yes')->where('training_status', 'Completed')->count();
 
         $batches = DB::table('training_batches as b')
-            ->leftJoin('candidates as c', function ($join) {
-                $join->on('c.training_batch_id', '=', 'b.id')->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'));
+            ->leftJoin('candidates as c', function ($join) use ($membership) {
+                $join->on('c.training_batch_id', '=', 'b.id')->where('c.training_center_id', $membership->id)->whereNull('c.deleted_at')->where(fn ($q) => $q->whereNull('c.call_status')->orWhere('c.call_status', '!=', 'not_looking'));
             })
             ->where('b.training_center_id', $membership->id)
+            ->where('b.status', '!=', 'cancelled')
             ->groupBy('b.id', 'b.code', 'b.job_role', 'b.starts_on', 'b.ends_on', 'b.capacity', 'b.status')
-            ->orderByRaw("case when b.status in ('active', 'planned') then 0 else 1 end")
+            ->orderByRaw("case when b.ends_on >= ? and b.status != 'completed' then 0 else 1 end", [now('Asia/Kolkata')->toDateString()])
             ->orderByRaw('case when b.ends_on is null then 1 else 0 end')
             ->orderBy('b.ends_on')
             ->limit(5)
@@ -98,21 +99,24 @@ class CenterDashboardController extends Controller
             ->selectRaw("coalesce(nullif(c.preferred_industry, ''), 'Other') as industry, count(*) as candidates")
             ->groupBy('industry')->orderByDesc('candidates')->get()
             ->map(fn ($row) => ['industry' => $row->industry, 'candidates' => (int) $row->candidates]);
-        $jobs = DB::table('job_posts as j')
-            ->leftJoin('employers as e', 'e.id', '=', 'j.employer_id')
-            ->where('j.status', 'published')->whereNull('j.deleted_at')->where('j.openings', '>', 0)
-            ->orderByDesc('j.published_at')->limit(5)
-            ->get(['j.id', 'j.title', 'j.industry', 'j.state', 'j.district', 'j.location', 'j.openings', 'e.name as employer_name']);
-        $jobs = $jobs->map(function ($job) use ($membership) {
-            $fits = DB::table('candidates')->where(fn ($q) => $q->whereNull('call_status')->orWhere('call_status', '!=', 'not_looking'))->where('training_center_id', $membership->id)->whereNull('deleted_at')->where('availability', 'Yes')->where('training_status', 'Completed');
-            if ($job->industry) $fits->where(fn ($q) => $q->whereRaw('lower(preferred_industry) = ?', [mb_strtolower($job->industry)])->orWhereRaw('lower(preferred_industry) = ?', ['all industries']));
-            $job->candidate_fit_count = $fits->count();
-            return $job;
-        })->filter(fn ($job) => $job->candidate_fit_count > 0)->values();
+        $open = \App\Services\OpenJobs::query();
+        $demand = (clone $open)->groupBy('j.industry')->orderByDesc('positions')
+            ->get(['j.industry', DB::raw('sum(j.openings) as positions')]);
+        $jobs = (clone $open)->orderByDesc('j.published_at')->limit(4)
+            ->get(['j.id','j.title','j.industry','j.district','j.state','j.openings','j.application_deadline','e.name as employer_name']);
+        $applied = DB::table('applications')->whereIn('candidate_id', (clone $candidates)->select('id'))
+            ->distinct()->count('candidate_id');
+        $scheduled = (clone $interviews)->join('job_posts as j', 'j.id', '=', 'a.job_post_id')
+            ->orderBy('i.scheduled_at')->limit(4)->get(['i.id','i.scheduled_at','c.first_name','c.last_name','c.batch_code','j.title']);
 
         return response()->json([
             'center' => $membership,
+            'scheduled' => $scheduled,
+            'demand' => $demand,
             'metrics' => [
+                'jobs' => $open->count(),
+                'enrolled' => (clone $candidates)->whereNotNull('training_batch_id')->count(),
+                'applied' => $applied,
                 'candidates' => $totalCandidates,
                 'available' => $availableCandidates,
                 'batches' => $batchCount,

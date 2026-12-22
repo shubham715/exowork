@@ -175,6 +175,7 @@ Route::middleware('auth:web')->group(function () {
     Route::get('/admin-api/employers/{id}/document', [\App\Http\Controllers\EmployerWorkspaceController::class, 'adminDocument']);
     Route::patch('/admin-api/employers/{id}/review', [\App\Http\Controllers\EmployerWorkspaceController::class, 'review']);
 
+    Route::post('/center-api/jobs/{id}/share', [\App\Http\Controllers\CenterWorkspaceController::class, 'share'])->whereNumber('id')->middleware('throttle:30,1');
     Route::get('/center-api/workspace', [\App\Http\Controllers\CenterWorkspaceController::class, 'show']);
     Route::patch('/center-api/placements/{id}/joining', [\App\Http\Controllers\CenterWorkspaceController::class, 'joining']);
     Route::get('/center-api/identity', [CenterDashboardController::class, 'identity']);
@@ -184,6 +185,7 @@ Route::middleware('auth:web')->group(function () {
     Route::get('/admin-api/batch-stats', [\App\Http\Controllers\CenterBatchStatsController::class, 'adminIndex']);
     Route::get('/center-api/batch-stats', [\App\Http\Controllers\CenterBatchStatsController::class, 'index']);
     Route::get('/center-api/batches', [\App\Http\Controllers\CenterBatchController::class, 'batches']);
+    Route::post('/center-api/batches/reserve-code', [\App\Http\Controllers\CenterBatchController::class, 'reserveCode'])->middleware('throttle:30,1');
     Route::post('/center-api/batches', [\App\Http\Controllers\CenterBatchController::class, 'saveBatch']);
     Route::put('/center-api/batches/{id}', [\App\Http\Controllers\CenterBatchController::class, 'saveBatch']);
     Route::post('/center-api/batches/{id}/assign', [\App\Http\Controllers\CenterBatchController::class, 'assign']);

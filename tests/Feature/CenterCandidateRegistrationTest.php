@@ -28,9 +28,15 @@ class CenterCandidateRegistrationTest extends TestCase
         DB::table('organization_memberships')->insert(['user_id' => $user->id, 'training_center_id' => $centerId, 'membership_role' => 'owner', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         $batchId = DB::table('training_batches')->insertGetId(['training_center_id' => $centerId, 'code' => 'B-1', 'job_role' => 'Operator', 'ends_on' => '2026-12-31', 'created_at' => now(), 'updated_at' => now()]);
 
-        $this->actingAs($user)->postJson('/center-api/candidates', $this->payload($batchId))
+        $profile = $this->payload($batchId);
+        unset($profile['age']);
+        $profile['date_of_birth'] = now()->subYears(22)->format('Y-m-d');
+        $profile['education_details'] = ['institution'=>'Test Institute','completionYear'=>'2024'];
+        $this->actingAs($user)->postJson('/center-api/candidates', $profile)
             ->assertCreated()->assertJsonPath('candidate.candidate_code', 'EXO-CAN-000001');
         $candidate = Candidate::firstOrFail();
+        $this->assertEquals(22, $candidate->age);
+        $this->assertSame('Test Institute', $candidate->education_details['institution']);
         $this->assertSame($centerId, $candidate->training_center_id);
         $this->assertSame($batchId, $candidate->training_batch_id);
         $this->assertNull($candidate->password);
@@ -141,11 +147,17 @@ class CenterCandidateRegistrationTest extends TestCase
         $centerId = DB::table('training_centers')->insertGetId(['training_partner_id' => null, 'code' => 'CTR-1', 'name' => 'Center', 'state' => 'Rajasthan', 'district' => 'Jaipur', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('organization_memberships')->insert(['user_id' => $user->id, 'training_center_id' => $centerId, 'membership_role' => 'owner', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         $this->actingAs($user);
-        $batch = ['code' => ' new-1 ', 'sector' => 'Manufacturing', 'jobRole' => 'Operator', 'trainer' => 'Trainer', 'trainerPhone' => '9876543210', 'startDate' => '2026-10-01', 'endDate' => '2026-12-31', 'capacity' => 1];
-        $this->postJson('/center-api/batches', $batch)->assertCreated();
+        $reserved = $this->postJson('/center-api/batches/reserve-code')->assertOk()->assertJsonPath('code', 'BATCH-0001')->json();
+        $next = $this->postJson('/center-api/batches/reserve-code')->assertOk()->assertJsonPath('code', 'BATCH-0002')->json();
+        $this->assertDatabaseCount('training_batches', 0);
+        $batch = $reserved + ['sector' => 'Manufacturing', 'jobRole' => 'Operator', 'trainer' => 'Trainer', 'trainerPhone' => '9876543210', 'startDate' => '2026-10-01', 'endDate' => '2026-12-31', 'capacity' => 1];
+        $this->postJson('/center-api/batches', ['code' => $next['code']] + $batch)->assertJsonValidationErrors('code');
+        $created = $this->postJson('/center-api/batches', $batch)->assertCreated()
+            ->assertJsonPath('batch.code', 'BATCH-0001')->assertJsonPath('batch.jobRole', 'Operator');
         $this->postJson('/center-api/batches', $batch)->assertUnprocessable()->assertJsonValidationErrors('code');
-        $this->getJson('/center-api/batches')->assertOk()->assertJsonPath('batches.0.code', 'NEW-1');
-        $batchId = DB::table('training_batches')->where('code', 'NEW-1')->value('id');
+        $this->getJson('/center-api/batches')->assertOk()->assertJsonPath('batches.0.code', 'BATCH-0001');
+        $batchId = DB::table('training_batches')->where('code', 'BATCH-0001')->value('id');
+        $created->assertJsonPath('batch.id', $batchId);
         $payload = $this->payload($batchId);
         unset($payload['batch_id'], $payload['terms_accepted'], $payload['privacy_accepted'], $payload['call_consent'], $payload['sms_consent'], $payload['whatsapp_consent'], $payload['email_consent']);
         $this->postJson('/center-api/candidates', $payload)->assertCreated();
@@ -178,10 +190,11 @@ class CenterCandidateRegistrationTest extends TestCase
         $this->postJson("/center-api/batches/{$batchId}/assign", ['candidates' => [$codes[0]]])->assertOk();
         $this->assertDatabaseCount('candidate_batch_assignments', 1);
         $this->postJson('/center-api/candidates', array_merge($this->payload($batchId), ['whatsapp' => '9876543280']))->assertUnprocessable();
-        $this->putJson("/center-api/batches/{$batchId}", array_merge($batch, ['code' => 'RENAMED']))->assertOk();
-        $this->assertSame('RENAMED', $candidate->fresh()->batch_code);
-        $this->postJson('/center-api/batches', array_merge($batch, ['code' => 'SECOND']))->assertCreated();
-        $second = DB::table('training_batches')->where('code', 'SECOND')->value('id');
+        unset($batch['reservation']);
+        $this->putJson("/center-api/batches/{$batchId}", ['code' => 'RENAMED'] + $batch)->assertJsonValidationErrors('code');
+        $this->putJson("/center-api/batches/{$batchId}", ['capacity' => 2] + $batch)->assertOk();
+        $this->assertSame('BATCH-0001', $candidate->fresh()->batch_code);
+        $second = $this->postJson('/center-api/batches', $next + $batch)->assertCreated()->json('batch.id');
         $this->postJson("/center-api/batches/{$second}/assign", ['candidates' => [$codes[0]]])->assertOk();
         $this->assertDatabaseCount('candidate_batch_assignments', 2);
         $this->actingAs($user, 'web');

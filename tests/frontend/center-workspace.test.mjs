@@ -4,12 +4,13 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 import React from 'react';
+import {StaticRouter} from 'react-router-dom/server.js';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 // Supply API state while retaining the real page, React hooks and UI components.
 const result = await build({
     entryPoints: ['resources/js/pages/center/CenterWorkspace.jsx'],
-    bundle: true, write: false, platform: 'node', format: 'cjs',
+    loader: {'.css':'empty'}, bundle: true, write: false, platform: 'node', format: 'cjs',
     external: ['react', 'react-dom', 'react-router-dom', 'axios', 'lucide-react'],
     plugins: [{ name: 'workspace-fixture', setup(builder) {
         builder.onLoad({ filter: /CenterWorkspace\.jsx$/ }, async ({ path }) => {
@@ -41,4 +42,33 @@ test('performance renders its summary object without treating it as rows', () =>
 test('placements tolerates non-array records and shows request failures', () => {
     assert.match(render('placements', { placements: {} }), /No records have been recorded/);
     assert.match(render('placements', null, { error: 'Could not load center records.' }), /Try again/);
+});
+
+test('four performance cards use the shared responsive grid', () => {
+    const html = render('performance', {performance:{candidates:12,available:8,interviewed:3,selected:2,joined:1}});
+    assert.match(html, /workspace-stats-four/);
+    assert.equal(html.match(/class="stat-card"/g)?.length, 4);
+});
+
+test('partners see candidate opportunity details and batch-specific actions', () => {
+    const data = {
+        groups:[{id:2,job_role:'Operator',code:'B2',students:10,ends_on:'2027-05-01'}],
+        jobs:[{id:1,title:'Operator',employer_name:'Example Industries',skills:'Inspection, Assembly',
+            shared:[],openings:4,application_deadline:'2027-04-01',district:'Pune'}],
+        can_share:true,
+    };
+    const page = () => {
+        globalThis.workspaceFixture = {data,loading:false,error:'',load() {}};
+        return renderToStaticMarkup(React.createElement(StaticRouter, {location:'/center/jobs?batch=2'},
+            React.createElement(Workspace,{page:'jobs'})));
+    };
+    const html=page();
+    for (const text of ['candidate-job','Hiring locations','Inspection','Assembly','Batch match',
+        'Closes before training ends','Review and share','Example Industries']) assert.ok(html.includes(text),text);
+    assert.doesNotMatch(html,/Apply for this role/);
+    data.jobs[0].shared=[2];
+    assert.match(page(),/Shared with batch/);
+    data.jobs[0].shared=[];
+    data.can_share=false;
+    assert.doesNotMatch(page(),/Review and share/);
 });

@@ -100,6 +100,11 @@ class CandidateDashboardController extends Controller
             'next_interview' => $next,
             'recent_applications' => (clone $applications)->orderByDesc('a.id')->limit(5)->get(['a.id', 'a.status', 'a.submitted_at', 'a.interview_availability', 'j.title', 'j.district']),
             'placements' => (clone $placements)->orderByDesc('p.updated_at')->limit(3)->get(['p.id', 'p.status', 'p.expected_joining_on', 'p.joined_on', 'j.title']),
+            'batch_jobs' => $center && $batch && $batch->status !== 'cancelled' ? \App\Services\OpenJobs::query()
+                ->join('batch_job_shares as s', 's.job_post_id', '=', 'j.id')
+                ->where('s.training_batch_id', $batch->id)
+                ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('applications as a')->whereColumn('a.job_post_id', 'j.id')->where('a.candidate_id', $candidate->id))
+                ->orderByDesc('s.created_at')->get(['j.id','j.title','j.district','j.state','j.application_deadline']) : [],
             'jobs' => $jobs,
             'updated_at' => now()->toIso8601String(),
         ])->header('Cache-Control', 'no-store, private');

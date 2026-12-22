@@ -43,7 +43,7 @@ function JobDescription({job}) {
     </>;
 }
 
-function DialogDetails({job}) {
+export function DialogDetails({job}) {
     const {t} = useTranslation();
     const facts = [
         [MapPin, 'Hiring locations', formatJobLocations(job, true)],

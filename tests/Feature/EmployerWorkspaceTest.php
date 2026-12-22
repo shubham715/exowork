@@ -142,6 +142,24 @@ class EmployerWorkspaceTest extends TestCase {
   $snapshot=DB::table('applications')->where('job_post_id',$next)->first();$this->assertNotSame($candidate->resume_path,$snapshot->resume_path);
   Storage::put($candidate->resume_path,'updated resume');$this->assertSame('original resume',Storage::get($snapshot->resume_path));
  }
+ public function test_registration_emails_contact_without_a_configured_admin(): void {
+  Mail::fake();
+  config(['mail.admin_notification_email'=>'']);
+  $this->register();
+  $id = DB::table('employers')->value('id');
+  Mail::assertSent(\App\Mail\AdminEventMail::class, function ($mail) use ($id) {
+   $mail->assertHasTo('contact@exowork.in')->assertSeeInHtml('Acme')
+        ->assertSeeInHtml('owner@example.com')->assertSeeInHtml('/admin/employers?review='.$id);
+   return true;
+  });
+  Mail::assertSentCount(1);
+ }
+ public function test_registration_does_not_email_contact_twice_when_also_admin(): void {
+  Mail::fake();
+  config(['mail.admin_notification_email'=>'Contact@exowork.in']);
+  $this->register();
+  Mail::assertSentCount(1);
+ }
  public function test_registration_persists_private_profile_and_login(): void {
   $this->register();$user=User::firstOrFail();$e=DB::table('employers')->first();$this->assertAuthenticatedAs($user);$this->assertTrue(Hash::check('SecurePass123',$user->password));$this->assertSame('pending',$e->status);$this->assertSame('EXO-EMP-'.str_pad((string) $e->id,6,'0',STR_PAD_LEFT),$e->code);$this->assertNotNull($e->terms_accepted_at);Storage::disk('local')->assertExists($e->document_path);
   $this->getJson('/employer-api/identity')->assertOk()->assertJsonMissingPath('employer.document_path')->assertJsonPath('employer.legal_name','Acme Industries Ltd')->assertJsonPath('employer.code',$e->code);
@@ -164,8 +182,10 @@ class EmployerWorkspaceTest extends TestCase {
   $this->getJson('/admin-api/review-notifications')->assertOk()->assertJsonPath('counts.employers',1)->assertJsonPath('unread_count',1)->assertJsonPath('items.0.kind','employers');
  }
  public function test_registration_requires_consent_and_rejects_honeypot_submissions(): void {
+  Mail::fake();
   $this->seed(PlatformRolesSeeder::class);Storage::fake('local');$p=$this->payload();unset($p['document']);$p['terms_accepted']=false;$this->postJson('/auth/register/employer',$p)->assertUnprocessable()->assertJsonValidationErrors(['terms_accepted']);
   $spam=$this->payload();$spam['website_check']='spam';$this->post('/auth/register/employer',$spam,['Accept'=>'application/json'])->assertUnprocessable()->assertJsonValidationErrors('website_check');$this->assertDatabaseCount('employers',0);
+  Mail::assertNothingSent();
  }
  public function test_verification_gates_publishing_and_requires_staff_permission(): void {
   $this->register();$owner=User::firstOrFail();$e=DB::table('employers')->first();$job=$this->job();$this->postJson('/employer-api/jobs',$job)->assertOk()->assertJsonPath('summary.draft_jobs',1);
