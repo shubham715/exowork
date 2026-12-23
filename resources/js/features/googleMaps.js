@@ -1,4 +1,5 @@
-const key = document.querySelector('meta[name="google-maps-browser-key"]')?.content || import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+const key = typeof document === 'undefined' ? '' :
+    document.querySelector('meta[name="google-maps-browser-key"]')?.content || import.meta.env?.VITE_GOOGLE_MAPS_API_KEY;
 export const hasGoogleMaps = Boolean(key);
 
 let mapsPromise;

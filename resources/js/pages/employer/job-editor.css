@@ -52,6 +52,13 @@
 .job-title-block .job-add-location {justify-self:start;margin:0}
 .job-compose .job-field-openings {grid-column:1/-1}
 .job-compose .job-field-location {display:block}
+.job-address {clear:both;min-width:0}
+.job-address-menu {margin-top:4px;border:1px solid #e4e7ec;border-radius:10px;background:white;overflow:hidden;box-shadow:0 4px 12px #1425440d}
+.job-address-menu ul {list-style:none;margin:0;padding:0}
+.job-address-menu li {display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:44px;cursor:pointer;overflow-wrap:anywhere;font:400 14px/1.4 var(--font-body)}
+.job-address-menu svg {flex:none;color:var(--color-primary-600)}
+.job-address-menu li:is(:hover,[aria-selected=true]) {background:var(--color-primary-050);color:var(--color-primary-600)}
+.job-address-menu>div {text-align:right;padding:6px 12px;border-top:1px solid #e4e7ec;color:#475467;font-size:12px}
 .job-copy-address {float:right;display:inline-flex;align-items:center;gap:4px;background:none;border:none;color:var(--color-primary-600);padding:0 0 0 6px;font:500 13px/20px var(--font-body);cursor:pointer}
 .job-copy-address:hover {text-decoration:underline}
 .job-openings {display:flex;align-items:center;border:1px solid #d0d5dd;border-radius:8px;padding:4px;height:46px}

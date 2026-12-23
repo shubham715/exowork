@@ -1,4 +1,8 @@
 {
+  "Search for a building, street or area": "भवन, सड़क या इलाका खोजें",
+  "Address suggestions": "पते के सुझाव",
+  "Address search is unavailable. You can type the address manually.": "पता खोजने की सुविधा उपलब्ध नहीं है। आप पता खुद लिख सकते हैं।",
+  "No matching addresses. You can keep typing or use the address as entered.": "कोई पता नहीं मिला। आप आगे लिख सकते हैं या दर्ज किए गए पते का उपयोग कर सकते हैं।",
   "Fresher or experienced": "फ़्रेशर या अनुभवी",
   "Candidate requirements": "उम्मीदवार की योग्यता",
   "Interviews & applications": "इंटरव्यू और आवेदन",

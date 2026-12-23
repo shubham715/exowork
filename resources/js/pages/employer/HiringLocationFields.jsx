@@ -2,6 +2,7 @@ import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import React from 'react';
 import { X } from 'lucide-react';
 import SelectOther from '../../components/SelectOther.jsx';
+import JobAddressInput from './JobAddressInput.jsx';
 import { useEmployerDistricts } from './EmployerRegistration.jsx';
 
 export const hiringLocationLabels = {
@@ -31,7 +32,7 @@ export default function HiringLocationFields({ place, index, states, busy, error
                 return <div className={`field-label ${key === 'location' ? 'wide' : ''}`} key={key}>
                     <label htmlFor={id}>{t(label)}<em className="employer-required"> *</em></label>
                     {key === 'location'
-                        ? <input {...controlProps} maxLength={255} placeholder={t("Enter {field}",{field:t(label).toLowerCase()})} />
+                        ? <JobAddressInput {...controlProps} disabled={busy} onChange={value=>onChange(key,value)}/>
                         : <SelectOther {...controlProps} name={key} aria-required="true" disabled={key === 'district' && !place.state}>
                             <option value="">{t("Select {label}",{label:t(label).toLowerCase()})}</option>
                             {options.map(option => <option value={option.name} key={option.name}>{option.name}</option>)}

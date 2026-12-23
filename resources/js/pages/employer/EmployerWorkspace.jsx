@@ -29,6 +29,7 @@ import HiringDashboard from './HiringDashboard.jsx';
 import { WorkspaceAction } from '../../components/WorkspaceUI.jsx';
 import PostedJobs from './PostedJobs.jsx';
 import HiringLocationFields, { hiringLocationLabels } from './HiringLocationFields.jsx';
+import JobAddressInput from './JobAddressInput.jsx';
 import { formatJobLocation } from '../../features/jobLocations.mjs';
 import { HiringTable } from "./HiringWorkbench.jsx";
 
@@ -733,6 +734,9 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                     {[5,10,20].map(n=><button type="button" key={n} disabled={busy}
                         aria-pressed={Number(form.openings)===n} onClick={()=>set(key,n)}>{n}</button>)}
                     </div>
+                ) : key === "location" ? (
+                    <JobAddressInput id="job-location" value={form.location ?? ""} disabled={busy}
+                        aria-invalid={!!errors.location} onChange={value=>set("location",value)}/>
                 ) : key === "industry" ? (
                     <IndustryPicker id="job-industry" disabled={busy} aria-invalid={!!errors[key]} options={master.industries}
                         value={form.industry || ""} onChange={event=>set(key,event.target.value)}/>
@@ -783,7 +787,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                                   ? "number"
                                   : "text"
                         }
-                        placeholder={key === "department" ? t("e.g. Operations") : key === "location" ? t("Area, street or worksite") :
+                        placeholder={key === "department" ? t("e.g. Operations") :
                             key === "salary_min" ? t("e.g. 15,000") : key === "salary_max" ? t("e.g. 25,000") :
                             t("Enter {field}",{field:t(jobLabels[key]).toLowerCase()})}
                         aria-invalid={!!errors[key]}
