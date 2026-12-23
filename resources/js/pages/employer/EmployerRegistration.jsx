@@ -21,7 +21,7 @@ import {
     X,
 } from "lucide-react";
 
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import BrandLogo from "../../components/BrandLogo.jsx";
 
@@ -611,7 +611,6 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                 <div className="reg-brand"><BrandLogo /></div>
                 <div className="reg-session-actions"><LanguageSelector/>
                     <small>{t("Your progress saves on this device")}</small>
-                    <Link className="btn ghost" to="/login?role=employer">{t("Log in")}</Link>
                 </div>
             </header>
             <main>
@@ -749,9 +748,6 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                             {!busy && <ArrowRight />}
                         </button>
                         </div>
-                        <p className="employer-signup-login">{t("Already have an account?")}{" "}
-                            <Link to="/login?role=employer">{t("Log in")}</Link>
-                        </p>
                     </form>
                 </section>
             </main>

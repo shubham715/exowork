@@ -6,7 +6,6 @@ import axios from 'axios';
 import {Link, useNavigate, useLocation} from 'react-router-dom';
 import AuthLayout from './AuthLayout.jsx';
 import PhoneVerification from './PhoneVerification.jsx';
-import AuthAccountPrompt from './AuthAccountPrompt.jsx';
 import {carryCandidateJobDestination} from '../candidateJobDestination.mjs';
 
 export default function RegistrationGate({role, children}) {
@@ -38,7 +37,6 @@ export default function RegistrationGate({role, children}) {
     if (loading || error || !settings) return <AuthLayout><AuthSettingsStatus mode="registration" error={error} onRetry={() => setAttempt(value => value + 1)}/></AuthLayout>;
     if (settings.registration_enabled && !proof) return <AuthLayout><div className="login-form">
         <PhoneVerification role={role} purpose="registration" onVerified={setProof}/>
-        <AuthAccountPrompt role={role} registering/>
         <Link className="auth-change-role" to={role === 'candidate' ? carryCandidateJobDestination('/register', location.search) : '/register'}>{t("Change account type")}</Link>
     </div></AuthLayout>;
     if (role === 'candidate' && proof?.registration_url?.includes('?invite=') && !new URLSearchParams(location.search).has('invite')) return <RegistrationSkeleton/>;

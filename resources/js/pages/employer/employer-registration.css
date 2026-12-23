@@ -462,20 +462,6 @@
     font: 600 14px/1.4 "DM Sans";
     border-radius: 8px;
 }
-.employer-signup-login {
-    text-align: center;
-    margin-top: 18px;
-    font: 400 14px/1.55 "DM Sans";
-    color: #667085;
-}
-.employer-signup-login a {
-    color: #315be8;
-    font-weight: 600;
-}
-.employer-quick-signup .reg-top > a:last-child {
-    font-size: 13px;
-    color: #315be8;
-}
 @media (max-width: 800px) {
     .candidate-register.employer-quick-signup > main {
         grid-template-columns: 1fr;

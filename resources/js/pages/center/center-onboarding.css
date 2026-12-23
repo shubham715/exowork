@@ -3,4 +3,5 @@
 
 .center-onboarding-status { padding: 32px 27px; color: #667085; font-size: 14px; }
 .center-profile-action-buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+.center-public-register .reg-top .reg-brand { grid-column: 2; }
 .center-public-register .reg-footer > span { color: #667085; font-size: 12px; }
