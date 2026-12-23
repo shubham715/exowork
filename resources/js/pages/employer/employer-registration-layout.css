@@ -31,6 +31,14 @@
 .candidate-register.employer-registration .employer-fields .field-label{display:block;margin:0}
 .candidate-register.employer-registration .employer-fields .field-label>span{display:block;line-height:21px}
 .candidate-register.auth-registration.employer-registration .employer-registration-form .employer-fields input[readonly]{background:#f9fafb;color:#667085}
+@media(min-width:801px){
+    .candidate-register.employer-registration>main{align-items:stretch;min-height:544px}
+    .candidate-register.employer-registration .reg-form,
+    .candidate-register.employer-registration .employer-registration-form{display:flex;flex-direction:column}
+    .candidate-register.employer-registration .employer-registration-form{flex:1}
+    .candidate-register.employer-registration .employer-consent{margin-bottom:24px}
+    .candidate-register.employer-registration .employer-signup-footer{margin-top:auto}
+}
 @media(min-width:801px) and (max-width:1020px){
     .candidate-register.employer-registration>main{grid-template-columns:260px minmax(0,1fr);gap:18px;padding:0 16px}
     .candidate-register.employer-registration .reg-aside{padding:24px}

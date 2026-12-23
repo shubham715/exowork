@@ -75,10 +75,10 @@ class AdminJobController extends Controller
             'openings'=>['required','integer','min:1','max:100000'],
             'salary_min'=>['nullable','integer','min:0'],'salary_max'=>['nullable','integer','min:0','gte:salary_min'],
             'department'=>[$required,'string','max:100'],'job_type'=>[$required,Rule::in(['Full-Time','Part-Time','Contract','Internship','Freelance'])],
-            'workplace_type'=>[$required,Rule::in(['On-site','Remote','Hybrid'])],
+            'workplace_type'=>[$required,Rule::in(['On-site','Remote','Hybrid','Field Job'])],
             'education'=>[$required,'string','max:255'],'experience'=>[$required,'string','max:255'],
-            'salary_type'=>[$required,Rule::in(['Fixed','Hourly','Incentive-based','Negotiable'])],
-            'responsibilities'=>[$required,'string','max:5000'],'skills'=>[$required,'string','max:3000'],
+            'salary_type'=>[$required,Rule::in(['Fixed','Hourly','Incentive-based','Fixed + incentive','Stipend','Negotiable'])],
+            'responsibilities'=>[$required,'string','max:5000'],'skills'=>['nullable','string','max:3000'],
             'benefits'=>['nullable','string','max:3000'],'screening_questions'=>['nullable', is_string($request->input('screening_questions')) ? 'string' : 'array', is_string($request->input('screening_questions')) ? 'max:3000' : 'max:20'],
             'screening_questions.*.question'=>['required','string','max:500'],
             'screening_questions.*.required'=>['required','boolean'],
@@ -144,7 +144,7 @@ class AdminJobController extends Controller
                         throw ValidationException::withMessages(['status' => 'Verify the employer before activating this job.']);
                     }
                     $rules = [];
-                    foreach (['title', 'description', 'industry', 'state', 'district', 'location', 'department', 'education', 'experience', 'responsibilities', 'skills'] as $field) {
+                    foreach (['title', 'description', 'industry', 'state', 'district', 'location', 'department', 'education', 'experience', 'responsibilities'] as $field) {
                         $rules[$field] = ['required', 'string'];
                     }
                     $rules += [
@@ -152,8 +152,8 @@ class AdminJobController extends Controller
                         'salary_min' => ['nullable', 'integer', 'min:0'],
                         'salary_max' => ['nullable', 'integer', 'min:0', 'gte:salary_min'],
                         'job_type' => ['required', Rule::in(['Full-Time','Part-Time','Contract','Internship','Freelance'])],
-                        'workplace_type' => ['required', Rule::in(['On-site','Remote','Hybrid'])],
-                        'salary_type' => ['required', Rule::in(['Fixed','Hourly','Incentive-based','Negotiable'])],
+                        'workplace_type' => ['required', Rule::in(['On-site','Remote','Hybrid','Field Job'])],
+                        'salary_type' => ['required', Rule::in(['Fixed','Hourly','Incentive-based','Fixed + incentive','Stipend','Negotiable'])],
                         'application_deadline' => ['required', 'date', 'after_or_equal:'.now('Asia/Kolkata')->toDateString()],
                     ];
                     Validator::make((array) $job, $rules)->validate();

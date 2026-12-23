@@ -9,10 +9,10 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { Link, useNavigate, useLocation, useParams } from "react-router-dom";
 import {
-    BriefcaseBusiness, Eye, Send, CalendarDays, Copy, Pencil, CircleCheck, X,
+    BriefcaseBusiness, Sparkles, Send, CalendarDays, Copy, Pencil, CircleCheck, X,
     Plus,
     ShieldCheck,
-    MapPin, GraduationCap, FileText, Wallet, Gift, ClipboardList, UsersRound, Banknote, SlidersHorizontal, ArrowRight, ChevronLeft, Layers3, Building2, Clock3, Laptop,
+    MapPin, GraduationCap, FileText, UsersRound, Banknote, SlidersHorizontal, ArrowRight, ChevronLeft, Layers3, Building2, Clock3, Laptop,
     FileSignature, House, ArrowLeftRight, TrendingUp, Handshake, Timer, Minus, ChevronDown, Check,
 } from "lucide-react";
 import { PageHead, Panel, Status, Modal } from "../../components/UI.jsx";
@@ -28,7 +28,10 @@ import "./job-editor.css";
 import HiringDashboard from './HiringDashboard.jsx';
 import { WorkspaceAction } from '../../components/WorkspaceUI.jsx';
 import PostedJobs from './PostedJobs.jsx';
-import HiringLocationFields, { hiringLocationLabels } from './HiringLocationFields.jsx';
+import JobRichText from './JobRichText.jsx';
+import {Benefits, Locations, Qualification, Requirements} from './JobChoices.jsx';
+import {JobText, JobPreferences, textOps} from '../../components/JobTerms.jsx';
+import { hiringLocationLabels } from './HiringLocationFields.jsx';
 import JobAddressInput from './JobAddressInput.jsx';
 import { formatJobLocation } from '../../features/jobLocations.mjs';
 import { HiringTable } from "./HiringWorkbench.jsx";
@@ -37,6 +40,8 @@ const jobEmpty = {
     title: "",
     department: "",
     job_type: "Full-Time",
+    night_shift:false, internship_months:"", experience_years:"", average_incentive:"",
+    requirements:{}, description_format:null, responsibilities_format:null,
     workplace_type: "On-site",
     state: "",
     district: "",
@@ -57,47 +62,27 @@ const jobEmpty = {
     application_deadline: "",
     status: "draft",
 };
-const jobSteps = [
-    [
-        "Job details",
-        [
-            "title",
-            "department",
-            "industry",
-            "job_type",
-            "workplace_type",
-            "state",
-            "district",
-            "location",
-            "hiring_locations",
-            "openings",
-            "salary_type","salary_min","salary_max","benefits",
-        ],
-    ],
-    [
-        "Candidate requirements",
-        [
-            "description",
-            "responsibilities",
-            "skills",
-            "education",
-            "experience",
-        ],
-    ],
-    ["Interviews & applications", ["application_deadline","screening_questions"]],
-];
-const jobSections = [
-    [[BriefcaseBusiness, "About the role", ["department","industry","openings","job_type"]],
-     [MapPin, "Workplace", ["state","district","location","workplace_type"]]],
-    [[GraduationCap, "Who can apply", ["education","experience","skills"]],
-     [FileText, "What they’ll do", ["description","responsibilities"]]],
-    [[CalendarDays, "Applications", ["application_deadline"]],
-     [ClipboardList, "Screening questions", ["screening_questions"]]],
-];
+function stepsFor(form) {
+    const internship = form.job_type === "Internship";
+    const pay = internship ? ["salary_min"] : {
+        "Negotiable": [], "Incentive-based":["average_incentive"],
+        "Fixed + incentive":["salary_min","average_incentive"],
+    }[form.salary_type] || ["salary_min","salary_max"];
+    return [
+        ["About the role", ["title","department","industry","openings","job_type",
+            ...(["Full-Time","Part-Time"].includes(form.job_type) ? ["night_shift"] : []),
+            ...(internship ? ["internship_months"] : [])]],
+        ["Workplace", ["workplace_type","state","district","location","hiring_locations"]],
+        [internship ? "Stipend & benefits" : "Pay & benefits", [...(internship ? [] : ["salary_type"]),...pay,"benefits"]],
+        ["Who can apply", ["education","experience",...(form.experience==="Experienced"?["experience_years"]:[]),"skills","requirements"]],
+        ["What they’ll do", ["description","responsibilities"]],
+        ["Applications", ["application_deadline","screening_questions"]],
+    ];
+}
 const choiceIcons = {
     "Full-Time": BriefcaseBusiness, "Part-Time": Clock3, Contract: FileSignature,
     Internship: GraduationCap, Freelance: Laptop,
-    "On-site": Building2, Remote: House, Hybrid: ArrowLeftRight,
+    "On-site": Building2, Remote: House, Hybrid: ArrowLeftRight, "Field Job": MapPin, "Fixed + incentive": TrendingUp,
     Fixed: Banknote, Hourly: Timer, "Incentive-based": TrendingUp, Negotiable: Handshake,
 };
 const roleTemplates = [
@@ -105,30 +90,34 @@ const roleTemplates = [
     {title:'Warehouse associate',department:'Operations',description:'Support receiving, storage, picking and dispatch of warehouse goods.',responsibilities:'Check incoming goods; pick and pack orders; maintain stock records; follow warehouse safety procedures.',skills:'Inventory handling, basic numeracy, teamwork',education:'10th pass or equivalent',experience:'Fresher or experienced'},
     {title:'Customer support executive',department:'Customer service',description:'Help customers resolve queries through the company’s approved support channels.',responsibilities:'Respond to queries; record customer interactions; escalate unresolved issues; follow service standards.',skills:'Communication, basic computer skills, problem solving',education:'12th pass or equivalent',experience:'Fresher or experienced'},
 ];
-const stepIcons = [BriefcaseBusiness, UsersRound, CalendarDays, Eye];
-const jobLabels = {
+const labelsFor = form => ({
+    night_shift:"This is a night shift job", internship_months:"Internship duration (months)",
+    average_incentive:"Average incentive / month (INR)", experience_years:"Minimum experience (years)",
+    requirements:"Additional requirements",
     title: "Job title",
     department: "Department",
     job_type: "Job type",
     workplace_type: "Workplace type",
     state: "State",
     district: "City / district",
-    location: "Office address / location",
+    location: form.workplace_type==="Field Job" ? "Which area will candidates work in?" : "Office address / location",
     hiring_locations: "Additional hiring locations",
     openings: "Number of openings",
     industry: "Industry / sector",
     description: "Job description",
     responsibilities: "Key responsibilities",
-    skills: "Mandatory skills",
+    skills: "Skills",
     education: "Educational qualification",
     experience: "Experience / fresher eligibility",
     salary_type: "Salary type",
-    salary_min: "Minimum salary (INR)",
-    salary_max: "Maximum salary (INR)",
+    salary_min: form.job_type==="Internship" ? "Monthly stipend (INR)" :
+        form.salary_type==="Hourly" ? "Minimum hourly rate (INR)" :
+        form.salary_type==="Fixed + incentive" ? "Fixed salary / month (excluding incentives)" : "Minimum salary / month (INR)",
+    salary_max: form.salary_type==="Hourly" ? "Maximum hourly rate (INR)" : "Maximum salary / month (INR)",
     benefits: "Benefits",
     screening_questions: "Screening questions",
     application_deadline: "Application deadline",
-};
+});
 const benefitChoices = [
     "Health Insurance",
     "Flexible Hours",
@@ -139,7 +128,7 @@ const benefitChoices = [
     "Free accommodation",
     "Travel allowance","Overtime pay","Weekly pay","Joining bonus","Paid leave","Annual bonus",
 ];
-const optionalJobFields = ["benefits", "screening_questions", "salary_min", "salary_max", "hiring_locations"];
+const optionalJobFields = ["benefits", "screening_questions", "skills", "requirements", "night_shift", "hiring_locations"];
 const editableHiringLocations = (locations = []) => (locations ?? []).map((place, id) => ({ ...place, id }));
 const fail = (e) =>
     e.response?.data?.message ||
@@ -201,7 +190,7 @@ export default function EmployerWorkspace({ page = "dashboard" }) {
             </div>
         );
     const { data } = state;
-    if (["company", "onboarding", "settings"].includes(page))
+    if (["company", "settings"].includes(page))
         return <CompanyProfile key={page} {...state} page={page} />;
     if (["jobs/new","jobs/edit"].includes(page)) {
         const jobId=params.id||route.state?.job?.id;
@@ -317,7 +306,7 @@ function CompanyProfile({ data, setData, error, setError, page }) {
             setBusy(false);
         }
     };
-    if (page === "company" || page === "onboarding") {
+    if (page === "company") {
         const edit = next => {
             if (busy) return;
             setError("");
@@ -326,7 +315,7 @@ function CompanyProfile({ data, setData, error, setError, page }) {
             setForm({...profileEmpty, ...data.employer, document:null});
             setSection(next);
         };
-        return <CompanyOverview employer={data.employer} onboarding={page === "onboarding"} {...{edit, section, busy, saved, error, save, masterError}}
+        return <CompanyOverview employer={data.employer} {...{edit, section, busy, saved, error, save, masterError}}
             onPhoto={employer => {
                 setSaved(false);
                 setData(d => ({...d, employer}));
@@ -403,7 +392,7 @@ function JobCompany({employer}) {
             {!verified && <p>{t("Save drafts. Approval needed to publish.")}</p>}
             {rejected && employer.review_remarks && <p className="job-feedback"><b>{t("Review remarks: ")}</b>{employer.review_remarks}</p>}
         </div>
-        <WorkspaceAction to="/employer/onboarding" variant="secondary" icon={ShieldCheck}>{t("View verification")}</WorkspaceAction>
+        <WorkspaceAction to="/employer/company" variant="secondary" icon={ShieldCheck}>{t("View verification")}</WorkspaceAction>
     </section>;
 }
 
@@ -460,7 +449,9 @@ function WalkInDetails({form, set, busy}) {
         const description = [form.description?.trim(),t("Walk-in interview"),values.address.trim(),
             dates+" · "+values.from+" – "+values.until+" IST",values.notes.trim()].filter(Boolean).join("\n");
         if (description.length > 10000) return setError("Shorten the job description before adding more details.");
-        set("description",description);
+        const ops = textOps(form.description,form.description_format);
+        ops.push({insert:description.slice((form.description || "").trim().length).trimStart()+"\n"});
+        set("description",description,{description_format:JSON.stringify(ops)});
         setOpen(false);
     };
     return <>
@@ -486,7 +477,9 @@ function WalkInDetails({form, set, busy}) {
 
 function JobEditor({ data, setData, setError, job, onClose }) {
     const {t, intlLocale} = useTranslation();
-    const tabs = useRef(null);
+    const progress = useRef(null);
+    const [editingPreview, setEditingPreview] = useState(false);
+    const [checking, setChecking] = useState(false);
     const route = useLocation();
 
     const template = !job ? route.state?.template : null;
@@ -508,14 +501,33 @@ function JobEditor({ data, setData, setError, job, onClose }) {
         [errors, setErrors] = useState({}),
         [message, setMessage] = useState(""),
         [busy, setBusy] = useState(false);
+    const jobSteps = stepsFor(form);
+    const jobLabels = labelsFor(form);
+    const stages = [...jobSteps.map(([title])=>title), "Job preview"];
+    const active = preview ? jobSteps.length : step;
+    const keys = jobSteps[step][1];
+    const nextStage = editingPreview ? jobSteps.length : step+1;
     const { master, districts, masterError } = useEmployerMasters(form.state);
-    const set = (key, value) => {
+    const set = (key, value, extra={}) => {
+        if (["job_type","salary_type"].includes(key) && form[key]===value) return;
+        setMessage("");
         setForm((f) => ({
             ...f,
             [key]: value,
+            ...extra,
+            ...(key==="salary_type" ? {salary_min:"",salary_max:"",average_incentive:""} : {}),
+            ...(key==="job_type" && (value==="Internship" || f.job_type==="Internship") ?
+                {salary_type:value==="Internship"?"Stipend":"Fixed",salary_min:"",salary_max:"",average_incentive:"",internship_months:""} : {}),
+            ...(key==="job_type" && !["Full-Time","Part-Time"].includes(value) ? {night_shift:false} : {}),
+            ...(key==="experience" && value!=="Experienced" ? {experience_years:""} : {}),
             ...(key === "state" ? { district: "" } : {}),
         }));
-        setErrors((e) => Object.fromEntries(Object.entries(e).filter(([name]) => name !== key && !name.startsWith(`${key}.`))));
+        const related = {
+            salary_type:["salary_min","salary_max","average_incentive"], salary_min:["salary_max"],
+            job_type:["internship_months"], experience:["experience_years"],
+        };
+        const cleared = [key,...Object.keys(extra),...(related[key] || [])];
+        setErrors(current=>Object.fromEntries(Object.entries(current).filter(([name])=>!cleared.includes(name.split(".")[0]))));
     };
     const save = async (status) => {
         setBusy(true);
@@ -527,6 +539,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                 v === "" ? null : v,
             ]),
         );
+        if (form.job_type==="Internship") payload.salary_type="Stipend";
         payload.hiring_locations = form.hiring_locations
             .map(({ state, district, location }) => ({ state, district, location }))
             .filter(place => status !== "draft" || Object.values(place).some(value => value?.trim()));
@@ -546,7 +559,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
             setErrors(fields);
             setMessage(fail(e));
             const key = Object.keys(fields)[0];
-            const index = jobSteps.findIndex((x) => x[1].includes(key?.split(".")[0]));
+            const index = jobSteps.findIndex((x) => x[1].includes(key?.split(".")[0].replace(/_format$/,"")));
             if (index >= 0) setStep(index);
             setPreview(false);
         } finally {
@@ -555,19 +568,42 @@ function JobEditor({ data, setData, setError, job, onClose }) {
     };
     const validateStep = (index) => {
         const next = {};
-        jobSteps[index][1].filter(k => !optionalJobFields.includes(k)).forEach(k => {
+        const fields = jobSteps[index][1];
+        fields.filter(k => !optionalJobFields.includes(k)).forEach(k => {
             if (!String(form[k] ?? "").trim()) next[k] = [t("{field} is required before publishing.",{field:t(jobLabels[k])})];
         });
-        if (index === 0) form.hiring_locations.forEach((place, i) => {
+        if (fields.includes("hiring_locations")) form.hiring_locations.forEach((place, i) => {
             Object.entries(hiringLocationLabels).forEach(([key, label]) => {
                 if (!place[key]?.trim()) next[`hiring_locations.${i}.${key}`] = [t("{field} is required before publishing.",{field:t(label)})];
             });
         });
-        if (index === 0 && (!Number.isInteger(Number(form.openings)) || Number(form.openings) < 1 || Number(form.openings) > 100000)) next.openings = ["Enter between 1 and 100,000 openings."];
-        if (index === 0 && form.salary_min !== "" && form.salary_max !== "" && form.salary_max != null && Number(form.salary_max) < Number(form.salary_min)) next.salary_max = ["Maximum salary must be at least the minimum salary."];
+        if (fields.includes("openings") && (!Number.isInteger(Number(form.openings)) || Number(form.openings) < 1 || Number(form.openings) > 100000)) next.openings = ["Enter between 1 and 100,000 openings."];
+        for (const key of fields) {
+            const value = form[key];
+            if (value==null || value==="") continue;
+            if (["salary_min","salary_max","average_incentive"].includes(key) &&
+                (!Number.isInteger(Number(value)) || value<0 || value>4294967295)) next[key]=[t("Enter a whole amount of zero or more.")];
+            if (key==="internship_months" && (!Number.isInteger(Number(value)) || value<1 || value>120))
+                next[key]=[t("Enter a duration from 1 to 120 months.")];
+            if (key==="experience_years" && (value<0.01 || value>80 || !/^\d+(\.\d{1,2})?$/.test(value)))
+                next[key]=[t("Enter 0.01 to 80 years, with up to two decimal places.")];
+            if ((key==="description" && value.length>10000) || (key==="responsibilities" && value.length>5000) ||
+                (["skills","benefits"].includes(key) && value.length>3000)) next[key]=[t("Shorten this text before continuing.")];
+        }
+        if (fields.includes("requirements")) {
+            const req = form.requirements || {};
+            for (const key of ["age_min","age_max","distance"]) {
+                const n = Number(req[key]);
+                if (req[key]!=="" && req[key]!=null && (!Number.isInteger(n) || (key==="distance" ? n<1 || n>10000 : n<18 || n>100)))
+                    next["requirements."+key]=[t(key==="distance" ? "Enter a distance of 1 to 10,000 km." : "Enter an age from 18 to 100.")];
+            }
+            if (req.age_min && req.age_max && Number(req.age_min)>Number(req.age_max))
+                next["requirements.age_max"]=[t("Maximum age must be at least the minimum age.")];
+        }
+        if (fields.includes("salary_max") && form.salary_min !== "" && form.salary_max !== "" && form.salary_max != null && Number(form.salary_max) < Number(form.salary_min)) next.salary_max = [t("Maximum pay must be at least the minimum pay.")];
         const today = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-        if (index === 2) form.screening_questions.forEach((q,i)=>{ if(!q.question.trim()) next[`screening_questions.${i}.question`] = [t("Enter a question or remove this row.")]; });
-        if (index === 2 && form.application_deadline && form.application_deadline < today) next.application_deadline = ["Choose today or a future deadline."];
+        if (fields.includes("screening_questions")) form.screening_questions.forEach((q,i)=>{ if(!q.question.trim()) next[`screening_questions.${i}.question`] = [t("Enter a question or remove this row.")]; });
+        if (fields.includes("application_deadline") && form.application_deadline && form.application_deadline < today) next.application_deadline = ["Choose today or a future deadline."];
         if (Object.keys(next).length) {
             setErrors(next); setMessage(t("Complete the highlighted fields to continue. You can still save a draft.")); setStep(index); setPreview(false);
             requestAnimationFrame(() => document.getElementById(`job-${Object.keys(next)[0]}`)?.focus());
@@ -575,30 +611,52 @@ function JobEditor({ data, setData, setError, job, onClose }) {
         }
         setErrors({}); setMessage(""); return true;
     };
-    const advance = () => { if (validateStep(step)) setStep(s => s + 1); };
+    const goTo = target => {
+        setEditingPreview(false);
+        setMessage("");
+        setErrors({});
+        setStep(Math.min(target,jobSteps.length-1));
+        setPreview(target === jobSteps.length);
+    };
+    const advance = () => {
+        const first = nextStage === jobSteps.length ? 0 : step;
+        for (let i = first; i < nextStage; i++) if (!validateStep(i)) return;
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) goTo(nextStage);
+        else {
+            if (progress.current?.getBoundingClientRect().top < 0) progress.current.scrollIntoView({block:"start"});
+            setChecking(true);
+        }
+    };
     useEffect(() => {
-        if (tabs.current?.getBoundingClientRect().top < 0) tabs.current.scrollIntoView({block:"start"});
-    }, [step,preview]);
+        if (!checking) return;
+        const timer = setTimeout(() => {
+            setChecking(false);
+            goTo(nextStage);
+        }, 650);
+        return () => clearTimeout(timer);
+    }, [checking,nextStage]);
+    const previousStage = useRef(active);
+    useEffect(() => {
+        if (previousStage.current === active) return;
+        previousStage.current = active;
+        progress.current?.focus({preventScroll:true});
+        if (progress.current?.getBoundingClientRect().top < 80) progress.current.scrollIntoView({block:"start"});
+    }, [active]);
     const previewValue = key => {
         const value = form[key];
+        if (key==="night_shift") return value ? t("Yes") : t("No");
+        if (key==="requirements") return <JobPreferences job={form}/>;
+        if (key==="description" || key==="responsibilities") return <JobText text={value} format={form[key+"_format"]}/>;
         if (key === "screening_questions") return value.length ? <ol>{value.map((q,i)=>
             <li key={i}>{q.question} · {q.type === "yes_no" ? t("Yes / No") : q.type === "number" ? t("Number") : t("Short answer")} · {q.required ? t("Required") : t("Optional")}</li>)}</ol> : t("No screening questions");
         if (key === "hiring_locations") return value.length ? <ul>{value.map(place =>
             <li key={place.id}>{formatJobLocation(place,true)}</li>)}</ul> : t("None");
         if (value == null || value === "") return t("Not provided");
         if (key === "benefits") return value.split(/,\s*/).map(item=>benefitChoices.includes(item) ? t(item) : item).join(", ");
-        if (["job_type","salary_type","workplace_type"].includes(key)) return t(value);
-        if (["salary_min","salary_max","openings"].includes(key)) return new Intl.NumberFormat(intlLocale).format(value);
+        if (["job_type","salary_type","workplace_type","education","experience"].includes(key)) return t(value);
+        if (["salary_min","salary_max","openings","average_incentive","internship_months","experience_years"].includes(key)) return new Intl.NumberFormat(intlLocale).format(value);
         if (key === "application_deadline") return new Intl.DateTimeFormat(intlLocale,{dateStyle:"medium",timeZone:"UTC"}).format(new Date(value));
         return value;
-    };
-    const review = () => { for(let i=0;i<jobSteps.length;i++) if(!validateStep(i)) return; setStep(jobSteps.length-1);setPreview(true); };
-    const addLocation = () => {
-        const locations = form.hiring_locations;
-        set("hiring_locations", [...locations, {
-            id: (locations.at(-1)?.id ?? -1) + 1, state: "", district: "", location: "",
-        }]);
-        requestAnimationFrame(()=>document.getElementById(`job-hiring_locations.${locations.length}.state`)?.focus());
     };
     const reuseRole = source => {
         const additions = Object.fromEntries(reusableFields.filter(key=>!form[key] && source[key]).map(key=>[key,source[key]]));
@@ -606,24 +664,17 @@ function JobEditor({ data, setData, setError, job, onClose }) {
         setErrors(current=>Object.fromEntries(Object.entries(current).filter(([key])=>!(key in additions))));
         setMessage("");
     };
-    const industryId = master.industries?.find(item=>item.name === form.industry)?.id;
-    const suggestedSkills = (master.candidate_skills || [])
-        .filter(skill=>industryId && skill.industry_ids?.some(id=>String(id)===String(industryId)))
-        .filter(skill=>!(form.skills || "").toLowerCase().split(/,\s*/).includes(skill.name.toLowerCase()))
-        .slice(0,6);
     const field = (key) => {
-        if (key === "hiring_locations") {
-            return <div className="field-label wide employer-hiring-locations" key={key}>
-                {form.hiring_locations.map((place, index) => <HiringLocationFields
-                    key={place.id} place={place} index={index} states={master.states} busy={busy} errors={errors}
-                    onChange={(name, value) => set(key, form.hiring_locations.map(row => row.id === place.id
-                        ? { ...row, [name]: value, ...(name === "state" ? { district: "" } : {}) }
-                        : row))}
-                    onRemove={() => set(key, form.hiring_locations.filter(row => row.id !== place.id))}
-                />)}
-                {errors[key] && <small className="employer-error" role="alert">{t(errors[key][0])}</small>}
-            </div>;
-        }
+        if (key==="night_shift") return <label className="wide job-night" key={key}>
+            <input type="checkbox" id="job-night_shift" checked={!!form.night_shift} disabled={busy}
+                onChange={event=>set(key,event.target.checked)}/>{t(jobLabels[key])}
+        </label>;
+        if (key==="requirements") return <Requirements key={key} {...{form,set,master,busy,errors}}/>;
+        if (key==="description" || key==="responsibilities") return <JobRichText key={key}
+            name={key} label={t(jobLabels[key])} value={form[key] || ""} format={form[key+"_format"]}
+            placeholder={key==="description" ? t("What will a typical day look like?") : t("List the main tasks for this role")}
+            disabled={busy} error={errors[key] || errors[key+"_format"]}
+            onChange={(text,format)=>set(key,text,{[key+"_format"]:format})}/>;
         if (key === "screening_questions") {
             const update = (index, changes) => set(key, form[key].map((q,i)=>i===index?{...q,...changes}:q));
             return <div className="field-label wide screening-builder" key={key} id="job-screening_questions">
@@ -650,9 +701,9 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                       "Freelance",
                   ]
                 : key === "workplace_type"
-                  ? ["On-site", "Remote", "Hybrid"]
+                  ? ["On-site", "Remote", "Hybrid", "Field Job"]
                   : key === "salary_type"
-                    ? ["Fixed", "Hourly", "Incentive-based", "Negotiable"]
+                    ? ["Fixed", "Incentive-based", "Fixed + incentive", "Hourly", "Negotiable"]
                     : key === "state"
                       ? master.states.map((x) => x.name)
                       : key === "district"
@@ -663,12 +714,14 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                 className={
                     `field-label job-field-${key} ` +
                     ([
+                        "location",
                         "job_type",
                         "workplace_type",
                         "salary_type",
-                        "description",
-                        "responsibilities",
-                        "skills",
+                        "education",
+                        "experience",
+                        "experience_years",
+                        "internship_months",
                         "screening_questions",
                         "benefits",
                     ].includes(key)
@@ -684,32 +737,9 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                     </button>}
                 {key !== "benefits" && <label htmlFor={`job-${key}`}>{t(jobLabels[key])}{!optionalJobFields.includes(key) && <em className="employer-required"> *</em>}</label>}
                 {key === "benefits" ? (
-                    <div className="employer-benefits">
-                        {benefitChoices.map((b) => (
-                            <label key={b}>
-                                <input
-                                    type="checkbox"
-                                    disabled={busy}
-                                    checked={(form.benefits || "")
-                                        .split(/,\s*/)
-                                        .includes(b)}
-                                    onChange={(e) => {
-                                        const values = (form.benefits || "")
-                                            .split(/,\s*/)
-                                            .filter(Boolean);
-                                        set(
-                                            "benefits",
-                                            (e.target.checked
-                                                ? [...values, b]
-                                                : values.filter((x) => x !== b)
-                                            ).join(", "),
-                                        );
-                                    }}
-                                />
-                                {t(b)}{(form.benefits || "").split(/,\s*/).includes(b) ? <X size={14}/> : <Plus size={14}/>}
-                            </label>
-                        ))}
-                    </div>
+                    <Benefits choices={benefitChoices} value={form.benefits} busy={busy} onChange={value=>set(key,value)}/>
+                ) : ["education","experience"].includes(key) ? (
+                    <Qualification name={key} value={form[key]} master={master} busy={busy} onChange={value=>set(key,value)}/>
                 ) : options && ["job_type", "workplace_type", "salary_type"].includes(key) ? (
                     <div className="job-options" role="group" aria-label={t(jobLabels[key])} id={`job-${key}`} tabIndex={-1}>
                         {options.map(option=>{
@@ -756,22 +786,6 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                             <option>{form[key]}</option>
                         )}
                     </SelectOther>
-                ) : [
-                      "description",
-                      "responsibilities",
-                      "skills",
-                      "screening_questions",
-                  ].includes(key) ? (
-                    <textarea
-                        id={`job-${key}`}
-                        disabled={busy}
-                        rows={3}
-                        placeholder={key === "description" ? t("What will a typical day look like?") :
-                            key === "skills" ? t("e.g. Inventory tracking, Excel, team coordination") : t("List the main tasks for this role")}
-                        aria-invalid={!!errors[key]}
-                        value={form[key] || ""}
-                        onChange={(e) => set(key, e.target.value)}
-                    />
                 ) : (
                     <input
                         id={`job-${key}`}
@@ -780,18 +794,20 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                             key === "application_deadline"
                                 ? "date"
                                 : [
-                                        "openings",
+                                        "average_incentive","experience_years","internship_months",
                                         "salary_min",
                                         "salary_max",
                                     ].includes(key)
                                   ? "number"
                                   : "text"
                         }
-                        placeholder={key === "department" ? t("e.g. Operations") :
-                            key === "salary_min" ? t("e.g. 15,000") : key === "salary_max" ? t("e.g. 25,000") :
+                        step={key==="experience_years" ? 0.01 : undefined}
+                        placeholder={key==="internship_months" ? t("e.g. 6") : key==="experience_years" ? t("e.g. 2.5") :
+                            key==="average_incentive" ? t("e.g. 5,000") : key==="department" ? t("e.g. Operations") :
+                            key === "salary_min" ? t(form.salary_type==="Hourly"?"e.g. 150":"e.g. 15,000") : key === "salary_max" ? t(form.salary_type==="Hourly"?"e.g. 250":"e.g. 25,000") :
                             t("Enter {field}",{field:t(jobLabels[key]).toLowerCase()})}
                         aria-invalid={!!errors[key]}
-                        min={key === "openings" ? 1 : 0}
+                        min={key==="internship_months" ? 1 : key==="experience_years" ? 0.01 : key==="application_deadline" ? undefined : 0}
                         value={form[key] ?? ""}
                         onChange={(e) => set(key, e.target.value)}
                     />
@@ -802,18 +818,9 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                         {t("In {days} days",{days})}
                     </button>)}
                 </div>}
-                {key === "skills" && suggestedSkills.length > 0 && <div className="employer-suggestions">
-                    {suggestedSkills.map(skill=><button key={skill.id} type="button" disabled={busy}
-                        onClick={()=>set(key,[form.skills?.trim(),skill.name].filter(Boolean).join(", "))}>
-                        <Plus size={13}/>{t(skill.name)}
-                    </button>)}
-                </div>}
-                {["education","experience"].includes(key) && <div className="employer-suggestions">
-                    {(key === "education" ? ["10th pass","12th pass","ITI","Diploma","Graduate"] :
-                        ["Fresher","Experienced","Fresher or experienced"]).map(option=>
-                        <button type="button" key={option} disabled={busy} aria-pressed={form[key]===option}
-                            onClick={()=>set(key,option)}>{form[key]===option && <Check size={13}/>}{t(option)}</button>)}
-                </div>}
+                {key==="workplace_type" && form.workplace_type==="Field Job" && <small className="job-field-help">
+                    <MapPin size={14}/>{t("Candidates work mainly in the field, with occasional time in the office.")}
+                </small>}
                 {errors[key] && (
                     <small className="field-error">{t(errors[key][0])}</small>
                 )}
@@ -823,161 +830,138 @@ function JobEditor({ data, setData, setError, job, onClose }) {
     return (
         <div className="employer-live job-compose">
             <PageHead title={preview ? t("Job preview") : job ? t("Edit job requirement") : t("Create job requirement")}>
-                <WorkspaceAction icon={Layers3} variant="secondary" disabled={busy} onClick={()=>setTemplatesOpen(true)}>{t("Use a template")}</WorkspaceAction>
+                <WorkspaceAction icon={Layers3} variant="secondary" disabled={busy || checking} onClick={()=>setTemplatesOpen(true)}>{t("Use a template")}</WorkspaceAction>
             </PageHead>
             <JobCompany employer={data.employer}/>
-            <Modal open={templatesOpen} onClose={()=>setTemplatesOpen(false)} title={t("Use a template")} sub={t("Choose a role or reuse a saved job. Check the details before publishing.")}><label className="field-label">{t("Search templates")}<input placeholder={t("Search by job title")} value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)}/></label><div className="employer-template-grid">{[...roleTemplates,...data.jobs.map(j=>({...j,templateSource:'Your saved requirement'}))].filter(t=>t.title.toLowerCase().includes(templateQuery.toLowerCase())).map((item,i)=><button key={`${item.id || item.title}-${i}`} onClick={()=>{setForm({...jobEmpty,industry:data.employer.industry,state:data.employer.state,district:data.employer.district,...Object.fromEntries(Object.keys(jobEmpty).filter(k=>!["status","application_deadline"].includes(k)&&item[k]!=null).map(k=>[k,item[k]])),hiring_locations:editableHiringLocations(item.hiring_locations)});setTemplatesOpen(false);setErrors({});setMessage("");setStep(0);setPreview(false);}}><small>{t(item.templateSource || 'Role starter')}</small><b>{item.title}</b><span>{item.department || t('Review and adapt to your role')} →</span></button>)}</div>{![...roleTemplates,...data.jobs].some(t=>t.title.toLowerCase().includes(templateQuery.toLowerCase()))&&<p>{t("No templates match. Try another role title.")}</p>}</Modal>
+            <Modal open={templatesOpen} onClose={()=>setTemplatesOpen(false)} title={t("Use a template")} sub={t("Choose a role or reuse a saved job. Check the details before publishing.")}><label className="field-label">{t("Search templates")}<input placeholder={t("Search by job title")} value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)}/></label><div className="employer-template-grid">{[...roleTemplates,...data.jobs.map(j=>({...j,templateSource:'Your saved requirement'}))].filter(t=>t.title.toLowerCase().includes(templateQuery.toLowerCase())).map((item,i)=><button key={`${item.id || item.title}-${i}`} onClick={()=>{setForm({...jobEmpty,industry:data.employer.industry,state:data.employer.state,district:data.employer.district,...Object.fromEntries(Object.keys(jobEmpty).filter(k=>!["status","application_deadline"].includes(k)&&item[k]!=null).map(k=>[k,item[k]])),hiring_locations:editableHiringLocations(item.hiring_locations)});setTemplatesOpen(false);goTo(0);}}><small>{t(item.templateSource || 'Role starter')}</small><b>{item.title}</b><span>{item.department || t('Review and adapt to your role')} →</span></button>)}</div>{![...roleTemplates,...data.jobs].some(t=>t.title.toLowerCase().includes(templateQuery.toLowerCase()))&&<p>{t("No templates match. Try another role title.")}</p>}</Modal>
             <section className="panel employer-job-editor employer-guided-editor">
-                <div className="employer-step-tabs" ref={tabs}>
-                    {[...jobSteps,["Job preview"]].map(([title], i) => {
-                        const active = preview ? jobSteps.length : step;
-                        const Icon = stepIcons[i];
-                        return (
-                        <button
-                            type="button"
-                            disabled={busy}
-                            aria-current={i === active ? "step" : undefined}
-                            key={title}
-                            className={i === active ? "active" : ""}
-                            onClick={() => {
-                                if (i === jobSteps.length) return review();
-                                setStep(i);
-                                setPreview(false);
-                            }}
-                        >
-                            <span className="employer-step-icon">{preview && i < active ? <Check aria-hidden="true"/> : <Icon aria-hidden="true" />}</span><span className="employer-step-copy"><small>{t("Step {number}",{number:i+1})}</small><b>{t(title)}</b></span>
-                        </button>
-                    ); })}
-                </div>
-                {(message || masterError) && (
-                    <p role="alert" className="employer-error">
-                        {message || masterError}
-                    </p>
-                )}
-                {errors.status && (
-                    <p role="alert" className="employer-error">
-                        {errors.status[0]}
-                    </p>
-                )}
-                {preview ? (
-                    <div className="employer-job-preview">
-                        <h2>{form.title || t("Untitled job")}</h2>
-                        {jobSteps.map(([title,keys],i)=>
-                            <details className="employer-preview-section" key={title} open>
-                                <summary>
-                                    <ChevronDown size={18}/><h3>{t(title)}</h3>
-                                    <WorkspaceAction variant="secondary" icon={Pencil} disabled={busy}
-                                        aria-label={t("Edit {section}",{section:t(title)})}
-                                        onClick={event=>{event.preventDefault();setStep(i);setPreview(false);}}>{t("Edit")}</WorkspaceAction>
-                                </summary>
-                                <dl>{keys.filter(key=>key!=="title").map(key=>
-                                    <div key={key}>
-                                        <dt>{t(jobLabels[key])}</dt>
-                                        <dd>{previewValue(key)}</dd>
-                                    </div>)}</dl>
-                            </details>)}
+                <div className="job-progress" ref={progress} tabIndex={-1}>
+                    <div role="status">
+                        <span className="job-spark"><Sparkles size={20} aria-hidden="true"/></span>
+                        <div>
+                            <small>{t("Step {current} of {total}", {current:active+1,total:stages.length})}</small>
+                            <h2>{t(stages[active])}</h2>
+                        </div>
+                        {!preview && <span className="job-next">{t("Up next · {section}", {section:t(stages[nextStage])})}</span>}
                     </div>
-                ) : (
-                    <>
-                        {step === 0 && <JobTitle form={form} set={set} jobs={data.jobs} error={errors.title} busy={busy} reuse={reuseRole}/>}
-                        <div className="employer-section-stack">
-                            {jobSections[step].map(([Icon,heading,keys],index)=>
-                                <section className="employer-editor-section" key={heading} aria-labelledby={`job-section-${step}-${index}`}>
-                                    <header>
-                                        <span className="employer-section-icon"><Icon aria-hidden="true"/></span>
-                                        <h4 id={`job-section-${step}-${index}`}>{t(heading)}</h4>
-                                        {keys.includes("workplace_type") && <button type="button" className="job-add-location"
-                                            disabled={busy} onClick={addLocation}><Plus size={15}/>{t("Add hiring location")}</button>}
-                                        {keys.includes("screening_questions") && <small>{form.screening_questions.length} / 20</small>}
-                                    </header>
-                                    <div className="employer-fields">{keys.map(field)}
-                                        {keys.includes("application_deadline") && <div className="wide">
-                                            <WalkInDetails {...{form,set,busy}}/>
-                                        </div>}
-                                        {keys.includes("workplace_type") && form.location?.trim() && <a className="text-link wide" target="_blank" rel="noopener noreferrer"
+                    <div className="job-track">
+                        {stages.map((title,i)=><button type="button" key={title} disabled={busy || checking || i > active}
+                            aria-current={i === active ? "step" : undefined} aria-label={t(title)} title={t(title)}
+                            onClick={()=>goTo(i)}/>)}
+                    </div>
+                </div>
+                {checking && <div className="job-check" role="status"><CircleCheck size={20}/>{t("Step complete. Preparing {section}…",{section:t(stages[nextStage])})}</div>}
+                <div className="job-stage" key={active} inert={checking ? "" : undefined}>
+                    {(message || masterError) && (
+                        <p role="alert" className="employer-error">
+                            {message || masterError}
+                        </p>
+                    )}
+                    {errors.status && (
+                        <p role="alert" className="employer-error">
+                            {errors.status[0]}
+                        </p>
+                    )}
+                    {preview ? (
+                        <div className="employer-job-preview">
+                            <h2>{form.title || t("Untitled job")}</h2>
+                            {jobSteps.map(([title,keys],i)=>
+                                <details className="employer-preview-section" key={title} open>
+                                    <summary>
+                                        <ChevronDown size={18}/><h3>{t(title)}</h3>
+                                        <WorkspaceAction variant="secondary" icon={Pencil} disabled={busy}
+                                            aria-label={t("Edit {section}",{section:t(title)})}
+                                            onClick={event=>{event.preventDefault();goTo(i);setEditingPreview(true);}}>{t("Edit")}</WorkspaceAction>
+                                    </summary>
+                                    <dl>{keys.filter(key=>key!=="title" && (key!=="requirements" || Object.values(form.requirements || {}).some(Boolean)) && (key!=="skills" || form.skills)).map(key=>
+                                        <div key={key}>
+                                            <dt>{t(jobLabels[key])}</dt>
+                                            <dd>{previewValue(key)}</dd>
+                                        </div>)}</dl>
+                                </details>)}
+                        </div>
+                    ) : (
+                        <>
+                            {step === 0 && <JobTitle form={form} set={set} jobs={data.jobs} error={errors.title} busy={busy} reuse={reuseRole}/>}
+                            <section className="employer-editor-section">
+                                <div className="employer-fields">
+                                    {keys.filter(key=>!["title","hiring_locations","benefits","screening_questions","skills"].includes(key)).map(field)}
+                                    {keys.includes("location") && <>
+                                        {form.location?.trim() && <a className="text-link wide" target="_blank" rel="noopener noreferrer"
                                             href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent([form.location,form.district,form.state,"India"].filter(Boolean).join(", "))}>
                                             <MapPin size={15}/>{t("Check address on Google Maps")}</a>}
-                                    </div>
-                                </section>)}
-                            {step === 0 && (form.hiring_locations.length > 0 || errors.hiring_locations) && field("hiring_locations")}
-                            {step === 0 && <>
-                                <section className="employer-editor-section">
-                                    <header><span className="employer-section-icon"><Wallet size={18}/></span><h4>{t("Salary")}</h4></header>
-                                    <div className="employer-fields">
-                                        {["salary_type","salary_min","salary_max"].map(field)}
-                                        {[form.salary_min,form.salary_max].every(v=>v!=="" && v!=null && Number(v)>=0) &&
+                                        <Locations places={form.hiring_locations} states={master.states} busy={busy} errors={errors}
+                                            onChange={value=>set("hiring_locations",value)}/>
+                                    </>}
+                                    {keys.includes("benefits") && <>
+                                        {keys.includes("salary_max") && [form.salary_min,form.salary_max].every(v=>v!=="" && v!=null && Number(v)>=0) &&
                                             Number(form.salary_max)>=Number(form.salary_min) &&
                                             <output className="wide job-pay-summary">{t(form.salary_type)} · ₹{previewValue("salary_min")} – ₹{previewValue("salary_max")}</output>}
-                                    </div>
-                                </section>
-                                <section className="employer-editor-section">
-                                    <header><span className="employer-section-icon"><Gift size={18}/></span><h4>{t("Benefits")}</h4></header>
-                                    <div className="employer-fields">{field("benefits")}</div>
-                                </section>
-                            </>}
-                        </div>
-                    </>
-                )}
-                <footer className="employer-form-footer">
-                    <button
-                        className="btn ghost"
-                        disabled={busy}
-                        onClick={() => save("draft")}
-                    >
-                        <FileText aria-hidden="true" />{busy ? t("Saving…") : t("Save draft")}
-                    </button>
-                    <div>
-                        {onClose && (
-                            <button
-                                className="btn ghost"
-                                onClick={onClose}
-                                disabled={busy}
-                            >{t("Cancel")}</button>
-                        )}
-                        {step > 0 && !preview && (
-                            <button
-                                className="btn ghost"
-                                disabled={busy}
-                                onClick={() => setStep((s) => s - 1)}
-                            >
-                                <ChevronLeft aria-hidden="true" />{t("Back")}</button>
-                        )}
-                        {step < jobSteps.length - 1 && !preview ? (
-                            <button
-                                className="btn primary"
-                                disabled={busy}
-                                onClick={advance}
-                            >{t("Continue")}<ArrowRight aria-hidden="true" />
-                            </button>
-                        ) : !preview ? (
-                            <button
-                                className="btn primary"
-                                disabled={busy}
-                                onClick={review}
-                            >
-                                {t("Preview job")}<ArrowRight aria-hidden="true" />
-                            </button>
-                        ) : (
-                            <>
+                                        <h4 className="wide">{t("Benefits")}</h4>
+                                        {field("benefits")}
+                                    </>}
+                                    {keys.includes("screening_questions") && <>
+                                        <div className="wide"><WalkInDetails {...{form,set,busy}}/></div>
+                                        <h4 className="wide">{t("Screening questions")} · {form.screening_questions.length} / 20</h4>
+                                        {field("screening_questions")}
+                                    </>}
+                                </div>
+                            </section>
+                        </>
+                    )}
+                    <footer className="employer-form-footer">
+                        <button
+                            className="btn ghost"
+                            disabled={busy}
+                            onClick={() => save("draft")}
+                        >
+                            <FileText aria-hidden="true" />{busy ? t("Saving…") : t("Save draft")}
+                        </button>
+                        <div>
+                            {onClose && (
+                                <button
+                                    className="btn ghost"
+                                    onClick={onClose}
+                                    disabled={busy}
+                                >{t("Cancel")}</button>
+                            )}
+                            {step > 0 && !preview && (
                                 <button
                                     className="btn ghost"
                                     disabled={busy}
-                                    onClick={() => setPreview(false)}
-                                >{t("Edit")}</button>
+                                    onClick={() => goTo(step-1)}
+                                >
+                                    <ChevronLeft aria-hidden="true" />{t("Back")}</button>
+                            )}
+                            {!preview ? (
                                 <button
                                     className="btn primary"
-                                    disabled={
-                                        busy ||
-                                        data.employer.status !== "verified"
-                                    }
-                                    onClick={() => save("active")}
-                                >
-                                    {busy ? t("Saving…") : t("Publish job")}
+                                    disabled={busy}
+                                    onClick={advance}
+                                >{nextStage === jobSteps.length ? t("Preview job") : t("Continue")}<ArrowRight aria-hidden="true" />
                                 </button>
-                            </>
-                        )}
-                    </div>
-                </footer>
+                            ) : (
+                                <>
+                                    <button
+                                        className="btn ghost"
+                                        disabled={busy}
+                                        onClick={() => setPreview(false)}
+                                    >{t("Edit")}</button>
+                                    <button
+                                        className="btn primary"
+                                        disabled={
+                                            busy ||
+                                            data.employer.status !== "verified"
+                                        }
+                                        onClick={() => save("active")}
+                                    >
+                                        {busy ? t("Saving…") : t("Publish job")}
+                                    </button>
+                                </>
+                            )}
+                        </div>
+                    </footer>
+                </div>
             </section>
         </div>
     );

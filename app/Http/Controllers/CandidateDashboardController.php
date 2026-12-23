@@ -41,7 +41,7 @@ class CandidateDashboardController extends Controller
         foreach ($pool->cursor() as $job) {
             if ($eligibility->matches($job, $candidate)) {
                 $jobs[] = [
-                    ...collect((array) $job)->only(['id', 'title', 'district', 'state', 'salary_min', 'salary_max', 'salary_type', 'job_type', 'application_deadline'])->all(),
+                    ...collect((array) $job)->only(['id', 'title', 'district', 'state', 'salary_min', 'salary_max', 'average_incentive', 'salary_type', 'job_type', 'application_deadline'])->all(),
                     'hiring_locations' => JobLocations::additional($job),
                 ];
                 if (count($jobs) === 3) break;

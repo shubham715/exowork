@@ -333,3 +333,12 @@
   .candidate-dashboard .candidate-welcome h1 { font-size: 16px; }
   .candidate-dashboard .candidate-alert h2 { font-size: 16px; }
 }
+.role-shell.employer .role-sidebar nav a .company-verification-icon {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--color-danger);
+}
+
+.role-shell.employer .role-sidebar nav a .company-verification-icon[data-verified="true"] {
+  color: var(--color-success);
+}

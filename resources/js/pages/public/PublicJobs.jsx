@@ -109,8 +109,8 @@ export default function PublicJobs() {
         const locations = live ? formatJobLocations(job) || 'Location not provided' : `${job.city}, India`;
         const jobType = live ? job.job_type : 'Full-time';
         const workplace = live ? job.workplace_type : job.workplace;
-        const pay = live ? money(job) : `₹${job.salary.toLocaleString('en-IN')} – ₹${(job.salary+6000).toLocaleString('en-IN')}`;
-        const payPeriod = live ? ((job.salary_min || job.salary_max) && job.salary_type) : 'per month';
+        const pay = live ? money(job,t) : `₹${job.salary.toLocaleString('en-IN')} – ₹${(job.salary+6000).toLocaleString('en-IN')}`;
+        const payPeriod = live ? ([job.salary_min,job.salary_max,job.average_incentive].some(n=>n!=null) ? (job.salary_type==='Hourly'?'Hourly':job.salary_type==='Stipend'?'Monthly stipend':'Monthly') : '') : 'per month';
         return <article className="live-opportunity public-job-row" key={job.id}>
         <span className="live-opportunity-icon"><BriefcaseBusiness size={24}/></span>
         <div className="public-job-content"><span className="op-industry">{job.industry}</span><h3>{job.title}</h3><div className="public-company" aria-label={t("Company name hidden. Log in to view.")}><Building2 size={14}/><span aria-hidden="true">{t("Company name hidden")}</span><LockKeyhole size={12}/></div><div className="public-job-facts"><span><MapPin size={14}/>{locations}</span>{jobType&&<span><Clock3 size={14}/>{t(jobType)}</span>}{workplace&&<span><Building2 size={14}/>{t(workplace)}</span>}{job.experience&&<span>{t(job.experience)}</span>}</div><div className="public-mobile-pay">{pay} {payPeriod&&<small>{t(payPeriod)}</small>}</div><div className="public-mobile-tags">{workplace&&<span><Building2 size={13}/>{t(workplace)}</span>}{jobType&&<span><Clock3 size={13}/>{t(jobType)}</span>}{job.experience&&<span>{t(job.experience)}</span>}</div>{!live&&<div className="op-skills">{job.skills.map(skill=><span key={skill}>{skill}</span>)}</div>}</div>

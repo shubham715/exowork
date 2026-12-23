@@ -1,3 +1,4 @@
+import {jobPreferences,JobPreferences,JobText} from '../../components/JobTerms.jsx';
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import { formatJobLocations } from '../../features/jobLocations.mjs';
 import React, { useId, useState } from 'react';
@@ -7,7 +8,12 @@ import { Modal } from '../../components/UI.jsx';
 import './live-opportunities.css';
 import './job-details-dialog.css';
 
-export const money = job => job.salary_min || job.salary_max ? `₹${Number(job.salary_min || job.salary_max).toLocaleString('en-IN')}${job.salary_max && job.salary_min ? ` – ₹${Number(job.salary_max).toLocaleString('en-IN')}` : ''}` : 'Salary negotiable';
+export function money(job,t = (value,params)=>value.replace('{amount}',params?.amount ?? '')) {
+    const amount = value=>'₹'+Number(value).toLocaleString('en-IN');
+    const base = [job.salary_min,job.salary_max].filter(n=>n!=null && n!=='').map(amount).join(' – ');
+    const bonus = job.average_incentive!=null ? t('Avg. incentive {amount}',{amount:amount(job.average_incentive)}) : '';
+    return [base,bonus].filter(Boolean).join(' + ') || t('Salary negotiable');
+}
 export const skills = job => String(job.skills || '').split(/[,\n]/).map(s=>s.trim()).filter(Boolean);
 function JobActions({job, onApply, disabled}) {
     const {t, intlLocale} = useTranslation();
@@ -27,15 +33,23 @@ function JobActions({job, onApply, disabled}) {
 function JobDescription({job}) {
     const {t} = useTranslation();
     const sections = [
-        ['About the role', job.description],
-        ['What you’ll do', job.responsibilities],
+        ['About the role', job.description,job.description_format],
+        ['What you’ll do', job.responsibilities,job.responsibilities_format],
         ['Benefits and support', job.benefits],
     ];
     const jobSkills = [...new Set(skills(job))];
     return <>
-        {sections.filter(([,value])=>value).map(([title,value])=>
-            <section className="op-detail-section" key={title}><h3>{t(title)}</h3><p>{value}</p></section>
+        {sections.filter(([,value])=>value).map(([title,value,format])=>
+            <section className="op-detail-section" key={title}><h3>{t(title)}</h3><JobText text={value} format={format}/></section>
         )}
+        {Boolean(job.night_shift || job.internship_months || job.experience_years || Object.keys(jobPreferences(job)).length) &&
+            <section className="op-detail-section">
+                <h3>{t('Additional requirements')}</h3>
+                {!!job.night_shift && <p>{t('This is a night shift job')}</p>}
+                {!!job.internship_months && <p>{t('Internship duration (months)')} · {job.internship_months}</p>}
+                {!!job.experience_years && <p>{t('Minimum experience (years)')} · {Number(job.experience_years)}</p>}
+                <JobPreferences job={job}/>
+            </section>}
         {jobSkills.length > 0 && <section className="op-detail-section">
             <h3>{t('Skills for this role')}</h3>
             <div className="op-skills">{jobSkills.map(skill=><span key={skill}>{skill}</span>)}</div>
@@ -74,11 +88,10 @@ export function DialogDetails({job}) {
 
 export function JobPay({job}) {
     const {t} = useTranslation();
-    const hasPay = Boolean(job.salary_min || job.salary_max);
-    const period = ['monthly', 'fixed'].includes(String(job.salary_type || 'Monthly').toLowerCase())
-        ? t('month') : t(job.salary_type);
+    const hasPay = [job.salary_min,job.salary_max,job.average_incentive].some(n=>n!=null && n!=='');
+    const period = job.salary_type==='Hourly' ? t('hour') : job.salary_type==='Stipend' ? t('Monthly stipend') : t('month');
     return <div className="listing-pay">
-        <strong>{hasPay ? money(job) : t('Salary negotiable')}</strong>
+        <strong>{money(job,t)}</strong>
         {hasPay && <span> / {period}</span>}
     </div>;
 }
@@ -86,7 +99,7 @@ export function JobPay({job}) {
 export function JobDetails({ job, onApply, disabled = false }) {
     const {t} = useTranslation();
     return <>
-        <div className="op-detail-banner"><span className="live-opportunity-icon"><BriefcaseBusiness/></span><div><span className="op-verified"><BadgeCheck size={15}/>{t("Verified employer")}</span><p>{job.industry || t("Career opportunity")}</p></div><div className="op-detail-pay"><strong>{money(job)}</strong><span>{job.salary_type || t("Monthly")}</span></div></div>
+        <div className="op-detail-banner"><span className="live-opportunity-icon"><BriefcaseBusiness/></span><div><span className="op-verified"><BadgeCheck size={15}/>{t("Verified employer")}</span><p>{job.industry || t("Career opportunity")}</p></div><div className="op-detail-pay"><JobPay job={job}/></div></div>
         <div className="op-detail-facts">{[[MapPin,'Hiring locations',formatJobLocations(job, true)],[Clock3,'Employment',job.job_type],[Building2,'Workplace',job.workplace_type],[GraduationCap,'Education',job.education],[BriefcaseBusiness,'Experience',job.experience],[Users,'Openings',job.openings]].map(([Icon,label,value])=><div key={label}><Icon size={18}/><div><small>{label}</small><strong>{value || t("Not specified")}</strong></div></div>)}</div>
         <JobDescription job={job}/>
         <JobActions job={job} onApply={onApply} disabled={disabled}/>

@@ -14,7 +14,6 @@ const contact = {id:'contact', title:'Primary contact', icon:UserRound, keys:pro
 const address = {id:'address', title:'Office address', icon:MapPin, keys:['state','district','pincode','address']};
 const verification = {id:'verification', title:'Verification', icon:ShieldCheck, keys:['gstin','document']};
 const profileSections = [company, contact, address, verification];
-const onboardingSections = [verification, company, address, contact];
 
 function ReviewNotice({employer, startEdit, uploading}) {
     const {t} = useTranslation();
@@ -32,6 +31,7 @@ function ReviewNotice({employer, startEdit, uploading}) {
             {employer.review_remarks && <p>{t('Review remarks: ')}{employer.review_remarks}</p>}
             {incomplete ? <p>{incomplete === company ? t('Fill in the missing company details.') : t('Complete your office address.')}</p> :
                 rejected && <p>{t('Edit the relevant section below and save your changes for review.')}</p>}
+            {!approved && <p>{t('Publishing requires approval.')}</p>}
         </div>
         {incomplete ? <Action disabled={uploading} icon={Pencil} onClick={()=>startEdit(incomplete)}>{t('Complete profile')}</Action> :
             !rejected && <Action icon={Plus} to="/employer/jobs/new">{approved ? t('Post a new job') : t('Create job draft')}</Action>}
@@ -51,13 +51,12 @@ function Detail({value}) {
     </>;
 }
 
-export default function CompanyOverview({employer, onboarding, edit, section, busy, saved, error, save, masterError, onPhoto, children}) {
+export default function CompanyOverview({employer, edit, section, busy, saved, error, save, masterError, onPhoto, children}) {
     const {t} = useTranslation();
     const picker = useRef(null);
     const [uploading, setUploading] = useState(false);
     const [notice, setNotice] = useState('');
     const [photoError, setPhotoError] = useState('');
-    const sections = onboarding ? onboardingSections : profileSections;
     const startEdit = group => {
         setNotice('');
         setPhotoError('');
@@ -89,8 +88,8 @@ export default function CompanyOverview({employer, onboarding, edit, section, bu
     };
     const verified = employer.status === 'verified';
     return <div className="employer-live company-overview">
-        <PageHead title={onboarding ? t('Company verification') : t('Company profile')}>
-            {onboarding ? <Action variant="secondary" icon={Building2} to="/employer/company">{t('Company profile')}</Action> : <ProfilePassword modal/>}
+        <PageHead title={t('Company Profile')}>
+            <ProfilePassword modal/>
         </PageHead>
         <section className="company-cover">
             <div className="company-picture">
@@ -108,11 +107,11 @@ export default function CompanyOverview({employer, onboarding, edit, section, bu
             </div>
             <Status tone={employer.status}>{verified ? 'Verified' : employer.status === 'rejected' ? 'Review required' : 'Pending verification'}</Status>
         </section>
-        {onboarding && <ReviewNotice {...{employer,startEdit,uploading}}/>}
+        <ReviewNotice {...{employer,startEdit,uploading}}/>
         {(photoError || (!section && error)) && <p role="alert" className="employer-error">{t(photoError || error)}</p>}
         {(notice || saved) && <p role="status" className="employer-success">{saved ? t('Company details saved.') : t(notice)}</p>}
         <div className="company-cards">
-            {sections.map(group=>{
+            {profileSections.map(group=>{
                 const {title,icon:Icon,keys,extra=[]} = group;
                 return <section className="panel" key={group.id} data-section={group.id}>
                 <header>
@@ -129,10 +128,6 @@ export default function CompanyOverview({employer, onboarding, edit, section, bu
                         </dd>
                     </div>)}
                 </dl>
-                {!onboarding && group===verification && !verified && <p className="company-review">
-                    {t('Save drafts while EXOWORK reviews your company documents. Publishing requires approval.')}
-                    {employer.review_remarks && <strong>{t('Review remarks: ')}{employer.review_remarks}</strong>}
-                </p>}
             </section>})}
         </div>
         <Modal open={!!section} className={'company-dialog company-dialog-'+section?.id}

@@ -32,8 +32,6 @@
 .company-cards dt,.company-cards dd span {color:#667085;font-size:13px}
 .company-cards dd {font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;margin:3px 0 0}
 .company-cards dd a {display:inline-flex;gap:6px;align-items:center}
-.company-review {margin:0 20px 18px;background:#fff6e3;color:#854c09;padding:12px;border-radius:10px}
-.company-review strong {display:block;overflow-wrap:anywhere}
 .company-next {display:flex;align-items:center;gap:14px;margin-top:16px;padding:14px 20px;border-radius:16px;background:#edf1ff;color:#1f396b;overflow-wrap:anywhere}
 .company-next>svg,.company-next .btn {flex:none}
 .company-next>div {flex:1;min-width:0}

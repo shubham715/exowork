@@ -20,6 +20,7 @@
     },
     "dependencies": {
         "date-fns": "^4.4.0",
+        "quill": "^2.0.3",
         "react-datepicker": "^9.1.0",
         "react-select": "^5.10.2"
     }

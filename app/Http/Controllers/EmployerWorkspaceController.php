@@ -123,6 +123,7 @@ class EmployerWorkspaceController extends Controller
             ->groupBy('job_post_id')->get()->keyBy('job_post_id');
         foreach ($jobs as $job) {
             $job->hiring_locations = \App\Services\JobLocations::additional($job);
+            $job->requirements = json_decode($job->requirements ?? '{}') ?: (object) [];
             $job->screening_questions = \App\Services\ScreeningQuestions::normalize($job->screening_questions);
             $job->views_count = (int) ($engagement->get($job->id)->impressions ?? 0);
             $job->clicks_count = (int) ($engagement->get($job->id)->clicks ?? 0);
@@ -198,6 +199,21 @@ class EmployerWorkspaceController extends Controller
         $e=$this->employer($request);
         $old=$id?DB::table('job_posts')->where('employer_id',$e->id)->whereNull('deleted_at')->find($id):null; if($id)abort_unless($old,404);
         $publish=$request->input('status')==='active'; $required=$publish?'required':'nullable';
+        $internship = $request->input('job_type') === 'Internship';
+        $experienced = $request->input('experience') === 'Experienced';
+        $pay = $internship ? 'Stipend' : $request->input('salary_type');
+        $range = in_array($pay, ['Fixed', 'Hourly'], true);
+        $incentive = in_array($pay, ['Incentive-based', 'Fixed + incentive'], true);
+        $amount = ['integer', 'min:0', 'max:4294967295'];
+        $request->merge([
+            'salary_type' => $pay,
+            'salary_min' => $range || in_array($pay, ['Fixed + incentive', 'Stipend'], true) ? $request->input('salary_min') : null,
+            'salary_max' => $range ? $request->input('salary_max') : null,
+            'average_incentive' => $incentive ? $request->input('average_incentive') : null,
+            'internship_months' => $internship ? $request->input('internship_months') : null,
+            'experience_years' => $experienced ? $request->input('experience_years') : null,
+            'night_shift' => in_array($request->input('job_type'), ['Full-Time', 'Part-Time'], true) ? $request->input('night_shift', false) : false,
+        ]);
         $data=$request->validate([
             'title'=>['required','string','max:255'],'status'=>['required',Rule::in(['draft','active','paused','filled','closed'])],
             'description'=>[$required,'string','max:10000'],'industry'=>[$required,'string','max:80'],
@@ -208,18 +224,37 @@ class EmployerWorkspaceController extends Controller
             'hiring_locations.*.district'=>[$required,'string','max:80'],
             'hiring_locations.*.location'=>[$required,'string','max:255'],
             'openings'=>['required','integer','min:1','max:100000'],
-            'salary_min'=>['nullable','integer','min:0'],'salary_max'=>['nullable','integer','min:0','gte:salary_min'],
+            'salary_min'=>[$range || $internship || $pay === 'Fixed + incentive' ? $required : 'nullable', ...$amount],
+            'salary_max'=>[$range ? $required : 'nullable', ...$amount, ...($request->filled('salary_min') ? ['gte:salary_min'] : [])],
+            'average_incentive'=>[$incentive ? $required : 'nullable', ...$amount],
+            'night_shift'=>['boolean'],
+            'internship_months'=>[$internship ? $required : 'nullable','integer','between:1,120'],
+            'experience_years'=>[$experienced ? $required : 'nullable','numeric','decimal:0,2','between:0.01,80'],
+            'requirements'=>['nullable','array:industry,degree,gender,age_min,age_max,distance,languages,assets'],
+            'requirements.industry'=>['nullable','string','max:1000'],
+            'requirements.degree'=>['nullable','string','max:500'],
+            'requirements.gender'=>['nullable',Rule::in(['Any','Female','Male'])],
+            'requirements.age_min'=>['nullable','integer','between:18,100'],
+            'requirements.age_max'=>['nullable','integer','between:18,100',...($request->filled('requirements.age_min') ? ['gte:requirements.age_min'] : [])],
+            'requirements.distance'=>['nullable','integer','between:1,10000'],
+            'requirements.languages'=>['nullable','string','max:1000'],
+            'requirements.assets'=>['nullable','string','max:1000'],
+            'description_format'=>['nullable','string','json','max:300000'],
+            'responsibilities_format'=>['nullable','string','json','max:300000'],
             'department'=>[$required,'string','max:100'],'job_type'=>[$required,Rule::in(['Full-Time','Part-Time','Contract','Internship','Freelance'])],
-            'workplace_type'=>[$required,Rule::in(['On-site','Remote','Hybrid'])],
+            'workplace_type'=>[$required,Rule::in(['On-site','Remote','Hybrid','Field Job'])],
             'education'=>[$required,'string','max:255'],'experience'=>[$required,'string','max:255'],
-            'salary_type'=>[$required,Rule::in(['Fixed','Hourly','Incentive-based','Negotiable'])],
-            'responsibilities'=>[$required,'string','max:5000'],'skills'=>[$required,'string','max:3000'],
+            'salary_type'=>[$required,Rule::in($internship ? ['Stipend'] : ['Fixed','Hourly','Incentive-based','Fixed + incentive','Negotiable'])],
+            'responsibilities'=>[$required,'string','max:5000'],'skills'=>['nullable','string','max:3000'],
             'benefits'=>['nullable','string','max:3000'],'screening_questions'=>['nullable', is_string($request->input('screening_questions')) ? 'string' : 'array', is_string($request->input('screening_questions')) ? 'max:3000' : 'max:20'],
             'screening_questions.*.question'=>['required','string','max:500'],
             'screening_questions.*.required'=>['required','boolean'],
             'screening_questions.*.type'=>['required',Rule::in(['text','yes_no','number'])],
             'application_deadline'=>[$required,'date',...($publish?['after_or_equal:'.now('Asia/Kolkata')->toDateString()]:[])],
         ]);
+        if (array_key_exists('requirements', $data)) {
+            $data['requirements'] = json_encode((object) array_filter($data['requirements'] ?? [], fn ($value) => $value !== null), JSON_THROW_ON_ERROR);
+        }
         $data['screening_questions'] = json_encode(\App\Services\ScreeningQuestions::normalize($data['screening_questions'] ?? []));
         if (array_key_exists('hiring_locations', $data)) {
             $data['hiring_locations'] = json_encode($data['hiring_locations'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);

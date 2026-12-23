@@ -18,17 +18,19 @@ function render(page,fixture=data,path='/employer/dashboard'){
 }
 test('dashboard exposes useful hiring tasks without claiming pending verification is approved',()=>{const html=render('dashboard');assert.match(html,/Jobs and hiring/);assert.match(html,/Next interviews/);assert.match(html,/Pending company verification/);assert.doesNotMatch(html,/Company verified/);});
 
-test('onboarding keeps each editor closed and shows the next verification action',()=>{
+test('company profile combines profile details and the next verification action',()=>{
  const employer={...data.employer,legal_name:'Fixture',industry:'Retail',description:'Example',address:'Test',state:'Rajasthan',district:'Jaipur',pincode:'302001'};
- const incomplete=render('onboarding');
+ const incomplete=render('company');
+ assert.match(incomplete,/>Company Profile<\/h1>/);
+ for(const section of ['company','contact','address','verification']) assert.ok(incomplete.includes('data-section="'+section+'"'));
  assert.match(incomplete,/Complete profile/);
  assert.match(incomplete,/Upload document/);
  assert.doesNotMatch(incomplete,/company-edit|<textarea/);
- assert.match(render('onboarding',{...data,employer}),/Create job draft/);
- const rejected=render('onboarding',{...data,employer:{...employer,status:'rejected',review_remarks:'Replace proof'}});
+ assert.match(render('company',{...data,employer}),/Create job draft/);
+ const rejected=render('company',{...data,employer:{...employer,status:'rejected',review_remarks:'Replace proof'}});
  assert.match(rejected,/Replace proof/);
  assert.doesNotMatch(rejected,/Post a new job/);
- assert.match(render('onboarding',{...data,employer:{...employer,status:'verified'}}),/Post a new job/);
+ assert.match(render('company',{...data,employer:{...employer,status:'verified'}}),/Post a new job/);
 });
 
 test('dashboard separates profile completeness from the approval decision',()=>{
@@ -57,20 +59,35 @@ test('dashboard excludes drafts from posting statistics and links to job creatio
  assert.match(html,/View stats/);
 });
 
-test('job creation starts with a dedicated title prompt, icon options and pay details',()=>{
+test('job creation starts with a dedicated title prompt, icon options and only role fields',()=>{
  const html=render('jobs/new',data,'/employer/jobs/new');
  assert.match(html,/What role are you hiring for/);
  assert.equal((html.match(/id="job-title"/g)||[]).length,1);
  assert.ok(html.indexOf('id="job-title"') < html.indexOf('id="job-department"'));
  assert.match(html,/id="job-job_type"[^]*?<svg[^]*?Full-Time/);
- assert.match(html,/id="job-salary_min"/);
+ assert.doesNotMatch(html,/id="job-(salary_min|location|skills|description|application_deadline)"/);
+ assert.match(html,/Step 1 of 7/);
+ assert.match(html,/Up next · Workplace/);
  assert.match(html,/Job preview/);
+});
+
+test('night shifts and internship duration are specific to the job type',()=>{
+ const start = job_type=>render('jobs/new',data,{pathname:'/employer/jobs/new',state:{template:{job_type}}});
+ for (const type of ['Full-Time','Part-Time']) {
+   const html = start(type);
+   assert.match(html,/id="job-night_shift"/);
+   assert.doesNotMatch(html,/id="job-internship_months"/);
+ }
+ const html = start('Internship');
+ assert.match(html,/id="job-internship_months"/);
+ assert.doesNotMatch(html,/id="job-night_shift"/);
+ assert.match(html,/Stipend &amp; benefits/);
 });
 
 test('job editor keeps the review note with the employer and leaves draft saving available',()=>{
  const employer={...data.employer,status:'rejected',review_remarks:'Correct the email address',photo_url:'/example.png'};
  const html=render('jobs/new',{...data,employer},'/employer/jobs/new');
- assert.match(html,/class="job-company"[^]*?Review required[^]*?Correct the email address[^]*?href="\/employer\/onboarding"/);
+ assert.match(html,/class="job-company"[^]*?Review required[^]*?Correct the email address[^]*?href="\/employer\/company"/);
  assert.equal(html.split('Correct the email address').length,2);
  assert.match(html,/src="\/example.png"/);
  assert.match(html,/Save draft/);

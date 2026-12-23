@@ -31,7 +31,7 @@ function VerificationRoadmap({employer}) {
                 {!approved && <> {t('Publishing requires approval.')}</>}
                 {rejected && employer.review_remarks && <p>{employer.review_remarks}</p>}
             </div>
-            <WorkspaceAction variant="secondary" to="/employer/onboarding" endIcon={ArrowRight}>
+            <WorkspaceAction variant="secondary" to="/employer/company" endIcon={ArrowRight}>
                 {rejected ? t('Review changes') : complete ? t('View profile') : t('Complete profile')}
             </WorkspaceAction>
         </div>}

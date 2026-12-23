@@ -76,7 +76,7 @@ class HomepageDiscoveryController extends Controller
                 $q->whereRaw($data['experience']==='fresher' ? $fresher : 'NOT '.$fresher);
             });
         }
-        $jobs = $query->orderByDesc('j.created_at')->orderByDesc('j.id')->select(['j.id','j.title','e.name as company','j.location','j.district','j.state','j.experience','j.salary_min','j.salary_max','j.salary_type','j.job_type','j.workplace_type','j.hiring_locations','j.industry','j.openings'])->paginate(9);
+        $jobs = $query->orderByDesc('j.created_at')->orderByDesc('j.id')->select(['j.id','j.title','e.name as company','j.location','j.district','j.state','j.experience','j.salary_min','j.salary_max','j.salary_type','j.average_incentive','j.job_type','j.workplace_type','j.hiring_locations','j.industry','j.openings'])->paginate(9);
         return response()->json($jobs->through(function ($job) {
             $job->hiring_locations = JobLocations::additional($job);
             return $job;

@@ -11,7 +11,8 @@ class OpenJobs
         'j.id', 'j.title', 'j.description', 'j.district', 'j.state', 'j.salary_min',
         'j.salary_max', 'j.salary_type', 'j.job_type', 'j.workplace_type', 'j.industry',
         'j.responsibilities', 'j.benefits', 'j.location', 'j.published_at', 'j.openings',
-        'j.education', 'j.skills', 'j.experience', 'j.application_deadline', 'j.hiring_locations',
+        'j.night_shift', 'j.internship_months', 'j.experience_years', 'j.average_incentive',
+        'j.requirements', 'j.description_format', 'j.responsibilities_format', 'j.education', 'j.skills', 'j.experience', 'j.application_deadline', 'j.hiring_locations',
     ];
 
     public static function query(): Builder

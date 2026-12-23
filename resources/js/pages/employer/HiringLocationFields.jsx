@@ -1,6 +1,5 @@
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import React from 'react';
-import { X } from 'lucide-react';
 import SelectOther from '../../components/SelectOther.jsx';
 import JobAddressInput from './JobAddressInput.jsx';
 import { useEmployerDistricts } from './EmployerRegistration.jsx';
@@ -11,7 +10,7 @@ export const hiringLocationLabels = {
     location: 'Office address / location',
 };
 
-export default function HiringLocationFields({ place, index, states, busy, errors, onChange, onRemove }) {
+export default function HiringLocationFields({ place, index, states, busy, errors, onChange }) {
     const {t} = useTranslation();
     const { districts, districtError } = useEmployerDistricts(states, place.state);
 
@@ -42,8 +41,5 @@ export default function HiringLocationFields({ place, index, states, busy, error
             })}
         </div>
         {districtError && <small className="employer-error" role="alert">{districtError}</small>}
-        <button className="btn ghost" type="button" onClick={onRemove} aria-label={t("Remove additional hiring location {number}",{number:index+1})}>
-            <X size={16} aria-hidden="true" />{t("Remove location")}
-        </button>
     </fieldset>;
 }

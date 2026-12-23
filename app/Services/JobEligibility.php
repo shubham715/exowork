@@ -12,7 +12,7 @@ class JobEligibility
         $normal = fn ($value) => mb_strtolower(trim((string) $value));
         $education = $normal(CandidateImportNormalizer::qualification((string)$job->education));
         $qualification = $normal(CandidateImportNormalizer::qualification((string)$candidate->qualification));
-        if ($education && $education !== 'any' && (!$qualification || !str_contains($education, $qualification))) return false;
+        if ($education && !in_array($education, ['any','no minimum qualification'], true) && (!$qualification || !str_contains($education, $qualification))) return false;
         $experience = $normal($job->experience);
         if ($experience && !str_contains($experience, $normal($candidate->experience_type))) return false;
         $skills = array_filter(array_map($normal, preg_split('/[,;\n]+/', (string) $job->skills)));
@@ -37,6 +37,6 @@ class JobEligibility
             }
             if (!$matched) return false;
         }
-        return !$job->salary_max || $candidate->expected_monthly_salary <= $job->salary_max;
+        return ($job->salary_type ?? null) === 'Hourly' || !$job->salary_max || $candidate->expected_monthly_salary <= $job->salary_max;
     }
 }

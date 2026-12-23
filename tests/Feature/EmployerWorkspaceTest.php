@@ -103,6 +103,31 @@ class EmployerWorkspaceTest extends TestCase {
   $this->postJson("/candidate-api/jobs/$id/share", ['emails'=>$recipients])->assertNotFound();
  }
 
+ public function test_job_terms_follow_type_and_survive_editing_and_public_preview(): void
+ {
+  $this->register();
+  DB::table('employers')->update(['status'=>'verified']);
+  $job = [...$this->job(), 'status'=>'active', 'night_shift'=>true, 'experience'=>'Experienced',
+    'workplace_type'=>'Field Job', 'salary_type'=>'Fixed + incentive', 'requirements'=>['languages'=>'Hindi, English','age_min'=>20,'age_max'=>40],
+    'description_format'=>json_encode([['insert'=>"Operate machines.\n",'attributes'=>['italic'=>true]]])];
+  $this->postJson('/employer-api/jobs',$job)->assertJsonValidationErrors(['experience_years','average_incentive']);
+  $job = [...$job,'experience_years'=>2.5,'average_incentive'=>3000];
+  $this->postJson('/employer-api/jobs',$job)->assertOk()->assertJsonPath('jobs.0.requirements.languages','Hindi, English')
+      ->assertJsonPath('jobs.0.salary_max',null)->assertJsonPath('jobs.0.average_incentive',3000);
+  $id = DB::table('job_posts')->value('id');
+  $this->getJson("/public-api/jobs/$id")->assertOk()->assertJsonPath('job.description_format',$job['description_format'])
+      ->assertJsonPath('job.average_incentive',3000);
+  $url="/employer-api/jobs/$id";
+  $this->putJson($url,[...$job,'job_type'=>'Internship'])->assertJsonValidationErrors('internship_months');
+  $this->putJson($url,[...$job,'job_type'=>'Internship','internship_months'=>6,'experience'=>'Fresher'])
+      ->assertOk()->assertJsonPath('jobs.0.salary_type','Stipend')->assertJsonPath('jobs.0.experience_years',null)
+      ->assertJsonPath('jobs.0.internship_months',6)->assertJsonPath('jobs.0.average_incentive',null);
+  $this->putJson($url,[...$job,'salary_type'=>'Hourly','salary_min'=>250,'salary_max'=>150])->assertJsonValidationErrors('salary_max');
+  $this->putJson($url,[...$job,'salary_type'=>'Incentive-based'])->assertOk()->assertJsonPath('jobs.0.salary_min',null);
+  $this->putJson($url,[...$job,'salary_type'=>'Negotiable'])->assertOk()->assertJsonPath('jobs.0.salary_min',null)
+      ->assertJsonPath('jobs.0.salary_max',null)->assertJsonPath('jobs.0.average_incentive',null);
+ }
+
  public function test_additional_hiring_locations_and_separate_benefits_survive_draft_and_publish(): void
  {
   $this->register();
