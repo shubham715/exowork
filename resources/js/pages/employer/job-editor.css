@@ -22,27 +22,97 @@
 .job-compose .employer-step-tabs button {padding:8px 12px;min-height:54px}
 .job-compose .employer-step-tabs button:not(.active):hover {background:#f4f6fa}
 .job-compose .employer-section-stack,.job-compose .employer-job-preview {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
-.job-compose .employer-editor-section {min-width:0}
+.job-compose .employer-editor-section {min-width:0;align-self:stretch}
 .job-compose .employer-editor-section>header {background:white;padding:12px 18px;gap:10px}
 .job-compose .employer-editor-section header small {margin-left:auto}
 .job-compose .employer-editor-section:nth-child(2) .employer-section-icon {background:#f2ecff;color:#7846c6}
 .job-compose .employer-section-icon {width:34px;height:34px;flex-basis:34px}
 .job-compose .employer-guided-editor .employer-editor-section .employer-fields {padding:16px 18px;margin:0;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .job-compose .field-label {min-width:0}
+.job-title-block {
+    background:white;border:1px solid var(--color-border,#e4e7ec);border-radius:14px;
+    padding:16px 18px;margin-bottom:14px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);
+}
+.job-title-block>label {font:600 18px/1.4 Manrope,sans-serif;color:var(--color-heading)}
+.job-title-input {position:relative}
+.job-title-input>svg {position:absolute;left:15px;top:50%;transform:translateY(-50%);color:var(--color-primary-600);pointer-events:none}
+.job-compose .job-title-input input {
+    width:100%;min-height:48px;border:1px solid #d0d5dd;border-radius:9px;
+    padding:11px 14px 11px 44px;font:500 16px/1.4 var(--font-body);color:var(--color-heading);
+}
+.job-compose #job-title:focus {outline:none;border-color:var(--color-primary-600);box-shadow:inset 0 0 0 1px var(--color-primary-600)}
+.job-compose .job-title-input input[aria-invalid=true] {border-color:var(--color-danger)}
+.job-title-picks,.job-opening-row {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.job-title-picks span {color:#667085;font-size:13px}
+.job-title-picks button,.job-opening-row>button {
+    border:0;background:#f2f5fa;color:#344054;padding:6px 10px;border-radius:8px;
+    font:500 13px/1.4 var(--font-body);cursor:pointer;overflow-wrap:anywhere;
+}
+.job-title-picks button:hover,.job-opening-row>button:is(:hover,[aria-pressed=true]) {color:var(--color-primary-600);background:var(--color-primary-050)}
+.job-title-block .job-add-location {justify-self:start;margin:0}
+.job-compose .job-field-openings {grid-column:1/-1}
+.job-compose .job-field-location {display:block}
+.job-copy-address {float:right;display:inline-flex;align-items:center;gap:4px;background:none;border:none;color:var(--color-primary-600);padding:0 0 0 6px;font:500 13px/20px var(--font-body);cursor:pointer}
+.job-copy-address:hover {text-decoration:underline}
+.job-openings {display:flex;align-items:center;border:1px solid #d0d5dd;border-radius:8px;padding:4px;height:46px}
+.job-openings button {display:grid;place-items:center;background:#edf1ff;color:var(--color-primary-600);border:none;border-radius:6px;width:32px;height:32px;cursor:pointer}
+.job-openings button:disabled {opacity:.5}
+.job-compose .employer-fields .job-openings input#job-openings {
+    padding:4px;min-height:32px;width:68px;appearance:textfield;text-align:center;box-shadow:none;border:none;margin:0;
+}
+.job-openings input::-webkit-inner-spin-button,.job-openings input::-webkit-outer-spin-button {appearance:none}
+.job-openings:has(input:focus) {border-color:var(--color-primary-600);box-shadow:inset 0 0 0 1px var(--color-primary-600)}
 .job-compose :is(.job-field-location,.job-field-education,.job-field-experience,.job-field-application_deadline) {grid-column:1/-1}
-.job-compose .employer-choice-group {gap:6px;flex-wrap:wrap}
-.job-compose .employer-choice-group button {padding:8px 10px;min-height:40px}
-.job-compose .employer-benefits {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:none;border:none;padding:0;margin:0}
-.job-compose .employer-benefits label {display:flex;align-items:center;gap:9px;padding:10px;border:1px solid #e4e7ec;border-radius:10px;cursor:pointer}
-.job-compose .employer-benefits label:has(:checked) {background:#edf1ff;border-color:#315be8}
-.job-compose .employer-benefits input {flex:none;margin:0}
+.job-compose .employer-fields :is(input:not([type=checkbox]),select,textarea,.industry-trigger):focus {
+    outline:none;
+    border-color:var(--color-primary-600);
+    box-shadow:inset 0 0 0 1px var(--color-primary-600);
+}
+.job-options {display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.job-options button,.job-add-location {
+    display:inline-flex;align-items:center;justify-content:center;gap:5px;
+    padding:5px 8px;min-height:32px;border:none;border-radius:7px;
+    font:500 13px/1.35 var(--font-body);background:#f2f5fa;color:#475467;cursor:pointer;
+}
+.job-options button svg,.job-add-location svg {flex:none}
+.job-options button:hover,.job-add-location:hover {background:var(--color-primary-050);color:var(--color-primary-600)}
+.job-options button[aria-pressed=true] {background:var(--color-primary-600);color:white}
+.job-add-location {margin-left:auto;color:var(--color-primary-600);background:transparent}
+.job-compose .employer-hiring-locations {grid-column:1/-1}
+.job-compose .employer-hiring-location {background:white;padding:16px;border-radius:14px}
+@media(pointer:coarse) {
+    .job-options button,.job-add-location {min-height:40px}
+}
+.job-compose .employer-benefits {display:flex;flex-wrap:wrap;gap:7px;background:none;border:none;padding:0;margin:0}
+.job-compose .employer-benefits label {position:relative;display:flex;align-items:center;gap:6px;padding:7px 10px;border:0;background:#f2f5fa;border-radius:18px;cursor:pointer;font-size:13px}
+.job-compose .employer-benefits label:has(:checked) {background:#edf1ff;color:#315be8}
+.job-compose .employer-benefits label:focus-within {outline:2px solid var(--color-primary-600)}
+.job-compose .employer-benefits input {position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.job-pay-summary {padding:10px 14px;border-radius:9px;background:#edf1ff;color:#1f396b;font-weight:600}
+.job-compose .employer-fields a.text-link {display:flex;align-items:center;gap:6px}
+.job-compose #job-walk-in {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.job-compose #job-walk-in .wide {grid-column:1/-1}
+.job-compose #job-walk-in label {display:grid;gap:6px;min-width:0}
+.job-compose .employer-job-preview {grid-template-columns:minmax(0,1fr);padding:0;background:none;border:0}
+.job-compose .employer-preview-section summary {display:flex;align-items:center;gap:10px;padding:10px 18px;cursor:pointer;list-style:none}
+.job-compose .employer-preview-section summary svg {color:var(--color-primary-600)}
+.job-compose .employer-preview-section:not([open]) summary>svg {transform:rotate(-90deg)}
+.job-compose .employer-preview-section summary .btn {margin-left:auto}
+.job-compose .employer-preview-section[open] summary {border-bottom:1px solid #e4e7ec}
+.job-compose .employer-preview-section summary h3 {margin:0}
 .job-compose .employer-guided-editor .employer-form-footer {margin-top:14px;min-height:64px;padding:10px 16px;flex-wrap:wrap;gap:8px}
 .job-compose .employer-form-footer>div {flex-wrap:wrap;gap:8px}
 .job-compose .employer-job-preview>h2 {grid-column:1/-1;margin:0;overflow-wrap:anywhere;font-family:Manrope,sans-serif}
 .job-compose .employer-guided-editor .employer-form-footer {position:static}
 .job-compose .employer-preview-section {margin:0;background:white;overflow-wrap:anywhere}
-.job-compose .employer-preview-section dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 18px;gap:14px}
-.job-compose .employer-preview-section dl>div {display:block;padding:0;border:0}
+.job-compose .employer-suggestions button {display:inline-flex;align-items:center;gap:4px;min-height:32px;border:0;border-radius:16px;padding:6px 10px;background:#f2f5fa;font-size:13px}
+.job-compose .employer-suggestions button:is(:hover,[aria-pressed=true]) {color:var(--color-primary-600);background:var(--color-primary-050)}
+.job-compose .employer-preview-section dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 18px;gap:12px 22px;margin:0}
+.job-compose .employer-preview-section dl>div {display:block;padding:0;border:0;margin:0}
+@container job (min-width:901px) {
+    .job-compose .employer-preview-section dl>div {display:grid;grid-template-columns:35% minmax(0,1fr);gap:12px}
+    .job-compose .employer-preview-section dl dd {margin:0}
+}
 .job-compose .employer-preview-section dd {margin:4px 0 0;white-space:pre-wrap}
 .job-compose .employer-preview-section :is(ul,ol) {padding-left:18px}
 @container job (max-width:900px) {
@@ -62,8 +132,12 @@
     .job-compose .employer-form-footer>div {width:auto;margin-left:auto}
 }
 @container job (max-width:480px) {
+    .job-title-block {padding:14px}
+    .job-title-picks button:nth-of-type(n+3) {display:none}
+    .job-title-picks span {display:none}
     .job-compose .employer-guided-editor .employer-editor-section .employer-fields,.job-compose .employer-preview-section dl {grid-template-columns:minmax(0,1fr)}
-    .job-compose .employer-choice-group button {flex:1 0 auto;max-width:100%}
+    .job-compose .employer-editor-section>header {padding:12px 14px;gap:6px;flex-wrap:wrap}
+    .job-compose .job-add-location {padding-inline:3px}
     .job-compose .employer-benefits label {padding:8px;overflow-wrap:anywhere}
     .job-compose .employer-guided-editor .employer-editor-section .employer-fields {padding:14px}
     .job-compose .employer-form-footer .btn svg {display:none}

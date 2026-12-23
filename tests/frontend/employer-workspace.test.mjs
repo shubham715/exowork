@@ -57,6 +57,16 @@ test('dashboard excludes drafts from posting statistics and links to job creatio
  assert.match(html,/View stats/);
 });
 
+test('job creation starts with a dedicated title prompt, icon options and pay details',()=>{
+ const html=render('jobs/new',data,'/employer/jobs/new');
+ assert.match(html,/What role are you hiring for/);
+ assert.equal((html.match(/id="job-title"/g)||[]).length,1);
+ assert.ok(html.indexOf('id="job-title"') < html.indexOf('id="job-department"'));
+ assert.match(html,/id="job-job_type"[^]*?<svg[^]*?Full-Time/);
+ assert.match(html,/id="job-salary_min"/);
+ assert.match(html,/Job preview/);
+});
+
 test('job editor keeps the review note with the employer and leaves draft saving available',()=>{
  const employer={...data.employer,status:'rejected',review_remarks:'Correct the email address',photo_url:'/example.png'};
  const html=render('jobs/new',{...data,employer},'/employer/jobs/new');
