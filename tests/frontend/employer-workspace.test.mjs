@@ -18,6 +18,32 @@ function render(page,fixture=data,path='/employer/dashboard'){
 }
 test('dashboard exposes useful hiring tasks without claiming pending verification is approved',()=>{const html=render('dashboard');assert.match(html,/Jobs and hiring/);assert.match(html,/Next interviews/);assert.match(html,/Pending company verification/);assert.doesNotMatch(html,/Company verified/);});
 
+test('dashboard separates profile completeness from the approval decision',()=>{
+ const employer={...data.employer,legal_name:'Fixture',industry:'Retail',description:'Example',address:'Test',state:'Rajasthan',district:'Jaipur',pincode:'302001'};
+ assert.match(render('dashboard'),/Profile incomplete/);
+ const pending=render('dashboard',{...data,employer});
+ assert.match(pending,/Profile complete/);
+ assert.match(pending,/Pending company verification/);
+ const rejected=render('dashboard',{...data,employer:{...employer,status:'rejected',review_remarks:'Correct the address'}});
+ assert.match(rejected,/Changes requested/);
+ assert.match(rejected,/Correct the address/);
+ assert.doesNotMatch(rejected,/Company verified/);
+ const approved=render('dashboard',{...data,employer:{...employer,status:'verified'}});
+ assert.match(approved,/Company verified/);
+ assert.doesNotMatch(approved,/Publishing requires approval/);
+});
+
+test('dashboard excludes drafts from posting statistics and links to job creation',()=>{
+ const jobs=['published','paused','draft'].map((status,id)=>({id,title:'Test role',status,openings:4,applications_count:3}));
+ const html=render('dashboard',{...data,jobs});
+ for(const [label,count] of [['Posted jobs',2],['Active jobs',1],['Active openings',4],['Applications',6]]){
+   assert.ok(html.includes('<label>'+label+'</label><strong>'+count+'</strong>'));
+ }
+ assert.match(html,/Post a new job/);
+ assert.match(html,/Continue draft/);
+ assert.match(html,/View stats/);
+});
+
 test('approved employer can create a job without an approval warning',()=>{const html=render('jobs/new',{...data,employer:{...data.employer,status:'verified'}},'/employer/jobs/new');assert.match(html,/Create job requirement/);assert.match(html,/>Verified</);assert.doesNotMatch(html,/Approval needed to publish|Pending verification|Company approval is required/);});
 
 test('pending employer still sees the publishing approval requirement',()=>{const html=render('jobs/new',data,'/employer/jobs/new');assert.match(html,/Pending verification/);assert.match(html,/Approval needed to publish/);});

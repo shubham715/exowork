@@ -1,3 +1,4 @@
+import IndustryPicker from './IndustryPicker.jsx';
 import ProfilePassword from '../../components/ProfilePassword.jsx';
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
@@ -20,10 +21,12 @@ import {
     csrf,
 } from "./EmployerRegistration.jsx";
 import "./employer.css";
+import HiringDashboard from './HiringDashboard.jsx';
+import { WorkspaceAction } from '../../components/WorkspaceUI.jsx';
 import PostedJobs from './PostedJobs.jsx';
 import HiringLocationFields, { hiringLocationLabels } from './HiringLocationFields.jsx';
 import { formatJobLocation } from '../../features/jobLocations.mjs';
-import { HiringOverview, HiringTable } from "./HiringWorkbench.jsx";
+import { HiringTable } from "./HiringWorkbench.jsx";
 
 const jobEmpty = {
     title: "",
@@ -213,21 +216,20 @@ export default function EmployerWorkspace({ page = "dashboard" }) {
                 }
                 sub={page === "talent" ? t("Track candidates by job, from shortlist to joining.") : page === "jobs" ? t("Manage your vacancies, review hiring progress and invite eligible candidates.") : `${data.employer.name} · ${data.employer.code}`}
             >
-                {page === "interviews" ? <Link className="btn primary" to="/employer/talent"><CalendarDays size={16}/>{t("Schedule interviews")}</Link> : <details className="employer-post-menu"><summary className="btn primary"><Plus />{t("Post a job ")}<span aria-hidden="true">⌄</span></summary><div><Link to="/employer/jobs/new"><b>{t("Start a new requirement")}</b><span>{t("Enter your role and hiring needs")}</span></Link><Link to="/employer/jobs/new" state={{openTemplates:true}}><b>{t("Use a role template")}</b><span>{t("Start with role details or reuse a saved job")}</span></Link></div></details>}
+                {page === "dashboard" ? <>
+                    <WorkspaceAction variant="secondary" icon={Layers3} to="/employer/jobs/new" state={{openTemplates:true}}>{t("Use a role template")}</WorkspaceAction>
+                    <WorkspaceAction icon={Plus} to="/employer/jobs/new">{t("Post a new job")}</WorkspaceAction>
+                </> : page === "interviews" ? <Link className="btn primary" to="/employer/talent"><CalendarDays size={16}/>{t("Schedule interviews")}</Link> : <details className="employer-post-menu"><summary className="btn primary"><Plus />{t("Post a job ")}<span aria-hidden="true">⌄</span></summary><div><Link to="/employer/jobs/new"><b>{t("Start a new requirement")}</b><span>{t("Enter your role and hiring needs")}</span></Link><Link to="/employer/jobs/new" state={{openTemplates:true}}><b>{t("Use a role template")}</b><span>{t("Start with role details or reuse a saved job")}</span></Link></div></details>}
             </PageHead>}
             {state.error && (
                 <p className="employer-error" role="alert">
                     {state.error}
                 </p>
             )}
-            <Verification employer={data.employer} />
-            {page === "dashboard" && <div className="employer-hiring-strip"><Link to="/employer/jobs">{data.summary.active_jobs} active jobs</Link><Link to="/employer/jobs?status=draft">{data.summary.draft_jobs} drafts</Link><Link to="/employer/talent">{data.summary.candidates} candidates in your pool</Link><Link to="/employer/interviews">{data.summary.interviews} scheduled interviews</Link><Link to="/employer/joining">{data.summary.joined}{t(" joined")}</Link></div>}
-            {["dashboard", "jobs"].includes(page) ? (
-                <PostedJobs {...state} />
-            ) : (
-                <HiringTable key={page} page={page} data={data} />
-            )}
-            {page === "dashboard" && <HiringOverview data={data} compact />}
+            {page === "dashboard" ? <HiringDashboard data={data}/> : <>
+                <Verification employer={data.employer} />
+                {page === "jobs" ? <PostedJobs {...state} /> : <HiringTable key={page} page={page} data={data} />}
+            </>}
         </div>
     );
 }
@@ -505,9 +507,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                       ? master.states.map((x) => x.name)
                       : key === "district"
                         ? districts.map((x) => x.name)
-                        : key === "industry"
-                          ? master.industries.map((x) => x.name)
-                          : null;
+                        : null;
         return (
             <div
                 className={
@@ -527,7 +527,7 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                 }
                 key={key}
             >
-                <label htmlFor={key === "benefits" ? undefined : `job-${key}`}>{jobLabels[key]}{!optionalJobFields.includes(key) && <em className="employer-required"> *</em>}</label>
+                <label htmlFor={key === "benefits" ? undefined : `job-${key}`}>{t(jobLabels[key])}{!optionalJobFields.includes(key) && <em className="employer-required"> *</em>}</label>
                 {key === "benefits" ? (
                     <div className="employer-benefits">
                         {benefitChoices.map((b) => (
@@ -557,8 +557,11 @@ function JobEditor({ data, setData, setError, job, onClose }) {
                     </div>
                 ) : options && ["job_type", "workplace_type", "salary_type"].includes(key) ? (
                     <div className="employer-choice-group" role="group" aria-label={jobLabels[key]} id={`job-${key}`} tabIndex={-1}>{options.map(option=><button type="button" key={option} disabled={busy} aria-pressed={form[key]===option} className={form[key]===option?"selected":""} onClick={()=>set(key,option)}>{form[key]===option && <Check aria-hidden="true"/>}{option}</button>)}</div>
+                ) : key === "industry" ? (
+                    <IndustryPicker id="job-industry" disabled={busy} aria-invalid={!!errors[key]} options={master.industries}
+                        value={form.industry || ""} onChange={event=>set(key,event.target.value)}/>
                 ) : options ? (
-                    <SelectOther allowOther={["state", "district", "industry"].includes(key)}
+                    <SelectOther allowOther={["state", "district"].includes(key)}
                         id={`job-${key}`}
                         disabled={busy || (key === "district" && !form.state)}
                         aria-invalid={!!errors[key]}

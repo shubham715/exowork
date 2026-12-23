@@ -8,35 +8,10 @@ import WhatsAppMessage from '../../components/WhatsAppMessage.jsx';
 import CandidatePool from './CandidatePool.jsx';
 import { WorkspaceStats } from '../../components/WorkspaceUI.jsx';
 import { InterviewSelection, attendanceLabel } from './InterviewPipeline.jsx';
-import {parseTimestamp,upcomingInterviews,screeningAnswers} from './employer-workflow-utils.mjs';
+import {parseTimestamp,screeningAnswers} from './employer-workflow-utils.mjs';
 
 export const formatSchedule = value => value ? parseTimestamp(value).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Not scheduled';
 export const csvCell = value => '"'+String(value ?? '').replace(/^[\s]*[=+@-]/, "'").replaceAll('"','""')+'"';
-
-export function HiringOverview({ data, compact = false }) {
-    const upcoming = upcomingInterviews(data.interviews);
-    const cards = [
-        ['Active jobs', data.summary.active_jobs, 'View hiring requirements', 'jobs'],
-        ['Drafts to complete', data.summary.draft_jobs, 'Continue a saved requirement', 'jobs?status=draft'],
-        ['Candidates in your pool', data.summary.candidates, 'Review your candidate pool', 'talent'],
-        ['Scheduled interviews', upcoming.length, 'View interview schedule', 'interviews'],
-    ];
-    return <>
-        {!compact && <div className="employer-metrics">{cards.map(([label, count, detail, route]) => <Link key={label} to={`/employer/${route}`}><span>{label}</span><strong>{count}</strong><small>{detail} →</small></Link>)}</div>}
-        <div className="employer-work-grid">
-            <Panel title="Hiring priorities" sub="Keep your next hiring action in view.">
-                <div className="employer-priorities">
-                    {data.employer.status !== 'verified' && <Link to="/employer/onboarding"><b>Complete company verification</b><span>Review your company details and approval status →</span></Link>}
-                    <Link to="/employer/jobs?status=draft"><b>{data.summary.draft_jobs} job drafts</b><span>Complete requirements and preview before publishing →</span></Link>
-                    <Link to="/employer/joining"><b>{data.placements.filter(r => !r.joined_on && ['selected','joining_pending'].includes(r.status)).length} candidates awaiting joining</b><span>Track staff-confirmed outcomes and joining dates →</span></Link>
-                </div>
-            </Panel>
-            <Panel title="Next interviews" sub="Interview times shown in India Standard Time." action={<Link className="text-link" to="/employer/interviews">View all →</Link>}>
-                {upcoming.length ? upcoming.slice(0,3).map(r => <div className="employer-agenda" key={r.id}><div><b>{r.first_name} {r.last_name}</b><p>{r.title}</p><small>{formatSchedule(r.scheduled_at)} · {r.mode || 'Mode pending'}</small></div><Status tone={r.status}>{r.status}</Status></div>) : <div className="employer-quiet"><b>No interviews scheduled</b><p>EXOWORK will release candidate details here once interviews are scheduled.</p></div>}
-            </Panel>
-        </div>
-    </>;
-}
 
 export function HiringTable({ page, data }) {
     return page === 'talent' ? <CandidatePool data={data}/> : <HiringRecords page={page} data={data}/>;

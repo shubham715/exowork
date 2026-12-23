@@ -1,3 +1,4 @@
+import IndustryPicker from './IndustryPicker.jsx';
 import {LanguageSelector, useTranslation} from '../../i18n/LocaleProvider.jsx';
 import useRegistrationDraft from '../../features/auth/useRegistrationDraft.js';
 import {publicAuthError, publicAuthFields} from '../../features/auth/publicAuthError.js';
@@ -322,10 +323,13 @@ export function EmployerFields({
     master,
     districts,
     existingDocument,
+    children,
+    optionalKeys = optionalEmployerFields,
 }) {
     const {t} = useTranslation();
     return (
         <div className="employer-fields">
+            {children}
             {keys.map((key) => {
                 if (key === "document")
                     return (
@@ -338,16 +342,9 @@ export function EmployerFields({
                         />
                     );
 
-                const options =
-                    key === "industry"
-                        ? master.industries
-                        : key === "state"
-                          ? master.states
-                          : key === "district"
-                            ? districts
-                            : null;
+                const options = key === "state" ? master.states : key === "district" ? districts : null;
 
-                const optional = optionalEmployerFields.has(key),
+                const optional = optionalKeys.has(key),
                     error = errors[key],
                     errorId = `employer-${key}-error`;
 
@@ -387,7 +384,9 @@ export function EmployerFields({
                             )}
                         </span>
 
-                        {options ? (
+                        {key === "industry" ? (
+                            <IndustryPicker {...props} options={master.industries}/>
+                        ) : options ? (
                             <SelectOther
                                 {...props}
                                 disabled={key === "district" && !data.state}
@@ -481,6 +480,7 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
         legal_name: "",
         email: "",
         phone: verifiedPhone,
+        industry: "",
         password: "",
         terms_accepted: false,
         privacy_accepted: false,
@@ -571,7 +571,7 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                 type={type}
                 placeholder={t(hint)}
                 readOnly={key==="phone"&&!!verifiedPhone}
-                value={data[key]}
+                value={key === "phone" && verifiedPhone ? verifiedPhone : data[key]}
                 onChange={(e) => set(key, e.target.value)}
                 required={required}
                 autoComplete={
@@ -668,6 +668,7 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                                 "email",
                                 "Enter your work email address",
                             )}
+                            {field("phone", verifiedPhone ? "Verified mobile number" : "Mobile number", "tel", "10-digit mobile number", !!verifiedPhone)}
                             <div className="employer-signup-password">
                                 {field(
                                     "password",
@@ -688,32 +689,14 @@ export default function EmployerRegistration({verifiedPhone="",verificationToken
                                 </button>
                             </div>
                         </div>
-                        {!verifiedPhone && <details className="employer-signup-optional" open={errors.phone ? true : undefined}>
-                            <summary>{t("Add a contact mobile ")}<span>{t("(optional)")}</span>
-                            </summary>
-                            <p>{t("Use it to log in or reach your hiring contact. You can add it later.")}</p>
-                            <div className="employer-fields">
-                                {field(
-                                    "phone",
-                                    "Mobile number",
-                                    "tel",
-                                    "10-digit mobile number",
-                                    false,
-                                )}
-                            </div>
-                        </details>}
+
                         </>}
                         {currentStep === 2 && <>
-                        <div className="employer-fields">
-                            {field(
-                                "legal_name",
-                                "Company name",
-                                "text",
-                                "Enter your company name",
-                            )}
-                        </div>
                         {masterError && <p className="employer-error" role="alert">{masterError}</p>}
-                        <EmployerFields keys={["state", "district"]} data={data} set={set} errors={errors} master={master} districts={districts}/>
+                        <EmployerFields keys={["industry", "state", "district"]} optionalKeys={new Set(["industry"])}
+                            data={data} set={set} errors={errors} master={master} districts={districts}>
+                            {field("legal_name", "Company name", "text", "Enter your company name")}
+                        </EmployerFields>
                         <label className="employer-consent" data-invalid={!!(errors.terms_accepted || errors.privacy_accepted)}>
                             <input
                                 type="checkbox"
