@@ -13,6 +13,26 @@ class EmployerWorkspaceTest extends TestCase {
  private function payload(): array {return ['account_name'=>'Asha Rao','name'=>'Acme','legal_name'=>'Acme Industries Ltd','industry'=>'Manufacturing','website'=>'https://example.com','description'=>'Manufacturing components.','gstin'=>'27ABCDE1234F1Z5','state'=>'Maharashtra','district'=>'Pune','address'=>'Factory Road 12','pincode'=>'411001','contact_name'=>'Asha Rao','contact_designation'=>'HR Manager','contact_phone'=>'9876543210 ext 12','contact_department'=>'Human Resources','email'=>'owner@example.com','phone'=>'9876543210','password'=>'SecurePass123','password_confirmation'=>'SecurePass123','terms_accepted'=>true,'privacy_accepted'=>true,'document'=>UploadedFile::fake()->create('gst-proof.pdf',50,'application/pdf')];}
  private function register(): void {$this->seed(PlatformRolesSeeder::class);Storage::fake('local');$this->post('/auth/register/employer',$this->payload(),['Accept'=>'application/json'])->assertCreated();}
  private function job(): array{return ['title'=>'Machine Operator','department'=>'Production','industry'=>'Manufacturing','job_type'=>'Full-Time','workplace_type'=>'On-site','state'=>'Maharashtra','district'=>'Pune','location'=>'Factory Road 12','openings'=>5,'description'=>'Operate machines.','responsibilities'=>'Safety and quality checks.','skills'=>'Machine operation','education'=>'ITI','experience'=>'Fresher','salary_type'=>'Fixed','salary_min'=>15000,'salary_max'=>20000,'benefits'=>'PF, ESIC','screening_questions'=>'When can you start?','application_deadline'=>now()->addDays(30)->toDateString(),'status'=>'draft'];}
+ public function test_company_photo_replacement_preserves_approval_and_jobs(): void
+ {
+  $this->register();
+  DB::table('employers')->update(['status'=>'verified']);
+  $this->postJson('/employer-api/jobs', [...$this->job(), 'status'=>'active'])->assertOk();
+  $endpoint = '/employer-api/profile/photo';
+  $url = null;
+  foreach ([12, 24] as $size) {
+   $photo = UploadedFile::fake()->image('logo.png', $size, $size);
+   $next = $this->postJson($endpoint, compact('photo'))->assertOk()->json('employer.photo_url');
+   $this->assertNotSame($url, $next);
+   $url = $next;
+   $this->assertSame($photo->get(), $this->get($url)->assertOk()->streamedContent());
+  }
+  $this->postJson($endpoint, ['photo'=>UploadedFile::fake()->create('bad.pdf')])->assertUnprocessable();
+  $this->getJson('/employer-api/identity')->assertJsonPath('employer.photo_url', $url)->assertJsonPath('employer.status', 'verified');
+  $this->assertDatabaseHas('job_posts', ['status'=>'active']);
+  $this->postJson('/auth/logout')->assertOk();
+  $this->getJson($url)->assertUnauthorized();
+ }
  public function test_open_job_can_be_shared_and_public_details_follow_the_signed_in_role(): void
  {
   $this->register();

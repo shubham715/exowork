@@ -114,7 +114,7 @@ const placeholders = {
     password_confirmation: "Re-enter your password",
 };
 
-const labels = {
+export const labels = {
     account_name: "Your name",
 
     name: "Employer short name",
@@ -235,7 +235,7 @@ function DocumentUpload({ file, onChange, existingDocument, error }) {
     return (
         <div className="field-label wide employer-document">
             <span id={id}>
-                Document proof{" "}
+                {t("Document proof")}{" "}
                 <span className="employer-optional">{t("(optional)")}</span>
             </span>
 
@@ -264,7 +264,7 @@ function DocumentUpload({ file, onChange, existingDocument, error }) {
                     <button type="button" onClick={() => input.current.click()}>{t("Change file")}</button>
                     <button
                         type="button"
-                        aria-label="Remove document"
+                        aria-label={t("Remove document")}
                         onClick={() => {
                             onChange(null);
                             setLocalError("");
@@ -293,22 +293,21 @@ function DocumentUpload({ file, onChange, existingDocument, error }) {
                 >
                     <Upload />
                     <span>
-                        <b>Click to upload</b> or drag and drop
+                        <b>{t("Click to upload or drag and drop")}</b>
                     </span>
-                    <small>PDF, JPG or PNG, up to 5 MB</small>
+                    <small>{t("PDF, JPG or PNG, up to 5 MB")}</small>
                 </button>
             )}
 
             <small>
-                You can add your verification document later in Company profile.
                 {existingDocument
-                    ? ` Current document: ${existingDocument}`
-                    : ""}
+                    ? t("Current document: {name}", {name:existingDocument})
+                    : t("You can add your verification document later in Company profile.")}
             </small>
 
             {(localError || error) && (
                 <small role="alert" className="field-error">
-                    {localError || error[0]}
+                    {t(localError || error[0])}
                 </small>
             )}
         </div>
@@ -453,8 +452,7 @@ export function EmployerFields({
 
                         {key === "gstin" && (
                             <small>
-                                Skip for now if unavailable. Add it later for
-                                company verification.
+                                {t("Skip for now if unavailable. Add it later for company verification.")}
                             </small>
                         )}
 

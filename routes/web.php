@@ -149,6 +149,8 @@ Route::middleware('auth:web')->group(function () {
     Route::get('/employer-api/identity', [\App\Http\Controllers\EmployerWorkspaceController::class, 'identity']);
     Route::get('/employer-api/workspace', [\App\Http\Controllers\EmployerWorkspaceController::class, 'workspace']);
     Route::post('/employer-api/profile', [\App\Http\Controllers\EmployerWorkspaceController::class, 'updateProfile']);
+    Route::get('/employer-api/profile/photo', [\App\Http\Controllers\EmployerWorkspaceController::class, 'photo']);
+    Route::post('/employer-api/profile/photo', [\App\Http\Controllers\EmployerWorkspaceController::class, 'updatePhoto'])->middleware('throttle:15,1');
     Route::get('/employer-api/document', [\App\Http\Controllers\EmployerWorkspaceController::class, 'document']);
     Route::post('/employer-api/jobs', [\App\Http\Controllers\EmployerWorkspaceController::class, 'saveJob']);
     Route::put('/employer-api/jobs/{id}', [\App\Http\Controllers\EmployerWorkspaceController::class, 'saveJob']);

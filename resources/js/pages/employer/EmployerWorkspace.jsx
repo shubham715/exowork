@@ -1,3 +1,4 @@
+import CompanyOverview from './CompanyOverview.jsx';
 import IndustryPicker from './IndustryPicker.jsx';
 import ProfilePassword from '../../components/ProfilePassword.jsx';
 import {useTranslation} from '../../i18n/LocaleProvider.jsx';
@@ -270,6 +271,7 @@ function CompanyProfile({ data, setData, error, setError, page }) {
         [errors, setErrors] = useState({}),
         [busy, setBusy] = useState(false),
         [saved, setSaved] = useState(false);
+    const [section, setSection] = useState(null);
     const { master, districts, masterError } = useEmployerMasters(form.state);
     const set = (key, value) => {
         setSaved(false);
@@ -286,13 +288,15 @@ function CompanyProfile({ data, setData, error, setError, page }) {
         setError("");
         setErrors({});
         const body = new FormData();
-        Object.keys(profileEmpty).forEach((k) => body.append(k, form[k] ?? ""));
+        const fields = page === "company" ? section.keys : Object.keys(profileEmpty);
+        Object.keys(profileEmpty).forEach(k => body.append(k, (fields.includes(k) ? form : data.employer)[k] ?? ""));
         if (form.document) body.append("document", form.document);
         try {
             const result = await axios.post("/employer-api/profile", body, {
                 headers: csrf(),
             });
             setData((d) => ({ ...d, employer: result.data.employer }));
+            setSection(null);
             setSaved(true);
             setForm((f) => ({ ...f, ...result.data.employer, document: null }));
             window.dispatchEvent(new Event("employer-profile-updated"));
@@ -303,6 +307,25 @@ function CompanyProfile({ data, setData, error, setError, page }) {
             setBusy(false);
         }
     };
+    if (page === "company") {
+        const edit = next => {
+            if (busy) return;
+            setError("");
+            setErrors({});
+            setSaved(false);
+            setForm({...profileEmpty, ...data.employer, document:null});
+            setSection(next);
+        };
+        return <CompanyOverview employer={data.employer} {...{edit, section, busy, saved, error, save, masterError}}
+            onPhoto={employer => {
+                setSaved(false);
+                setData(d => ({...d, employer}));
+                window.dispatchEvent(new Event("employer-profile-updated"));
+            }}>
+            {section && <EmployerFields keys={section.keys} data={form} set={set} errors={errors}
+                master={master} districts={districts} existingDocument={data.employer.document_name}/>}
+        </CompanyOverview>;
+    }
     return (
         <div className="employer-live">
             <PageHead

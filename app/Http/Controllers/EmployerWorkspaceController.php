@@ -73,8 +73,40 @@ class EmployerWorkspaceController extends Controller
         $row=DB::table('organization_memberships as m')->join('employers as e','e.id','=','m.employer_id')->where('m.user_id',$request->user()->id)->where('m.status','active')->whereNull('e.deleted_at')->select('e.*')->first();
         abort_unless($row,403,'No active employer membership.'); abort_if($row->status==='inactive',403,'Employer account is inactive.'); return $row;
     }
+    private function photoPath(object $employer): string {
+        return "employer-photos/{$employer->id}/photo";
+    }
+
+    public function photo(Request $request) {
+        $path = $this->photoPath($this->employer($request));
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+        return $disk->response($path, 'photo', [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function updatePhoto(Request $request) {
+        $employer = $this->employer($request);
+        $request->validate(['photo' => ['required', 'file', 'max:3072', 'image', 'mimes:jpg,jpeg,png,webp']]);
+        $path = $this->photoPath($employer);
+        $temp = $request->file('photo')->store(dirname($path), 'local');
+        abort_unless($temp, 500);
+        $disk = Storage::disk('local');
+        try {
+            abort_unless($disk->move($temp, $path), 500);
+        } finally {
+            $disk->delete($temp);
+        }
+        return $this->identity($request);
+    }
+
     private function publicProfile(object $e): array {
         $result=(array)$e; unset($result['document_path']);
+        $disk = Storage::disk('local');
+        $photo = $this->photoPath($e);
+        $result['photo_url'] = $disk->exists($photo) ? '/employer-api/profile/photo?v='.$disk->checksum($photo) : null;
         $result['document_url']=$e->document_path?'/employer-api/document':null;
         $result['initials']=Str::upper(collect(explode(' ',$e->name))->take(2)->map(fn($word)=>Str::substr($word,0,1))->implode(''));
         return $result;
