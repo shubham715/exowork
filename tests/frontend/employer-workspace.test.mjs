@@ -57,6 +57,16 @@ test('dashboard excludes drafts from posting statistics and links to job creatio
  assert.match(html,/View stats/);
 });
 
+test('job editor keeps the review note with the employer and leaves draft saving available',()=>{
+ const employer={...data.employer,status:'rejected',review_remarks:'Correct the email address',photo_url:'/example.png'};
+ const html=render('jobs/new',{...data,employer},'/employer/jobs/new');
+ assert.match(html,/class="job-company"[^]*?Review required[^]*?Correct the email address[^]*?href="\/employer\/onboarding"/);
+ assert.equal(html.split('Correct the email address').length,2);
+ assert.match(html,/src="\/example.png"/);
+ assert.match(html,/Save draft/);
+ assert.doesNotMatch(html,/employer-step-intro|employer-section-count/);
+});
+
 test('approved employer can create a job without an approval warning',()=>{const html=render('jobs/new',{...data,employer:{...data.employer,status:'verified'}},'/employer/jobs/new');assert.match(html,/Create job requirement/);assert.match(html,/>Verified</);assert.doesNotMatch(html,/Approval needed to publish|Pending verification|Company approval is required/);});
 
 test('pending employer still sees the publishing approval requirement',()=>{const html=render('jobs/new',data,'/employer/jobs/new');assert.match(html,/Pending verification/);assert.match(html,/Approval needed to publish/);});

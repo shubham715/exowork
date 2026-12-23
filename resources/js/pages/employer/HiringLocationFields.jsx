@@ -15,7 +15,7 @@ export default function HiringLocationFields({ place, index, states, busy, error
     const { districts, districtError } = useEmployerDistricts(states, place.state);
 
     return <fieldset className="employer-hiring-location" disabled={busy}>
-        <legend>Additional hiring location {index + 1}</legend>
+        <legend>{t("Additional hiring location {number}",{number:index+1})}</legend>
         <div className="employer-hiring-location-fields">
             {Object.entries(hiringLocationLabels).map(([key, label]) => {
                 const name = `hiring_locations.${index}.${key}`;
@@ -29,11 +29,11 @@ export default function HiringLocationFields({ place, index, states, busy, error
                     onChange: event => onChange(key, event.target.value),
                 };
                 return <div className={`field-label ${key === 'location' ? 'wide' : ''}`} key={key}>
-                    <label htmlFor={id}>{label}<em className="employer-required"> *</em></label>
+                    <label htmlFor={id}>{t(label)}<em className="employer-required"> *</em></label>
                     {key === 'location'
-                        ? <input {...controlProps} maxLength={255} placeholder="Enter office address / location" />
+                        ? <input {...controlProps} maxLength={255} placeholder={t("Enter {field}",{field:t(label).toLowerCase()})} />
                         : <SelectOther {...controlProps} name={key} aria-required="true" disabled={key === 'district' && !place.state}>
-                            <option value="">{t("Select ")}{label.toLowerCase()}</option>
+                            <option value="">{t("Select {label}",{label:t(label).toLowerCase()})}</option>
                             {options.map(option => <option value={option.name} key={option.name}>{option.name}</option>)}
                         </SelectOther>}
                     {errors[name] && <small id={`${id}-error`} className="employer-error" role="alert">{errors[name][0]}</small>}
@@ -41,8 +41,8 @@ export default function HiringLocationFields({ place, index, states, busy, error
             })}
         </div>
         {districtError && <small className="employer-error" role="alert">{districtError}</small>}
-        <button className="btn ghost" type="button" onClick={onRemove} aria-label={`Remove additional hiring location ${index + 1}`}>
-            <X size={16} aria-hidden="true" />Remove location
+        <button className="btn ghost" type="button" onClick={onRemove} aria-label={t("Remove additional hiring location {number}",{number:index+1})}>
+            <X size={16} aria-hidden="true" />{t("Remove location")}
         </button>
     </fieldset>;
 }

@@ -1,0 +1,70 @@
+.job-compose {container:job / inline-size}
+.job-company {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr) auto;
+    align-items:center;
+    gap:16px;
+    padding:16px 20px;
+    margin-bottom:14px;
+    border-radius:16px;
+    background:radial-gradient(circle at 88% -160%,#648eff42 0 32%,transparent 32.2%),linear-gradient(112deg,#142544,#1f396b 60%,#315be8);
+    color:white;
+    overflow-wrap:anywhere;
+}
+.job-company-avatar {display:grid;place-items:center;background:white;color:#315be8;width:50px;height:50px;border-radius:14px;font-weight:700}
+.job-company-avatar img.candidate-avatar-image {object-fit:contain}
+.job-company-title {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.job-company-title strong {font:700 18px/1.35 Manrope,sans-serif;color:white}
+.job-company p {color:#dae5ff;margin:4px 0 0;font-size:14px;line-height:1.45}
+.job-company .job-feedback {color:white}
+.job-company .job-feedback b {color:#ffd5d8}
+.job-compose .employer-step-tabs {padding:6px;gap:4px;margin-bottom:14px;scroll-margin-top:80px}
+.job-compose .employer-step-tabs button {padding:8px 12px;min-height:54px}
+.job-compose .employer-step-tabs button:not(.active):hover {background:#f4f6fa}
+.job-compose .employer-section-stack,.job-compose .employer-job-preview {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.job-compose .employer-editor-section {min-width:0}
+.job-compose .employer-editor-section>header {background:white;padding:12px 18px;gap:10px}
+.job-compose .employer-editor-section header small {margin-left:auto}
+.job-compose .employer-editor-section:nth-child(2) .employer-section-icon {background:#f2ecff;color:#7846c6}
+.job-compose .employer-section-icon {width:34px;height:34px;flex-basis:34px}
+.job-compose .employer-guided-editor .employer-editor-section .employer-fields {padding:16px 18px;margin:0;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.job-compose .field-label {min-width:0}
+.job-compose :is(.job-field-location,.job-field-education,.job-field-experience,.job-field-application_deadline) {grid-column:1/-1}
+.job-compose .employer-choice-group {gap:6px;flex-wrap:wrap}
+.job-compose .employer-choice-group button {padding:8px 10px;min-height:40px}
+.job-compose .employer-benefits {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:none;border:none;padding:0;margin:0}
+.job-compose .employer-benefits label {display:flex;align-items:center;gap:9px;padding:10px;border:1px solid #e4e7ec;border-radius:10px;cursor:pointer}
+.job-compose .employer-benefits label:has(:checked) {background:#edf1ff;border-color:#315be8}
+.job-compose .employer-benefits input {flex:none;margin:0}
+.job-compose .employer-guided-editor .employer-form-footer {margin-top:14px;min-height:64px;padding:10px 16px;flex-wrap:wrap;gap:8px}
+.job-compose .employer-form-footer>div {flex-wrap:wrap;gap:8px}
+.job-compose .employer-job-preview>h2 {grid-column:1/-1;margin:0;overflow-wrap:anywhere;font-family:Manrope,sans-serif}
+.job-compose .employer-guided-editor .employer-form-footer {position:static}
+.job-compose .employer-preview-section {margin:0;background:white;overflow-wrap:anywhere}
+.job-compose .employer-preview-section dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 18px;gap:14px}
+.job-compose .employer-preview-section dl>div {display:block;padding:0;border:0}
+.job-compose .employer-preview-section dd {margin:4px 0 0;white-space:pre-wrap}
+.job-compose .employer-preview-section :is(ul,ol) {padding-left:18px}
+@container job (max-width:900px) {
+    .job-compose .employer-section-stack,.job-compose .employer-job-preview {grid-template-columns:minmax(0,1fr)}
+    .job-compose .employer-step-tabs button {padding:6px;gap:6px}
+}
+@container job (max-width:680px) {
+    .job-company {grid-template-columns:auto minmax(0,1fr);padding:14px;gap:10px;align-items:start}
+    .job-company-avatar {width:38px;height:38px}
+    .job-company .btn {grid-column:1/-1;justify-self:start}
+    .job-compose .employer-step-tabs {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .job-compose .employer-step-copy small {display:none}
+    .job-compose .employer-step-tabs button {min-height:44px}
+    .job-compose .employer-step-icon {flex-basis:28px;height:28px}
+    .job-compose .employer-guided-editor .employer-form-footer {padding:10px;flex-direction:row;align-items:center}
+    .job-compose .employer-form-footer .btn {padding-inline:9px;width:auto}
+    .job-compose .employer-form-footer>div {width:auto;margin-left:auto}
+}
+@container job (max-width:480px) {
+    .job-compose .employer-guided-editor .employer-editor-section .employer-fields,.job-compose .employer-preview-section dl {grid-template-columns:minmax(0,1fr)}
+    .job-compose .employer-choice-group button {flex:1 0 auto;max-width:100%}
+    .job-compose .employer-benefits label {padding:8px;overflow-wrap:anywhere}
+    .job-compose .employer-guided-editor .employer-editor-section .employer-fields {padding:14px}
+    .job-compose .employer-form-footer .btn svg {display:none}
+}
