@@ -149,10 +149,32 @@ class EmployerWorkspaceController extends Controller
         return response()->json(['employer'=>$this->publicProfile($e),'jobs'=>$jobs,'interviews'=>$interviews,'placements'=>$placements,'shortlisted'=>$shortlisted,'candidate_pool'=>$pool,'summary'=>['active_jobs'=>$jobs->whereIn('status',['active','published'])->count(),'draft_jobs'=>$jobs->where('status','draft')->count(),'candidates'=>$pool->pluck('candidate_id')->unique()->count(),'interviews'=>$upcoming->count(),'joined'=>$placements->whereNotNull('joined_on')->pluck('candidate_id')->unique()->count()]]);
     }
     public function updateProfile(Request $request) {
-        $e=$this->employer($request); $request->merge(['gstin'=>($request->filled('gstin') ? strtoupper(trim((string)$request->input('gstin'))) : null)]);
-        $data=$request->validate([...$this->profileRules(),'gstin'=>[...$this->profileRules()['gstin'],Rule::unique('employers','gstin')->ignore($e->id)]]); unset($data['document']);
+        $e = $this->employer($request);
+        $sections = [
+            'company' => ['name','legal_name','industry','website','description'],
+            'contact' => ['contact_name','contact_designation','contact_phone','contact_department'],
+            'address' => ['state','district','address','pincode'],
+            'verification' => ['gstin','document'],
+        ];
+        $request->validate(['section' => ['sometimes','required','string',Rule::in(array_keys($sections))]]);
+        $rules = $this->profileRules();
+        $rules['gstin'][] = Rule::unique('employers','gstin')->ignore($e->id);
+        if ($request->has('section')) {
+            $rules = array_intersect_key($rules, array_flip($sections[$request->input('section')]));
+        }
+        if (is_string($request->input('gstin'))) {
+            $request->merge(['gstin' => strtoupper(trim($request->input('gstin')))]);
+        }
+        $data = $request->validate($rules);
+        $document = $data['document'] ?? null;
+        unset($data['document']);
         $changed=false; foreach($data as $key=>$value) if((string)$value !== (string)$e->$key) $changed=true;
-        if($request->hasFile('document')) { $data['document_path']=$request->file('document')->store('employer-documents','local'); abort_unless($data['document_path'],500); $data['document_name']=$request->file('document')->getClientOriginalName(); $changed=true; }
+        if ($document) {
+            $data['document_path'] = $document->store('employer-documents','local');
+            abort_unless($data['document_path'], 500);
+            $data['document_name'] = $document->getClientOriginalName();
+            $changed = true;
+        }
         if($changed) $data=[...$data,'status'=>'pending','verified_at'=>null,'verified_by_user_id'=>null,'review_remarks'=>null];
         try {
             DB::transaction(function() use($request,$e,$data){

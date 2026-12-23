@@ -212,7 +212,7 @@ export function useEmployerDistricts(states, state) {
         : { districts: [], districtError: "" };
 }
 
-function DocumentUpload({ file, onChange, existingDocument, error }) {
+function DocumentUpload({ file, onChange, existingDocument, error, compact }) {
     const {t} = useTranslation();
     const input = useRef(null),
         id = useId(),
@@ -257,7 +257,7 @@ function DocumentUpload({ file, onChange, existingDocument, error }) {
                     <div>
                         <b>{file.name}</b>
                         <small>
-                            {file.name.split(".").pop().toUpperCase()} '{" "}
+                            {file.name.split(".").pop().toUpperCase()}{" · "}
                             {(file.size / 1024).toFixed(1)} KB
                         </small>
                     </div>
@@ -299,11 +299,11 @@ function DocumentUpload({ file, onChange, existingDocument, error }) {
                 </button>
             )}
 
-            <small>
+            {(existingDocument || !compact) && <small>
                 {existingDocument
                     ? t("Current document: {name}", {name:existingDocument})
                     : t("You can add your verification document later in Company profile.")}
-            </small>
+            </small>}
 
             {(localError || error) && (
                 <small role="alert" className="field-error">
@@ -315,6 +315,7 @@ function DocumentUpload({ file, onChange, existingDocument, error }) {
 }
 
 export function EmployerFields({
+    compact = false,
     keys,
     data,
     set,
@@ -333,6 +334,7 @@ export function EmployerFields({
                 if (key === "document")
                     return (
                         <DocumentUpload
+                            compact={compact}
                             key={key}
                             file={data.document}
                             onChange={(file) => set("document", file)}
@@ -450,7 +452,7 @@ export function EmployerFields({
                             />
                         )}
 
-                        {key === "gstin" && (
+                        {key === "gstin" && !compact && (
                             <small>
                                 {t("Skip for now if unavailable. Add it later for company verification.")}
                             </small>

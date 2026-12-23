@@ -34,7 +34,24 @@
 .company-cards dd a {display:inline-flex;gap:6px;align-items:center}
 .company-review {margin:0 20px 18px;background:#fff6e3;color:#854c09;padding:12px;border-radius:10px}
 .company-review strong {display:block;overflow-wrap:anywhere}
-.company-overview #company-edit .employer-fields {margin:0}
+.company-next {display:flex;align-items:center;gap:14px;margin-top:16px;padding:14px 20px;border-radius:16px;background:#edf1ff;color:#1f396b;overflow-wrap:anywhere}
+.company-next>svg,.company-next .btn {flex:none}
+.company-next>div {flex:1;min-width:0}
+.company-next p {margin:4px 0 0;color:inherit}
+.company-next[data-tone="incomplete"] {color:#854c09;background:#fff6e3}
+.company-next[data-tone="rejected"] {color:#a12636;background:#fff0f1}
+.company-next[data-tone="approved"] {color:#146c4a;background:#e9f8f0}
+.company-overview .modal.ui-modal.company-dialog {display:flex;flex-direction:column;width:min(720px,100%);overflow:hidden}
+.company-overview .modal.ui-modal.company-dialog-verification {width:min(560px,100%)}
+.company-overview .company-dialog.ui-modal>header,.company-overview .company-dialog.ui-modal>footer {flex:none;padding:14px 22px}
+.company-overview .company-dialog.ui-modal .modal-body {padding:18px 22px;overflow:auto;min-height:0}
+.company-overview #company-edit .employer-fields {margin:0;gap:14px 16px}
+.company-dialog-verification #company-edit .employer-fields {grid-template-columns:minmax(0,1fr)}
+.company-dialog .employer-document {min-width:0;overflow-wrap:anywhere}
+.company-dialog .employer-drop-zone {min-height:116px;gap:6px;padding:12px}
+@media(min-width:701px){
+    .company-dialog-address #company-edit .employer-fields {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 @media(max-width:950px){
     .company-cards {grid-template-columns:minmax(0,1fr)}
 }
@@ -44,6 +61,11 @@
     .company-cover .status {margin:0;justify-self:start;white-space:normal}
     .company-cards .panel>header,.company-cards dl {padding:14px 16px}
     .company-cards dl {gap:12px}
-    .company-cards .panel:nth-child(2) dl>div:nth-last-child(2) {grid-column:1/-1}
+    .company-cards [data-section="contact"] dl>div:nth-last-child(2) {grid-column:1/-1}
+    .company-next {display:grid;grid-template-columns:auto 1fr;align-items:start;gap:10px;padding:14px}
+    .company-next .btn {grid-column:1/-1}
+    .company-overview .company-dialog.ui-modal>header,.company-overview .company-dialog.ui-modal>footer,.company-overview .company-dialog.ui-modal .modal-body {padding:12px 16px}
+    .company-dialog .employer-file-card {flex-wrap:wrap;gap:8px}
+    .company-dialog .employer-file-card>div {flex-basis:75%}
     #company-edit .employer-fields {grid-template-columns:minmax(0,1fr)}
 }

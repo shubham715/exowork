@@ -288,8 +288,9 @@ function CompanyProfile({ data, setData, error, setError, page }) {
         setError("");
         setErrors({});
         const body = new FormData();
-        const fields = page === "company" ? section.keys : Object.keys(profileEmpty);
-        Object.keys(profileEmpty).forEach(k => body.append(k, (fields.includes(k) ? form : data.employer)[k] ?? ""));
+        const fields = section?.keys ?? Object.keys(profileEmpty);
+        if (section) body.append("section", section.id);
+        fields.filter(k => k !== "document").forEach(k => body.append(k, form[k] ?? ""));
         if (form.document) body.append("document", form.document);
         try {
             const result = await axios.post("/employer-api/profile", body, {
@@ -307,7 +308,7 @@ function CompanyProfile({ data, setData, error, setError, page }) {
             setBusy(false);
         }
     };
-    if (page === "company") {
+    if (page === "company" || page === "onboarding") {
         const edit = next => {
             if (busy) return;
             setError("");
@@ -316,13 +317,13 @@ function CompanyProfile({ data, setData, error, setError, page }) {
             setForm({...profileEmpty, ...data.employer, document:null});
             setSection(next);
         };
-        return <CompanyOverview employer={data.employer} {...{edit, section, busy, saved, error, save, masterError}}
+        return <CompanyOverview employer={data.employer} onboarding={page === "onboarding"} {...{edit, section, busy, saved, error, save, masterError}}
             onPhoto={employer => {
                 setSaved(false);
                 setData(d => ({...d, employer}));
                 window.dispatchEvent(new Event("employer-profile-updated"));
             }}>
-            {section && <EmployerFields keys={section.keys} data={form} set={set} errors={errors}
+            {section && <EmployerFields compact keys={section.keys} data={form} set={set} errors={errors}
                 master={master} districts={districts} existingDocument={data.employer.document_name}/>}
         </CompanyOverview>;
     }
@@ -330,23 +331,15 @@ function CompanyProfile({ data, setData, error, setError, page }) {
         <div className="employer-live">
             <PageHead
                 kicker={t("EMPLOYER WORKSPACE")}
-                title={
-                    page === "onboarding"
-                        ? "Company verification"
-                        : page === "settings"
-                          ? "Primary contact & account"
-                          : t("Company profile")
-                }
+                title="Primary contact & account"
                 sub="Saved company details. Profile changes require a new review and return published jobs to drafts."
             />
             <Verification employer={data.employer} />
-            {page !== "onboarding" && <ProfilePassword />}
-            {page === "settings" && (
-                <Panel title={t("Account access")}>
-                    <p>Work email: {data.employer.email}</p>
-                    <p>Mobile: {data.employer.phone}</p>
-                </Panel>
-            )}
+            <ProfilePassword />
+            <Panel title={t("Account access")}>
+                <p>Work email: {data.employer.email}</p>
+                <p>Mobile: {data.employer.phone}</p>
+            </Panel>
             <form className="employer-profile-form" onSubmit={save}>
                 {(error || masterError) && (
                     <p role="alert" className="employer-error">

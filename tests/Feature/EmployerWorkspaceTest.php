@@ -13,6 +13,22 @@ class EmployerWorkspaceTest extends TestCase {
  private function payload(): array {return ['account_name'=>'Asha Rao','name'=>'Acme','legal_name'=>'Acme Industries Ltd','industry'=>'Manufacturing','website'=>'https://example.com','description'=>'Manufacturing components.','gstin'=>'27ABCDE1234F1Z5','state'=>'Maharashtra','district'=>'Pune','address'=>'Factory Road 12','pincode'=>'411001','contact_name'=>'Asha Rao','contact_designation'=>'HR Manager','contact_phone'=>'9876543210 ext 12','contact_department'=>'Human Resources','email'=>'owner@example.com','phone'=>'9876543210','password'=>'SecurePass123','password_confirmation'=>'SecurePass123','terms_accepted'=>true,'privacy_accepted'=>true,'document'=>UploadedFile::fake()->create('gst-proof.pdf',50,'application/pdf')];}
  private function register(): void {$this->seed(PlatformRolesSeeder::class);Storage::fake('local');$this->post('/auth/register/employer',$this->payload(),['Accept'=>'application/json'])->assertCreated();}
  private function job(): array{return ['title'=>'Machine Operator','department'=>'Production','industry'=>'Manufacturing','job_type'=>'Full-Time','workplace_type'=>'On-site','state'=>'Maharashtra','district'=>'Pune','location'=>'Factory Road 12','openings'=>5,'description'=>'Operate machines.','responsibilities'=>'Safety and quality checks.','skills'=>'Machine operation','education'=>'ITI','experience'=>'Fresher','salary_type'=>'Fixed','salary_min'=>15000,'salary_max'=>20000,'benefits'=>'PF, ESIC','screening_questions'=>'When can you start?','application_deadline'=>now()->addDays(30)->toDateString(),'status'=>'draft'];}
+ public function test_verification_can_be_saved_independently_on_an_incomplete_profile(): void
+ {
+  $this->register();
+  DB::table('employers')->update(['description'=>'','address'=>'','status'=>'rejected','review_remarks'=>'Replace proof']);
+  $url = '/employer-api/profile';
+  $this->postJson($url, ['section'=>'verification','gstin'=>'bad'])->assertJsonValidationErrors('gstin');
+  $this->postJson($url, ['section'=>'verification','document'=>UploadedFile::fake()->create('bad.exe')])
+      ->assertJsonValidationErrors('document');
+  $this->postJson($url, ['section'=>'verification','name'=>'Ignore','document'=>UploadedFile::fake()->create('new.pdf',10,'application/pdf')])
+      ->assertOk()->assertJsonPath('employer.status','pending')->assertJsonPath('employer.review_remarks',null)
+      ->assertJsonPath('employer.document_name','new.pdf')->assertJsonPath('employer.name','Acme')
+      ->assertJsonPath('employer.gstin','27ABCDE1234F1Z5');
+  $this->postJson($url, ['section'=>'address','state'=>'Pune'])->assertJsonValidationErrors(['address','pincode','district']);
+  $this->postJson($url, ['section'=>'contact','contact_name'=>'Updated','gstin'=>null])
+      ->assertOk()->assertJsonPath('employer.contact_name','Updated')->assertJsonPath('employer.gstin','27ABCDE1234F1Z5');
+ }
  public function test_company_photo_replacement_preserves_approval_and_jobs(): void
  {
   $this->register();

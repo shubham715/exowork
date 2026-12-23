@@ -18,6 +18,19 @@ function render(page,fixture=data,path='/employer/dashboard'){
 }
 test('dashboard exposes useful hiring tasks without claiming pending verification is approved',()=>{const html=render('dashboard');assert.match(html,/Jobs and hiring/);assert.match(html,/Next interviews/);assert.match(html,/Pending company verification/);assert.doesNotMatch(html,/Company verified/);});
 
+test('onboarding keeps each editor closed and shows the next verification action',()=>{
+ const employer={...data.employer,legal_name:'Fixture',industry:'Retail',description:'Example',address:'Test',state:'Rajasthan',district:'Jaipur',pincode:'302001'};
+ const incomplete=render('onboarding');
+ assert.match(incomplete,/Complete profile/);
+ assert.match(incomplete,/Upload document/);
+ assert.doesNotMatch(incomplete,/company-edit|<textarea/);
+ assert.match(render('onboarding',{...data,employer}),/Create job draft/);
+ const rejected=render('onboarding',{...data,employer:{...employer,status:'rejected',review_remarks:'Replace proof'}});
+ assert.match(rejected,/Replace proof/);
+ assert.doesNotMatch(rejected,/Post a new job/);
+ assert.match(render('onboarding',{...data,employer:{...employer,status:'verified'}}),/Post a new job/);
+});
+
 test('dashboard separates profile completeness from the approval decision',()=>{
  const employer={...data.employer,legal_name:'Fixture',industry:'Retail',description:'Example',address:'Test',state:'Rajasthan',district:'Jaipur',pincode:'302001'};
  assert.match(render('dashboard'),/Profile incomplete/);
